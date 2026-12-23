@@ -238,6 +238,14 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
                 (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập đã được chấp nhận", "MEMBERSHIP", membership.MembershipId);
                 body = $"Hiệp hội đã chấp nhận {company.DisplayName} gia nhập. Hãy chọn gói hội viên và thanh toán để kích hoạt quyền hội viên.";
                 break;
+            case MembershipNotifications.JoinRequestedEvent when fact.ApplicationId is { } requestId:
+                var request = await db.MembershipApplications.AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == requestId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
+                // Withdrawn or decided before delivery: nothing is left to review.
+                if (request.Status != MembershipApplicationStatus.SUBMITTED)
+                    return;
+                (topic, title, objectType, objectId) = ("MEMBERSHIP_STATUS_CHANGED", "Hồ sơ gia nhập mới", "MEMBERSHIP_APPLICATION", requestId);
+                body = $"{company.DisplayName} {(request.InvitationId is null ? "xin gia nhập hiệp hội" : "đã chấp nhận lời mời và gửi hồ sơ gia nhập")}." + (request.ExpiresAt is { } reviewBy ? $" Hãy xét duyệt trước {MembershipNotifications.Display(reviewBy)}." : "");
+                break;
             case MembershipNotifications.JoinRejectedEvent when fact.ApplicationId is { } applicationId:
                 var application = await db.MembershipApplications.AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == applicationId, ct) ?? throw new BusinessException(400, "INVALID_MEMBERSHIP_NOTIFICATION_FACT");
                 (topic, title, objectType, objectId) = ("MEMBERSHIP_JOIN_DECISION", "Yêu cầu gia nhập không được chấp nhận", "MEMBERSHIP_APPLICATION", applicationId);
@@ -269,7 +277,7 @@ public sealed class MembershipNotificationDispatcher(CompanyMembershipDbContext 
         }
 
         body = Clip(new string (body.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()), 1999);
-        if (message.EventType == MembershipNotifications.StatusChanged && fact.Action == "LEFT")
+        if (message.EventType == MembershipNotifications.JoinRequestedEvent || message.EventType == MembershipNotifications.StatusChanged && fact.Action == "LEFT")
         {
             var admins = await owners.AssociationAdminsAsync(fact.TenantId, ct);
             Rules.Require(admins.Count > 0, 503, "ASSOCIATION_ADMIN_LOOKUP_UNAVAILABLE");

@@ -95,7 +95,7 @@ public sealed class AnnouncementDeliveryStore(CommunityEventDbContext db) : IAnn
     public async Task<IReadOnlyList<PendingEventFee>> PendingFeesAsync(int batch, CancellationToken ct) => await (
         from r in db.EventRegistrations.AsNoTracking()join e in db.Events.AsNoTracking()on r.EventId equals e.EventId
         where r.Status == EventRegistrationStatus.PENDING_PAYMENT && r.BillingInvoiceId != null && e.Status != EventStatus.CANCELLING && e.Status != EventStatus.CANCELLED
-        orderby r.RegisteredAt
+        orderby EF.Functions.Random() // another order every sweep: unanswered fees never keep hiding the ones behind them
         select new PendingEventFee(e.TenantId, r.EventId, r.RegistrationId, r.AccountId, r.CompanyId, r.BillingInvoiceId, r.RegisteredAt)).Take(batch).ToListAsync(ct);
     public Task<Guid[]> VotingMembersAsync(Guid session, Guid? after, int take, CancellationToken ct, bool pendingOnly = false) => db.VoteEligibilities.Where(e => e.VotingSessionId == session && (after == null || e.MembershipId.CompareTo(after.Value) > 0) && (!pendingOnly || db.VoteParticipations.Any(p => p.VoteEligibilityId == e.VoteEligibilityId && !p.HasVoted))).OrderBy(e => e.MembershipId).Take(take).Select(e => e.MembershipId).ToArrayAsync(ct);
     public Task<Guid[]> SurveyRespondentsAsync(Guid survey, Guid[] companies, CancellationToken ct) => db.SurveyParticipations.Where(p => p.SurveyId == survey && companies.Contains(p.CompanyId)).Select(p => p.CompanyId).ToArrayAsync(ct);

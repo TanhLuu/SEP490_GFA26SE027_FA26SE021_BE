@@ -2,14 +2,18 @@ using BizConnect.BillingPayment.Application.Common;
 using MediatR;
 
 namespace BizConnect.BillingPayment.Application.Features.AssociationRevenue;
-public sealed record RevenueTotals(decimal MembershipRevenue, decimal EventRevenue, int InvoiceCount)
+public sealed record RevenueTotals(decimal MembershipRevenue, decimal EventRevenue, int InvoiceCount, decimal RecordedRefunds = 0)
 {
     public decimal TotalRevenue => MembershipRevenue + EventRevenue;
+    /// <summary>What the association keeps: collected minus the event fees it recorded as paid back outside BizConnect.</summary>
+    public decimal RevenueAfterRefunds => TotalRevenue - RecordedRefunds;
 }
 
-public sealed record AssociationRevenueRow(Guid TenantId, decimal MembershipRevenue, decimal EventRevenue, int InvoiceCount, DateTimeOffset? LastPaidAt)
+public sealed record AssociationRevenueRow(Guid TenantId, decimal MembershipRevenue, decimal EventRevenue, int InvoiceCount, DateTimeOffset? LastPaidAt, decimal RecordedRefunds = 0)
 {
     public decimal TotalRevenue => MembershipRevenue + EventRevenue;
+    /// <summary>What the association keeps: collected minus the event fees it recorded as paid back outside BizConnect.</summary>
+    public decimal RevenueAfterRefunds => TotalRevenue - RecordedRefunds;
 }
 
 public sealed record AssociationRevenueReport(DateOnly FromDate, DateOnly ToDate, RevenueTotals Totals, Page<AssociationRevenueRow> Associations);

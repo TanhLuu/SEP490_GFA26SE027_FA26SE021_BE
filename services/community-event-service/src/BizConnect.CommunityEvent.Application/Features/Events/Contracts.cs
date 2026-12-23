@@ -86,6 +86,8 @@ public interface IEventBillingClient : IEventPaymentCancellation
 
     Task<EventInvoiceRef?> CreateInvoiceAsync(Guid tenant, Guid eventId, string eventTitle, Guid registration, Guid company, DateTimeOffset due, decimal amount, CancellationToken ct);
     Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct);
+    /// <summary>Whether the association has an approved payout account in use, so event fees can be paid.</summary>
+    Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct);
 }
 
 public interface IEventFeeOutcomeSender

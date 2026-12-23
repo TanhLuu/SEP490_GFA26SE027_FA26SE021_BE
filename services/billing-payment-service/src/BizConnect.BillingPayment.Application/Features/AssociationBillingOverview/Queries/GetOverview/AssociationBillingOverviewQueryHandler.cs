@@ -17,6 +17,6 @@ public sealed class AssociationBillingOverviewQueryHandler(IBillingActor actor, 
             var month = first.AddMonths(offset);
             return payments.SingleOrDefault(p => p.Year == month.Year && p.Month == month.Month) ?? new MonthlyCollection(month.Year, month.Month, 0);
         }).ToArray();
-        return new(totals?.Count ?? 0, totals?.Paid ?? 0, totals?.Overdue ?? 0, totals?.Collected ?? 0, now, months);
+        return new(totals?.Count ?? 0, totals?.Paid ?? 0, totals?.Overdue ?? 0, totals?.Collected ?? 0, now, months, await store.RecordedRefundsAsync(request.TenantId, ct));
     }
 }

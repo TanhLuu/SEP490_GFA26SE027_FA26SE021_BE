@@ -52,7 +52,7 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
     {
         if (current.Status == "VOID")
         {
-            Void(member, term, current.InvoiceId);
+            await VoidAsync(member, term, current.InvoiceId, ct);
             return null;
         }
 
@@ -89,19 +89,16 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
     }
 
     public const string DeferredEvent = "PACKAGE_PAID_ACTIVATION_DEFERRED";
-    public void Void(Membership member, MembershipPackageSubscription term, Guid invoiceId)
+    private const string DeferredActivation = "DEFERRED_BILLING_PAID";
+    public async Task VoidAsync(Membership member, MembershipPackageSubscription term, Guid invoiceId, CancellationToken ct)
     {
         var wasPending = term.Status == PackageSubscriptionStatus.PENDING;
         term.Status = PackageSubscriptionStatus.VOID;
-        if (member.Status == MembershipStatus.PENDING_FEE && member.BillingInvoiceId == invoiceId)
-        {
-            member.BillingInvoiceId = null;
-            member.UpdatedAt = clock.GetUtcNow();
-            store.Touch(member);
-        }
-
-        if (wasPending)
-            store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", member.Status, null, clock.GetUtcNow(), PackageVoidReasons.BillingVoid));
+        if (!wasPending)
+            return;
+        var from = member.Status;
+        await MembershipPackageTransitions.EndUnpaidAsync(store, member, invoiceId, clock.GetUtcNow(), ct);
+        store.Add(MembershipBillingRules.History(member, "PACKAGE_VOID", from, null, clock.GetUtcNow(), PackageVoidReasons.BillingVoid));
     }
 
     public async Task<string?> ActivateAsync(Membership member, MembershipPackageSubscription term, Guid invoiceId, string source, CancellationToken ct)
@@ -119,7 +116,10 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
 
         // Explicit renewals keep the period agreed at purchase, like Platform subscriptions.
         // Legacy generic purchases retain their original activation-on-payment behavior.
-        var referenceTime = term.Operation == MembershipPackageOperation.RENEW ? term.CreatedAt : now;
+        // A renewal whose payment had to wait for the end of a suspension starts then, or at the end of the old term if
+        // that is later: the paid period is never spent while the member could not use it.
+        var deferred = source == DeferredActivation || await store.FindAsync<MembershipHistory>(x => x.MembershipId == member.MembershipId && x.EventType == DeferredEvent && x.OccurredAt >= term.CreatedAt, ct) is not null;
+        var referenceTime = term.Operation == MembershipPackageOperation.RENEW && !deferred ? term.CreatedAt : now;
         var start = member.EndsAt is { } end && end > referenceTime ? end : referenceTime;
         term.StartsAt = start;
         term.EndsAt = PackageTermRules.End(start, offer.BillingCycle);
@@ -166,13 +166,13 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
                 continue;
             if (current.Status == "VOID")
             {
-                Void(member, term, current.InvoiceId);
+                await VoidAsync(member, term, current.InvoiceId, ct);
                 continue;
             }
 
             if (current.Status != "PAID")
                 continue;
-            if (await ActivateAsync(member, term, current.InvoiceId, "DEFERRED_BILLING_PAID", ct)is null)
+            if (await ActivateAsync(member, term, current.InvoiceId, DeferredActivation, ct)is null)
                 activated++;
         }
 
@@ -191,7 +191,7 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
             var term = await memberships.LockPackageSubscriptionAsync(candidate.SubscriptionId, ct) ?? candidate;
             if (term.Status != PackageSubscriptionStatus.PENDING || term.BillingInvoiceId is not { } invoice)
                 continue;
-            if (await ActivateAsync(member, term, invoice, "DEFERRED_BILLING_PAID", ct)is null)
+            if (await ActivateAsync(member, term, invoice, DeferredActivation, ct)is null)
                 activated++;
         }
 

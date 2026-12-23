@@ -98,7 +98,7 @@ public sealed class FakeLifecycleFacts : ITenantLifecycleFacts, IUnappliedPaymen
 {
     public Task<AssociationAdministratorState> AdministratorAsync(Guid tenant, Guid account, CancellationToken ct) => Task.FromResult(new AssociationAdministratorState(tenant, account, true, true, true));
     public Task<TenantCommunityFacts?> CommunityAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantCommunityFacts?>(new(0, 0, 0, 0, 0, 0));
-    public Task<TenantBillingFacts?> BillingAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantBillingFacts?>(new(0, 0));
+    public Task<TenantBillingFacts?> BillingAsync(Guid tenant, CancellationToken ct) => Task.FromResult<TenantBillingFacts?>(new(0));
     public Task<int?> ActiveMembersAsync(Guid tenant, CancellationToken ct) => Task.FromResult<int?>(0);
     public Task<IReadOnlyList<UnappliedPayment>> ListAsync(Guid tenant, CancellationToken ct) => Task.FromResult<IReadOnlyList<UnappliedPayment>>([]);
     public Task ApplyAsync(Guid tenant, Guid payment, CancellationToken ct) => Task.CompletedTask;

@@ -17,7 +17,7 @@ public sealed record AssignmentView(Guid AssignmentId, Guid AccountId, Guid Role
     Guid? TargetScopeId, string Status, DateTimeOffset EffectiveFrom, DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version,
     string? AccountName = null, string? RoleName = null, string? RevokedByAccountName = null,
-    bool? AwaitingFirstPassword = null);
+    bool? AwaitingFirstPassword = null, string? AccountStatus = null);
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int Total);
 public sealed class CreateRoleRequest
 {

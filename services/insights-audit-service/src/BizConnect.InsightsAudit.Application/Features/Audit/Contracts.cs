@@ -1,5 +1,6 @@
 using BizConnect.InsightsAudit.Application.Common;
 using BizConnect.InsightsAudit.Domain.Entities;
+using BizConnect.InsightsAudit.Domain.Enums;
 
 namespace BizConnect.InsightsAudit.Application.Features.Audit;
 
@@ -29,11 +30,31 @@ public interface IAuditStore
     Task<int> IngestBatchAsync(IReadOnlyList<OwnerEvidence> evidence, CancellationToken ct);
 }
 
-/// <summary>Who performed audited actions of one association: PLATFORM (a platform administrator, never named) or ACCOUNT
-/// with its display name. Only accounts recorded in that association's audit log are looked up.</summary>
+/// <summary>Who performed audited actions: PLATFORM (a platform administrator, named only to the Super Admin) or ACCOUNT with
+/// its display name. Only accounts recorded in the log being read are looked up.</summary>
 public sealed record AuditActorLabel(Guid AccountId, string Kind, string? DisplayName);
 
 public interface IAuditActorNames
 {
-    Task<IReadOnlyList<AuditActorLabel>> ReadAsync(Guid tenant, IReadOnlyCollection<Guid> accounts, CancellationToken ct);
+    /// <summary>Tenant null reads for the platform-wide log of the Super Admin.</summary>
+    Task<IReadOnlyList<AuditActorLabel>> ReadAsync(Guid? tenant, IReadOnlyCollection<Guid> accounts, CancellationToken ct);
+    /// <summary>Association names for the platform-wide log.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> AssociationsAsync(IReadOnlyCollection<Guid> tenants, CancellationToken ct);
+}
+
+/// <summary>Names printed in an exported log. People is null when they could not be read; Associations is null when the log
+/// belongs to one association.</summary>
+public sealed record AuditNames(IReadOnlyDictionary<Guid, AuditActorLabel>? People, IReadOnlyDictionary<Guid, string>? Associations)
+{
+    public string Person(AuditEvent x)
+    {
+        if (x.ActorType != AuditActorType.ACCOUNT) return AuditLabels.Actor(x.ActorType);
+        if (x.ActorId is not { } id) return "Không ghi nhận người thực hiện";
+        if (People is null) return "Chưa lấy được tên tài khoản";
+        if (!People.TryGetValue(id, out var label)) return "Tài khoản không còn tồn tại";
+        return !string.IsNullOrWhiteSpace(label.DisplayName) ? label.DisplayName : label.Kind == "PLATFORM" ? "Quản trị nền tảng" : "Chưa lấy được tên tài khoản";
+    }
+
+    public string Association(AuditEvent x) =>
+        x.TenantId is not { } id ? "Toàn hệ thống" : Associations?.GetValueOrDefault(id) ?? "Chưa lấy được tên hiệp hội";
 }

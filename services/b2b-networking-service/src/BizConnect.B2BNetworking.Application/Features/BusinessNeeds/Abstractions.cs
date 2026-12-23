@@ -15,6 +15,9 @@ public sealed record BusinessNeedView(Guid BusinessNeedId, Guid CompanyId, Guid 
     string? PackContentUnitName = null, Features.ProductCategories.ProductCategorySummary? ProductCategory = null)
 {
     public CompanyConnectionView? Connection { get; init; }
+    /// <summary>Who posted it, when posts of several companies are read (association search and detail).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompanyName { get; init; }
     public static BusinessNeedView From(BusinessNeed need, DateTimeOffset? now = null) => new(need.BusinessNeedId, need.CompanyId,
         need.CreatedByAccountId, need.Title, need.Description, need.NeedType.ToString(), BusinessNeedPolicy.EffectiveStatus(need.Status, need.ExpiresAt, now ?? DateTimeOffset.UtcNow).ToString(),
         need.CreatedAt, need.UpdatedAt, need.Version,

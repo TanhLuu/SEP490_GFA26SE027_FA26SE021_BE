@@ -7,6 +7,8 @@ public sealed class FakeBilling : IBillingMembershipFeeClient
     public List<MembershipFeeInvoiceRequestV1> Creates { get; } = [];
     public List<(Guid Tenant,Guid Source)> Reads { get; } = [];
     public List<(Guid Tenant,Guid Source,Guid Company,string Reason)> Cancellations { get; } = [];
+    public bool CanReceive { get; set; } = true;
+    public Task<bool> CanReceiveAsync(Guid tenant,CancellationToken ct) => Task.FromResult(CanReceive);
     public Exception? CreateFailure { get; set; }
     public Exception? ReadFailure { get; set; }
     public Exception? CancelFailure { get; set; }

@@ -92,12 +92,14 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock,
 
     }
 
-    public Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
+    public async Task<PagedResult<BusinessNeedView>> SearchAsync(SearchBusinessNeedsQuery query, Guid callerCompanyId,
         CancellationToken ct)
     {
         var needs = CategoryFilter(Filter(Discoverable(query.TenantId, callerCompanyId), query.Keyword, query.NeedType), query.ProductCategoryId);
         if (query.CompanyId is { } companyId) needs = needs.Where(x => x.CompanyId == companyId);
-        return PageAsync(needs, query.Page, query.PageSize, ct);
+        var result = await PageAsync(needs, query.Page, query.PageSize, ct);
+        var names = await NamesAsync(result.Items.Select(x => x.CompanyId), ct);
+        return result with { Items = result.Items.Select(x => x with { CompanyName = names.GetValueOrDefault(x.CompanyId) }).ToArray() };
     }
     public async Task<BusinessNeedView?> GetDiscoverableAsync(Guid tenantId, Guid needId, Guid callerCompanyId,
         CancellationToken ct)
@@ -105,11 +107,17 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock,
         var need = await Discoverable(tenantId, callerCompanyId).Include(x => x.Scopes).Include(x => x.ProductCategory).ThenInclude(x => x!.Parent)
             .SingleOrDefaultAsync(x => x.BusinessNeedId == needId, ct);
         if (need is null) return null;
-        var view = BusinessNeedView.From(need, clock.UtcNow);
+        var names = await NamesAsync([need.CompanyId], ct);
+        var view = BusinessNeedView.From(need, clock.UtcNow) with { CompanyName = names.GetValueOrDefault(need.CompanyId) };
         if (need.CompanyId == callerCompanyId) return view;
         var summaries = await db.ConnectionSummariesAsync(callerCompanyId, [need.CompanyId],
             options.RetryCooldownSeconds, clock.UtcNow, ct);
         return view with { Connection = summaries.GetValueOrDefault(need.CompanyId) };
+    }
+    private Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid> companies, CancellationToken ct)
+    {
+        var ids = companies.Distinct().ToArray();
+        return db.Companies.AsNoTracking().Where(x => ids.Contains(x.CompanyId)).ToDictionaryAsync(x => x.CompanyId, x => x.DisplayName, ct);
     }
     internal static IQueryable<BusinessNeed> CategoryFilter(IQueryable<BusinessNeed> query, Guid? categoryId) =>
         categoryId is { } id ? query.Where(x => x.ProductCategoryId == id || x.ProductCategory != null && x.ProductCategory.ParentId == id) : query;
@@ -122,8 +130,9 @@ public sealed class BusinessNeedStore(B2BNetworkingDbContext db, IClock clock,
         if (Filtered<NeedType>(needType) is { } type) query = query.Where(x => x.NeedType == type);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            var term = keyword.Trim().ToLowerInvariant();
-            query = query.Where(x => x.Title.ToLower().Contains(term) || x.Description.ToLower().Contains(term));
+            var term = AccentSearch.Term(keyword);
+            query = query.Where(x => B2BNetworkingDbContext.Translate(x.Title, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(term) ||
+                B2BNetworkingDbContext.Translate(x.Description, AccentSearch.Accents, AccentSearch.Plain).ToLower().Contains(term));
         }
         return query;
     }

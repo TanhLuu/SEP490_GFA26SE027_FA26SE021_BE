@@ -163,9 +163,13 @@ public sealed class PayOsClient(HttpClient http, IPayOsSecretResolver resolver) 
                 throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
         }
 
-        long? remaining = data.TryGetProperty("amountRemaining", out var value) && value.ValueKind != JsonValueKind.Null ? Long(data, "amountRemaining") : null;
+        long? remaining = data.TryGetProperty("amountRemaining", out var value) && value.ValueKind != JsonValueKind.Null ? Remaining(value) : null;
         return new(OptionalText(data, "id", 100) ?? OptionalText(data, "paymentLinkId", 100), OptionalText(data, "description", 500), OptionalTime(data, "createdAt"), OptionalTime(data, "canceledAt"), OptionalText(data, "cancellationReason", 2000), remaining, transfers);
     }
+
+    // Nothing remains of an order that received more than its amount, even if PayOS counts below zero.
+    private static long Remaining(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? Math.Max(0, number) : throw new BillingException(502, "PAYOS_RESPONSE_INVALID");
 
     private static string? OptionalText(JsonElement data, string key, int max) => !data.TryGetProperty(key, out var value) || value.ValueKind == JsonValueKind.Null || value.ValueKind == JsonValueKind.String && value.GetString() == "" ? null : Text(data, key, max);
     private static DateTimeOffset? OptionalTime(JsonElement data, string key)

@@ -13,6 +13,6 @@ public sealed class GetTenantLifecycleFactsQueryHandler(ITenantLifecycleStore st
     public async Task<TenantLifecycleFacts> Handle(GetTenantLifecycleFactsQuery query, CancellationToken ct)
     {
         caller.PlatformCaller(query.TenantId, Permission);
-        return new(await store.PendingInvoicesAsync(query.TenantId, ct), await store.CountUnreconciledAsync(query.TenantId, ct));
+        return new(await store.PendingInvoicesAsync(query.TenantId, ct));
     }
 }

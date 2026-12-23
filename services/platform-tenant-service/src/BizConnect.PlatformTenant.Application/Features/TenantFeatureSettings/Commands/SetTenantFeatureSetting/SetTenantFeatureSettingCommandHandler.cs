@@ -24,7 +24,7 @@ public sealed class SetTenantFeatureSettingCommandHandler(ITenantOperationsReade
         var at = timeProvider.GetUtcNow();
         {
             if (ImplementedCatalog.Definition.Features.Any(f => f.Code == featureCode && f.IsCore))
-                throw new ApplicationValidationException("Basic membership access cannot be disabled.");
+                throw new ApplicationValidationException("A basic feature is part of every plan and cannot be disabled.");
             var result = await writer.InLockAsync(tenantId, async locked =>
             {
                 // Serialize preference writes with lifecycle/subscription changes on this tenant.

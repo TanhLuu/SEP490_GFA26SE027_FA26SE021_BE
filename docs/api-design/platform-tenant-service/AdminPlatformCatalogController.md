@@ -913,8 +913,6 @@ Body `request` — `CreatePlatformPlanRequest`:
   "configuration": {
     "priceAmount": 100000,
     "billingPeriod": "MONTHLY",
-    "effectiveFrom": null,
-    "effectiveTo": null,
     "features": [
       {
         "code": "EXAMPLE",
@@ -940,8 +938,6 @@ Body `request` — `CreatePlatformPlanRequest`:
 | `configuration` | Trường `Configuration` của `CreatePlatformPlanRequest` | `PlanConfigurationRequest` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
 | `configuration.priceAmount` | Trường `PriceAmount` của `CreatePlatformPlanRequest` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `100000` |
 | `configuration.billingPeriod` | Trường `BillingPeriod` của `CreatePlatformPlanRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `MONTHLY`, `YEARLY` | `"MONTHLY"` |
-| `configuration.effectiveFrom` | Trường `EffectiveFrom` của `CreatePlatformPlanRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `configuration.effectiveTo` | Trường `EffectiveTo` của `CreatePlatformPlanRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `configuration.features` | Trường `Features` của `CreatePlatformPlanRequest` | `array<PlanConfigurationFeatureRequest>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","quotas":[{"code":"EXAMPLE","limitValue":1}]}]` |
 | `configuration.features[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `configuration.features[].quotas` | Trường `Quotas` của `CreatePlatformPlanRequest` | `array<PlanConfigurationQuotaRequest>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","limitValue":1}]` |
@@ -1189,8 +1185,6 @@ Body `request` — `UpdatePlatformPlanRequest`:
   "configuration": {
     "priceAmount": 100000,
     "billingPeriod": "MONTHLY",
-    "effectiveFrom": null,
-    "effectiveTo": null,
     "features": [
       {
         "code": "EXAMPLE",
@@ -1215,8 +1209,6 @@ Body `request` — `UpdatePlatformPlanRequest`:
 | `configuration` | Trường `Configuration` của `UpdatePlatformPlanRequest` | `PlanConfigurationRequest` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
 | `configuration.priceAmount` | Trường `PriceAmount` của `UpdatePlatformPlanRequest` | `number (decimal)` | Không nullable theo kiểu | Xem Validation | `100000` |
 | `configuration.billingPeriod` | Trường `BillingPeriod` của `UpdatePlatformPlanRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `MONTHLY`, `YEARLY` | `"MONTHLY"` |
-| `configuration.effectiveFrom` | Trường `EffectiveFrom` của `UpdatePlatformPlanRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `configuration.effectiveTo` | Trường `EffectiveTo` của `UpdatePlatformPlanRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `configuration.features` | Trường `Features` của `UpdatePlatformPlanRequest` | `array<PlanConfigurationFeatureRequest>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","quotas":[{"code":"EXAMPLE","limitValue":1}]}]` |
 | `configuration.features[].code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `configuration.features[].quotas` | Trường `Quotas` của `UpdatePlatformPlanRequest` | `array<PlanConfigurationQuotaRequest>` | Không nullable theo kiểu | Xem Validation | `[{"code":"EXAMPLE","limitValue":1}]` |

@@ -15,6 +15,7 @@ public sealed class GetAvailablePlansQueryHandler(IPlanCatalogStore planStore, T
     {
         var plans = await planStore.GetActivePlansWithVersionsAsync(cancellationToken);
         var now = timeProvider.GetUtcNow();
-        return plans.OrderBy(plan => plan.Code).Select(plan => new PlatformPlanListItemResponse(plan.PlanId, plan.Code, plan.Name, plan.Description, plan.Status, plan.Versions.Where(version => version.EffectiveFrom <= now && (!version.EffectiveTo.HasValue || version.EffectiveTo > now)).OrderByDescending(version => version.VersionNo).Select(MapVersionSummary).ToArray())).ToArray();
+        return plans.Select(plan => new PlatformPlanListItemResponse(plan.PlanId, plan.Code, plan.Name, plan.Description, plan.Status, plan.Versions.Where(version => version.EffectiveFrom <= now && (!version.EffectiveTo.HasValue || version.EffectiveTo > now)).OrderByDescending(version => version.VersionNo).Select(MapVersionSummary).ToArray()))
+            .OrderBy(plan => plan.Versions.FirstOrDefault()?.PriceAmount ?? decimal.MaxValue).ThenBy(plan => plan.Name).ToArray();
     }
 }

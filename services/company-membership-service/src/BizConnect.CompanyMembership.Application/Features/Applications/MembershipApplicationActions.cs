@@ -2,6 +2,7 @@ using BizConnect.CompanyMembership.Application.Features.Applications;
 using BizConnect.CompanyMembership.Domain.Entities;
 using BizConnect.CompanyMembership.Domain.Enums;
 using BizConnect.CompanyMembership.Domain.Rules;
+using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using MediatR;
 
 using BizConnect.CompanyMembership.Application.Common;
@@ -91,6 +92,28 @@ public sealed class MembershipApplicationActions(ICompanyDataStore store, IBusin
         await store.SaveAsync(ct);
     }
 
+    /// <summary>Asking to join answers an invitation still open from that association, so it does not keep waiting for a reply.
+    /// Returns the invitation the request came from (the newest one), or null when none is open. Runs under the association's
+    /// lock; the row lock settles a cancellation at the same moment.</summary>
+    public async Task<Guid?> AcceptOpenInvitationAsync(Guid companyId, Guid tenantId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var open = await store.ListAsync<MembershipInvitation>(x => x.TenantId == tenantId && x.CompanyId == companyId && x.Status == MembershipInvitationStatus.PENDING && x.ExpiresAt > now, ct);
+        Guid? source = null;
+        foreach (var candidate in open.OrderByDescending(x => x.CreatedAt))
+        {
+            var invitation = await memberships.LockInvitationAsync(candidate.InvitationId, tenantId, null, ct);
+            if (invitation?.Status != MembershipInvitationStatus.PENDING)
+                continue;
+            invitation.Status = MembershipInvitationStatus.ACCEPTED;
+            invitation.RespondedByAccountId = actor.AccountId;
+            invitation.RespondedAt = now;
+            source ??= invitation.InvitationId;
+        }
+
+        return source;
+    }
+
     /// <summary>Sends a join request to the association: there is no draft, and the association has 30 days to decide.
     /// Used both when the company applies and when it accepts an invitation.</summary>
     public async Task<MembershipApplicationView> ApplicationCreateSubmittedInTransactionAsync(Company company, Guid tenantId, Guid? invitationId, CancellationToken ct){
@@ -113,6 +136,7 @@ public sealed class MembershipApplicationActions(ICompanyDataStore store, IBusin
             UpdatedAt = now
         };
         store.Add(application);
+        store.Add(MembershipNotifications.JoinRequested(application, now));
         // SA has already reviewed the business dossier. Joining a tenant does not
         // create a second set of document/information requirements.
         await store.SaveAsync(ct);

@@ -84,7 +84,7 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         }
     }
 
-    /// <summary>Cancellation is the one Billing call without a gRPC contract.</summary>
+    /// <summary>Cancellation and the receiving check have no gRPC contract.</summary>
     private async Task<JsonDocument> SendRestAsync(HttpMethod method, string path, Guid tenant, BillingCredentialPurpose purpose, object? input, CancellationToken ct)
     {
         try
@@ -121,6 +121,12 @@ public sealed class BillingMembershipFeeClient(HttpClient client, IBillingCallCr
         {
             throw new BusinessException(503, "BILLING_INVALID_RESPONSE");
         }
+    }
+
+    public async Task<bool> CanReceiveAsync(Guid tenantId, CancellationToken ct)
+    {
+        using var json = await SendRestAsync(HttpMethod.Get, $"/api/internal/billing/membership-fee-invoices/receiving?tenantId={tenantId:D}", tenantId, BillingCredentialPurpose.ServiceInvoiceRead, null, ct);
+        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("available", out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : throw Invalid();
     }
 
     public async Task CancelAsync(Guid tenantId, Guid obligationId, Guid companyId, string reason, CancellationToken ct)

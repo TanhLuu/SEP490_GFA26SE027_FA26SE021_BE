@@ -77,7 +77,10 @@ Schema `PagedResult` (ví dụ):
         "code": "EXAMPLE",
         "name": "Ví dụ",
         "parentName": null
-      }
+      },
+      "matchedPostTitle": "Ví dụ",
+      "trade": { "price": null, "priceBasis": "TOTAL", "quantity": null, "unitId": null },
+      "unitName": null
     }
   ],
   "page": 1,
@@ -101,6 +104,9 @@ Schema `PagedResult` (ví dụ):
 | `items[].productCategory.code` | Mã | `string` | Không nullable theo kiểu | Xem Validation | `"EXAMPLE"` |
 | `items[].productCategory.name` | Tên | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `items[].productCategory.parentName` | Trường `ParentName` của `PagedResult` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].matchedPostTitle` | Tiêu đề bài của doanh nghiệp mình được ghép với bài này | `string` | Cho phép null | Xem Validation | `"Ví dụ"` |
+| `items[].trade` | Giá, số lượng và điều kiện của bài (cùng cấu trúc `trade` của bài đăng) | `BusinessNeedTradeDetails` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
+| `items[].unitName` | Tên đơn vị tính | `string` | Cho phép null | Xem Validation | `null` |
 | `page` | Trang cần lấy | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `totalCount` | Tổng số phần tử | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

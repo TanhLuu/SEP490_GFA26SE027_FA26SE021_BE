@@ -15,8 +15,8 @@ public sealed class SubscriptionStore(PlatformTenantDbContext db) : ISubscriptio
     {
         var query = ReadQuery().Where(s => s.TenantId == tenant);
         var count = await query.CountAsync(ct);
-        // UUID ordering provides stable server-side pagination on both supported test/production providers.
-        var rows = await query.OrderBy(s => s.SubscriptionId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
+        // Newest first; the UUID keeps paging stable when two terms share a creation time.
+        var rows = await query.OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.SubscriptionId).Skip((page - 1) * size).Take(size).ToArrayAsync(ct);
         return new(rows, count);
     }
 
@@ -85,10 +85,10 @@ public sealed class SubscriptionStore(PlatformTenantDbContext db) : ISubscriptio
         IQueryable<Tenant> query = db.Tenants;
         if (db.Database.IsNpgsql())
             query = db.Tenants.FromSqlInterpolated($"SELECT * FROM tenants WHERE tenant_id = {id} FOR UPDATE");
-        return await query.Include(t => t.Subscriptions).ThenInclude(s => s.PlanVersion).AsSplitQuery().SingleOrDefaultAsync(t => t.TenantId == id, ct);
+        return await query.Include(t => t.Subscriptions).ThenInclude(s => s.PlanVersion).ThenInclude(v => v.Plan).AsSplitQuery().SingleOrDefaultAsync(t => t.TenantId == id, ct);
     }
 
-    private IQueryable<TenantSubscription> ReadQuery() => db.TenantSubscriptions.AsNoTracking().Include(s => s.PlanVersion).Include(s => s.Tenant);
+    private IQueryable<TenantSubscription> ReadQuery() => db.TenantSubscriptions.AsNoTracking().Include(s => s.PlanVersion).ThenInclude(v => v.Plan).Include(s => s.Tenant);
     private IQueryable<PlanVersion> RenewalDetailsQuery() => db.PlanVersions.AsNoTracking().Include(v => v.Plan).Include(v => v.Features).ThenInclude(f => f.Feature).Include(v => v.Quotas).ThenInclude(q => q.Quota).AsSplitQuery();
     public async Task<Guid[]> DueTenantsAsync(DateTimeOffset now, int batchSize, CancellationToken ct)
     {

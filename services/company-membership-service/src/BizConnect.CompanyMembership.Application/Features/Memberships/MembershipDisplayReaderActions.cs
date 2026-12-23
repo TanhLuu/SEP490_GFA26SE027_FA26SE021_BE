@@ -9,12 +9,12 @@ namespace BizConnect.CompanyMembership.Application.Features.Memberships;
 /// <summary>Adds company/package names and current-term facts to an authorized page of memberships, applications or invitations.</summary>
 public sealed class MembershipDisplayReaderActions(ICompanyDataStore store, TimeProvider? clock = null)
 {
-    public async Task<(Dictionary<Guid, string> Companies, Dictionary<Guid, string> Packages)> NamesAsync(Guid[] companies, Guid[] packages, CancellationToken ct)
+    public async Task<(Dictionary<Guid, string> Companies, Dictionary<Guid, string> Packages, HashSet<Guid> Suspended)> NamesAsync(Guid[] companies, Guid[] packages, CancellationToken ct)
     {
         // Bounded to the authorized result page; no directory enumeration or per-row query.
         var companyRows = companies.Length == 0 ? [] : await store.ListAsync<Company>(x => companies.Contains(x.CompanyId), ct);
         var packageRows = packages.Length == 0 ? [] : await store.ListAsync<MembershipPackage>(x => packages.Contains(x.PackageId), ct);
-        return (companyRows.ToDictionary(x => x.CompanyId, x => string.IsNullOrWhiteSpace(x.DisplayName) ? x.LegalName : x.DisplayName), packageRows.ToDictionary(x => x.PackageId, x => x.Name));
+        return (companyRows.ToDictionary(x => x.CompanyId, x => string.IsNullOrWhiteSpace(x.DisplayName) ? x.LegalName : x.DisplayName), packageRows.ToDictionary(x => x.PackageId, x => x.Name), companyRows.Where(x => x.Status == CompanyStatus.SUSPENDED).Select(x => x.CompanyId).ToHashSet());
     }
 
     public async Task<MembershipPage<MembershipSummary>> MembersAsync(MembershipPage<Membership> page, CancellationToken ct)
@@ -31,7 +31,7 @@ public sealed class MembershipDisplayReaderActions(ICompanyDataStore store, Time
         foreach (var item in open)
             if (!await CompanyVerificationActions.SelfSubmittedAsync(store, item, ct))
                 reverifying.Add(item.CompanyId);
-        return new(page.Items.Select(x => new MembershipSummary(x, names.Companies.GetValueOrDefault(x.CompanyId), x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId), periods.GetValueOrDefault(x.MembershipId)?.StartsAt, periods.GetValueOrDefault(x.MembershipId)?.EndsAt)).ToArray(), page.Page, page.PageSize, page.Total);
+        return new(page.Items.Select(x => new MembershipSummary(x, names.Companies.GetValueOrDefault(x.CompanyId), x.PackageId is { } id ? names.Packages.GetValueOrDefault(id) : null, reverifying.Contains(x.CompanyId), periods.GetValueOrDefault(x.MembershipId)?.StartsAt, periods.GetValueOrDefault(x.MembershipId)?.EndsAt, names.Suspended.Contains(x.CompanyId))).ToArray(), page.Page, page.PageSize, page.Total);
     }
 
     public async Task<MembershipSummary> MemberAsync(Membership member, CancellationToken ct) => (await MembersAsync(new([member], 1, 1, 1), ct)).Items[0];

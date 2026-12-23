@@ -19,12 +19,16 @@ public sealed class MeasurementUnitStore(B2BNetworkingDbContext db) : IMeasureme
     }
     public async Task<MeasurementUnit> SaveAsync(Guid? id, MeasurementUnitInput input, DateTimeOffset now, CancellationToken ct)
     {
+        // Two different rows can otherwise become each other's base in concurrent requests.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732819, 2)", ct);
         var item = id.HasValue ? await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND")
             : MeasurementUnitRules.Create(input.Name, input.IsActive, now, input.BaseUnitId, input.FactorToBase);
         if (id.HasValue) item.Update(input.Name, input.IsActive, input.ExpectedVersion ?? -1, now, input.BaseUnitId, input.FactorToBase); else db.MeasurementUnits.Add(item);
         await ValidateConversionAsync(item, ct);
         await SaveAsync(ct);
         if (item.BaseUnitId is { } baseId) item.BaseUnit = await db.MeasurementUnits.AsNoTracking().SingleAsync(x => x.MeasurementUnitId == baseId, ct);
+        await transaction.CommitAsync(ct);
         return item;
     }
     /// <summary>Conversions are one level deep: the base exists and has no base, and a unit that is a base gets none.</summary>
@@ -38,11 +42,14 @@ public sealed class MeasurementUnitStore(B2BNetworkingDbContext db) : IMeasureme
     }
     public async Task DeleteAsync(Guid id, long version, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(194732819, 2)", ct);
         var item = await db.MeasurementUnits.SingleOrDefaultAsync(x => x.MeasurementUnitId == id, ct) ?? throw new RequestFailure(404, "MEASUREMENT_UNIT_NOT_FOUND");
         if (item.Version != version) throw new RequestFailure(409, "MEASUREMENT_UNIT_VERSION_CONFLICT");
         if (await db.BusinessNeeds.AnyAsync(x => x.UnitId == id || x.PackContentUnitId == id, ct) ||
             await db.MeasurementUnits.AnyAsync(x => x.BaseUnitId == id, ct)) throw new RequestFailure(409, "MEASUREMENT_UNIT_IN_USE");
         db.MeasurementUnits.Remove(item); await SaveAsync(ct);
+        await transaction.CommitAsync(ct);
     }
     public async Task<IReadOnlySet<Guid>> BaseUnitIdsAsync(CancellationToken ct) =>
         (await db.MeasurementUnits.AsNoTracking().Where(x => x.BaseUnitId != null).Select(x => x.BaseUnitId!.Value).Distinct().ToListAsync(ct)).ToHashSet();

@@ -21,7 +21,7 @@ public sealed class CreatePlanCommandHandler(ICatalogWriteStore writer, IPlanCat
 
         if (request.Configuration is { } configuration)
         {
-            ImplementedCatalog.ValidateConfiguration(configuration, timeProvider.GetUtcNow());
+            ImplementedCatalog.ValidateConfiguration(configuration);
             await platformCatalogActions.SavePlanConfigurationAsync(plan, true, configuration, timeProvider.GetUtcNow(), cancellationToken);
             return MapPlan((await planStore.GetPlanWithVersionsAsync(plan.PlanId, cancellationToken))!);
         }

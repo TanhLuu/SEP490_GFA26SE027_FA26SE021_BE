@@ -88,45 +88,4 @@ public sealed class ReportStore(InsightsAuditDbContext db, TimeProvider clock) :
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
-    public async Task<ReportResult> ReportAsync(Guid tenant, string code, PeriodFilter period, CancellationToken ct)
-    {
-        ReportingCatalog.Validate(code, period);
-        var codes = ReportingCatalog.Definitions.Where(x => x.Family == code).Select(x => x.Code).ToArray();
-        async Task<IReadOnlyList<MetricRow>> Read(PeriodFilter p)
-        {
-            var rows = await (from s in db.MetricSnapshots.AsNoTracking()
-                              join d in db.MetricDefinitions.AsNoTracking() on s.MetricDefinitionId equals d.MetricDefinitionId
-                              where s.TenantId == tenant
-                                  && codes.Contains(d.Code)
-                                  && s.PeriodStart >= p.Start
-                                  && s.PeriodEnd <= p.End
-                                  && s.PeriodStart.TimeOfDay == p.Start.TimeOfDay
-                                  && (d.Description != "CURRENT_STATE_AT_CAPTURE" || s.CapturedAt < p.End)
-                              orderby d.Code, s.PeriodStart, s.DimensionId
-                              select new MetricRow(d.Code,
-                                  d.Unit,
-                                  d.Description!,
-                                  s.DimensionType,
-                                  s.DimensionId,
-                                  s.DimensionLabel,
-                                  s.NumericValue,
-                                  s.PeriodStart,
-                                  s.PeriodEnd,
-                                  s.CapturedAt)).Take(5001).ToArrayAsync(ct);
-            ReportingRules.Require(rows.Length <= 5000, "REPORT_LIMIT_EXCEEDED", InsightsFailureKind.TooLarge);
-            return rows.GroupBy(x => new { x.Code, x.DimensionType, x.DimensionId }).Select(g =>
-            {
-                var latest = g.OrderByDescending(x => x.CapturedAt).First();
-                return latest.Semantics == "CURRENT_STATE_AT_CAPTURE" ? latest : latest with
-                {
-                    Value = g.Sum(x => x.Value),
-                    Start = p.Start,
-                    End = p.End
-                };
-            }).OrderBy(x => x.Code).ThenBy(x => x.DimensionId).ToArray();
-        }
-        var current = await Read(period);
-        var previous = await Read(new(period.Start - (period.End - period.Start), period.Start));
-        return new(code, tenant, period, current, previous, current.Count == 0 ? "NOT_AVAILABLE" : "OBSERVED_DATA");
-    }
 }

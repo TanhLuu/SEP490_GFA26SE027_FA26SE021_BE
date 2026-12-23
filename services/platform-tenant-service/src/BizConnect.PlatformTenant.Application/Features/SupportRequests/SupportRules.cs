@@ -10,7 +10,6 @@ public static class SupportRules
 {
     public const string NoticeEvent = "platform.support.notification.v1";
     public static SupportRequestResponse View(SupportRequestData data) => View(data.Request) with { RecipientName = data.RecipientName };
-    public static SupportRequestListItemResponse ListItem(SupportRequest row) => new(row.SupportRequestId, row.TenantId, row.Subject, row.Status, row.CreatedAt, row.ResolvedAt, row.RequesterCompanyId, row.RecipientTenantId, null);
     public static SupportRequestResponse View(SupportRequest row) => new(row.SupportRequestId, row.TenantId, row.RequesterAccountId, row.Subject, row.Description, row.Status, row.CreatedAt, row.ResolvedAt, row.Version, row.ResolutionText, row.RequesterCompanyId, row.RecipientTenantId);
     public static string InputHash(string role, string action, string body, Guid[] ids) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { role, action, body, ids })))).ToLowerInvariant();
     /// <summary>Resolution note used when the receiver ends a request without writing one.</summary>

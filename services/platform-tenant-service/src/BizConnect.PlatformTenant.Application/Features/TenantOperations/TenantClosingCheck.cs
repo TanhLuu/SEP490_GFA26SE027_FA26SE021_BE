@@ -47,7 +47,6 @@ public sealed class TenantClosingCheck(ITenantLifecycleFacts facts, IUnappliedPa
         if (billing is not null)
         {
             Add("PENDING_INVOICES", billing.PendingInvoices, $"{billing.PendingInvoices} hóa đơn còn chờ thanh toán; hóa đơn của hội viên tự hủy khi quá hạn.");
-            Add("UNRECONCILED_PAYMENTS", billing.UnreconciledPayments, $"{billing.UnreconciledPayments} khoản tiền đã nhận cần đối soát.");
         }
 
         return items;

@@ -270,6 +270,7 @@ Schema `MembershipPage` (ví dụ):
       "underReverification": false,
       "currentTermStartsAt": null,
       "currentTermEndsAt": null,
+      "companySuspended": false,
       "membershipId": "11111111-1111-4111-8111-111111111111",
       "tenantId": "11111111-1111-4111-8111-111111111111",
       "companyId": "11111111-1111-4111-8111-111111111111",
@@ -300,6 +301,7 @@ Schema `MembershipPage` (ví dụ):
 | `items[].underReverification` | Trường `UnderReverification` của `MembershipPage` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `items[].currentTermStartsAt` | Trường `CurrentTermStartsAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `items[].currentTermEndsAt` | Trường `CurrentTermEndsAt` của `MembershipPage` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `items[].companySuspended` | Doanh nghiệp đang bị nền tảng đình chỉ | `boolean` | Không nullable theo kiểu | Không kèm lý do | `false` |
 | `items[].membershipId` | ID hội viên | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `items[].companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
@@ -493,6 +495,7 @@ Schema `MembershipSummary` (ví dụ):
   "underReverification": false,
   "currentTermStartsAt": null,
   "currentTermEndsAt": null,
+  "companySuspended": false,
   "membershipId": "11111111-1111-4111-8111-111111111111",
   "tenantId": "11111111-1111-4111-8111-111111111111",
   "companyId": "11111111-1111-4111-8111-111111111111",
@@ -517,6 +520,7 @@ Schema `MembershipSummary` (ví dụ):
 | `underReverification` | Trường `UnderReverification` của `MembershipSummary` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `currentTermStartsAt` | Trường `CurrentTermStartsAt` của `MembershipSummary` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `currentTermEndsAt` | Trường `CurrentTermEndsAt` của `MembershipSummary` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
+| `companySuspended` | Doanh nghiệp đang bị nền tảng đình chỉ | `boolean` | Không nullable theo kiểu | Không kèm lý do | `false` |
 | `membershipId` | ID hội viên | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `tenantId` | ID hiệp hội | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `companyId` | ID doanh nghiệp | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |

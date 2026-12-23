@@ -56,7 +56,9 @@ public sealed record MatchingPost(Guid BusinessNeedId, string Direction, string 
     string? PackContentUnitName = null, string? CategoryCode = null, string? CategoryName = null,
     string? ParentCategoryName = null, string? ParentCategoryCode = null);
 /// <param name="Specification">The partner's own product specification, shown beside the subject's; its measured values are compared as the SPEC trade condition.</param>
-public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null, long SourceVersion = 0);
+/// <param name="Trade">The terms the partner published, so the owner sees price and quantity without opening the post.</param>
+public sealed record RelatedBusinessPost(Guid BusinessNeedId, string Title, string Direction, string? Specification = null, long SourceVersion = 0,
+    Domain.Entities.BusinessNeedTradeDetails? Trade = null, string? UnitName = null);
 /// <summary>A catalog unit with its standard conversion (one unit = <paramref name="FactorToBase"/> base units).</summary>
 public sealed record MatchingUnit(Guid UnitId, string Name, Guid? BaseUnitId = null, decimal? FactorToBase = null);
 /// <param name="SubjectVersion">BusinessNeed.Version: changes whenever the post changes.</param>

@@ -22,7 +22,7 @@ Tất cả đi qua Gateway, prefix `/b2b-networking`. Các đường dẫn sau n
 | GET `/api/tenants/{tenantId}/b2b/needs` và `/needs/{id}` | Khám phá bài được phép thấy | Business |
 | GET/POST `/api/companies/{companyId}/b2b/needs/{id}/recommendations` | Đọc / làm mới gợi ý | Chủ bài |
 | GET `/api/companies/{companyId}/b2b/recommended-posts?tenantId=...` | Bài đăng của doanh nghiệp khác phù hợp với mình | Business được matching chọn |
-`recommended-posts` đọc kết quả matching đã lưu, trả tên doanh nghiệp và BUY/SELL. Backend kiểm tra lại phạm vi bài, thời hạn, hội viên ACTIVE, cặp bị chặn và gợi ý đã bị ẩn. API chỉ đọc, không tạo quan hệ và không gọi provider AI.
+`recommended-posts` đọc kết quả matching đã lưu, trả tên doanh nghiệp, BUY/SELL, giá/số lượng (`trade`, `unitName`) và tiêu đề bài của mình được ghép (`matchedPostTitle`). Tìm bài trong hiệp hội trả thêm `companyName`; gợi ý đối tác trả thêm `trade`, `unitName` trong `relatedPost`. Backend kiểm tra lại phạm vi bài, thời hạn, hội viên ACTIVE, cặp bị chặn và gợi ý đã bị ẩn. API chỉ đọc, không tạo quan hệ và không gọi provider AI.
 
 Tên kỹ thuật `BusinessNeed`, `/needs` giữ nguyên để dùng một nguồn bài đăng. Web/Mobile hiển thị “Bài đăng B2B”. Các API cơ hội, lời mời tham gia cơ hội và giới thiệu do AA đã được gỡ. Giới thiệu giữa Business với Business vẫn giữ; không tạo quan hệ kết nối tự động.
 

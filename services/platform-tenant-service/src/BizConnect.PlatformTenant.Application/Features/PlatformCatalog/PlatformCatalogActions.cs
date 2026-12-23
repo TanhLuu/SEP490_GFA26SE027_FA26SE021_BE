@@ -11,7 +11,7 @@ public sealed class PlatformCatalogActions(IPlanCatalogStore planStore, IFeature
 {
     public async Task SavePlanConfigurationAsync(PlatformPlan plan, bool creating, PlanConfigurationRequest configuration, DateTimeOffset now, CancellationToken ct)
     {
-        ImplementedCatalog.ValidateConfiguration(configuration, now);
+        ImplementedCatalog.ValidateConfiguration(configuration);
         await writer.InTransactionAsync(async () =>
         {
             if (creating)
@@ -59,18 +59,17 @@ public sealed class PlatformCatalogActions(IPlanCatalogStore planStore, IFeature
 
             // A metadata/status-only edit must not replace a purchased snapshot or publish a duplicate.
             // Model routing is deployment-owned; historical model metadata is not a package benefit.
-            var same = previous is not null && previous.PriceAmount == configuration.PriceAmount && previous.BillingPeriod == configuration.BillingPeriod && previous.Features.Select(f => f.FeatureId).ToHashSet().SetEquals(selected) && previous.Quotas.Select(q => (q.QuotaId, q.LimitValue)).ToHashSet().SetEquals(limits) && (configuration.EffectiveFrom is null || configuration.EffectiveFrom == previous.EffectiveFrom) && configuration.EffectiveTo == previous.EffectiveTo;
+            var same = previous is not null && previous.PriceAmount == configuration.PriceAmount && previous.BillingPeriod == configuration.BillingPeriod && previous.Features.Select(f => f.FeatureId).ToHashSet().SetEquals(selected) && previous.Quotas.Select(q => (q.QuotaId, q.LimitValue)).ToHashSet().SetEquals(limits) && previous.EffectiveTo is null;
             if (!same)
             {
-                var start = configuration.EffectiveFrom ?? now;
                 if (previous is not null)
                 {
-                    if (start <= previous.EffectiveFrom)
+                    if (now <= previous.EffectiveFrom)
                         throw new ConflictException("The new configuration must start after the latest configuration, without overlap.");
-                    previous.SupersedeAt(start);
+                    previous.SupersedeAt(now);
                 }
 
-                var version = PlanVersionRules.Create(plan.PlanId, checked((previous?.VersionNo ?? 0) + 1), configuration.PriceAmount, configuration.BillingPeriod, start, configuration.EffectiveTo, now, selected, limits);
+                var version = PlanVersionRules.Create(plan.PlanId, checked((previous?.VersionNo ?? 0) + 1), configuration.PriceAmount, configuration.BillingPeriod, now, null, now, selected, limits);
                 writer.Add(version);
             }
 

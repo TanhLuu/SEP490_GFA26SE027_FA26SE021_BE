@@ -16,7 +16,7 @@ public sealed class SavePackageCommandHandlerTests
     private readonly MembershipCatalogWorld _w = new();
 
     private Task<MembershipPackageView> Save(Guid? id = null, decimal price = 120_000, string cycle = "YEARLY", long questions = 10) =>
-        new SavePackageCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Quota).Handle(new(TestData.TenantId, id, new()
+        new SavePackageCommandHandler(_w.Actions(), _w.Store, _w.Actor, _w.Clock, _w.Billing, _w.Quota).Handle(new(TestData.TenantId, id, new()
         {
             Code = "STANDARD",
             Name = "Standard",

@@ -128,3 +128,10 @@ Tài liệu chi tiết: `docs/api-design/community-event-service/EventsControlle
 - `POST .../registrations/{registrationId}/refund/revoke` `{eventFeeRefundId, reason}`: chỉ `ASSOCIATION_ADMIN`; `eventFeeRefundId` phải là ghi nhận đang hiệu lực, nếu không trả 409 `EVENT_FEE_REFUND_CHANGED` (tải lại). Người đăng ký nhận thông báo kèm lý do.
 - Sự kiện không phải sự kiện có phí đã hủy trả 409 `EVENT_NOT_CANCELLED_PAID_EVENT`. Mã lỗi Billing chuyển tiếp (400/404/409) nằm trong `title` của ProblemDetails, không có trường `code`; Web đọc `code` rồi lùi về `title` (Mobile không gọi các API này).
 - `POST .../registrations/{registrationId}/check-in/manual/{attendanceId}/revoke` `{reason}` → 204: chỉ `ASSOCIATION_ADMIN` có `COMMUNITY_EVENT_CHECKIN` (403 `EVENT_REVOKE_ADMIN_ONLY`), chỉ lượt thủ công đang hiệu lực trong giờ sự kiện. Lý do bắt buộc, tối đa 500 ký tự (400 `INVALID_REVOCATION_REASON`). `attendanceId` lệch lượt hiện tại hoặc ngoài giờ trả 409 `CHECK_IN_REVOCATION_CONFLICT`. Danh sách `attendance/registrations` trả `attendanceId`; riêng quản trị hiệp hội nhận thêm `revocations`.
+
+Cập nhật 23/12/2026 (sự kiện có phí):
+
+- Một đăng ký chưa rõ kết quả thanh toán không chặn các đăng ký khác: chỗ chắc chắn chưa trả tiền vẫn được trả lại và danh sách chờ vẫn được đôn. Chỗ chưa rõ tiền giữ nguyên để kiểm tra lại, và sự kiện chưa tự hoàn tất khi còn chỗ đó.
+- Hủy cả sự kiện: từng hóa đơn được xử lý riêng; sự kiện chỉ chuyển `CANCELLED` khi mọi hóa đơn đã có kết quả.
+- Đơn PayOS xác nhận không tồn tại, chưa từng có mã QR và chưa có tiền thì được coi là chưa trả sau 1 phút chờ. Mất kết nối PayOS không bao giờ được coi là chưa trả.
+- Công bố sự kiện có phí cần tài khoản nhận tiền đang dùng, xem [tài khoản nhận tiền](payout-accounts.md).

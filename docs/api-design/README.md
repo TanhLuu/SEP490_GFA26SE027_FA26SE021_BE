@@ -1,6 +1,6 @@
 # API Design — BizConnect
 
-Tài liệu API của **9 service: 8 service .NET và 1 AI service dùng FastAPI/gRPC**. Tổng cộng **664 API HTTP** (626 API .NET và 38 API AI), cùng **2 phương thức gRPC của AI**.
+Tài liệu API của **9 service: 8 service .NET và 1 AI service dùng FastAPI/gRPC**. Tổng cộng **662 API HTTP** (624 API .NET và 38 API AI), cùng **2 phương thức gRPC của AI**.
 
 Mỗi controller .NET hoặc router HTTP của AI có một file Markdown; gRPC của AI có tài liệu riêng. Mỗi API/phương thức được trình bày bằng bảy phần:
 
@@ -26,15 +26,15 @@ Mỗi controller .NET hoặc router HTTP của AI có một file Markdown; gRPC 
 | Service | Controller / router | API HTTP | Tài liệu |
 |---|---|---|---|
 | IAM — tài khoản và phân quyền | 21 | 67 | [Mục lục](iam-service/README.md) |
-| Platform-Tenant — nền tảng và hiệp hội | 38 | 170 | [Mục lục](platform-tenant-service/README.md) |
-| Company-Membership — doanh nghiệp và hội viên | 33 | 154 | [Mục lục](company-membership-service/README.md) |
+| Platform-Tenant — nền tảng và hiệp hội | 39 | 171 | [Mục lục](platform-tenant-service/README.md) |
+| Company-Membership — doanh nghiệp và hội viên | 34 | 155 | [Mục lục](company-membership-service/README.md) |
 | Community-Event — nội dung và sự kiện | 15 | 85 | [Mục lục](community-event-service/README.md) |
 | B2B-Networking — kết nối doanh nghiệp | 16 | 68 | [Mục lục](b2b-networking-service/README.md) |
 | Billing-Payment — hóa đơn và thanh toán | 11 | 38 | [Mục lục](billing-payment-service/README.md) |
 | Notification — email, thông báo và push | 6 | 20 | [Mục lục](notification-service/README.md) |
-| Insights-Audit — báo cáo và phân tích | 5 | 24 | [Mục lục](insights-audit-service/README.md) |
+| Insights-Audit — báo cáo và phân tích | 5 | 20 | [Mục lục](insights-audit-service/README.md) |
 | AI — tài liệu, trợ lý, gợi ý và phân tích | 4 router | 38 | [Mục lục](ai-service/README.md) |
 
-AI có thêm [2 phương thức gRPC đồng bộ quyền và hội viên](ai-service/AiInternalService.md); không tính vào cột API HTTP. Tổng số nhóm HTTP: **145 controller .NET + 4 router AI**.
+AI có thêm [2 phương thức gRPC đồng bộ quyền và hội viên](ai-service/AiInternalService.md); không tính vào cột API HTTP. Tổng số nhóm HTTP: **147 controller .NET + 4 router AI**.
 
 Sơ đồ mô tả luồng xử lý chính. Các nhánh phản hồi và điều kiện lỗi được trình bày trong Response sample và Validation.

@@ -39,8 +39,5 @@
     <Folder Include="Features\MemberEngagement\Queries\GetEngagementNarrativeJob\" />
     <Folder Include="Features\MemberEngagement\Queries\GetEngagementRisks\" />
     <Folder Include="Features\MemberEngagement\Queries\GetEngagementTrainingData\" />
-    <Folder Include="Features\Reports\" />
-    <Folder Include="Features\Reports\Queries\" />
-    <Folder Include="Features\Reports\Queries\GetReport\" />
   </ItemGroup>
 </Project>

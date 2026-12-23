@@ -3,9 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
-using BizConnect.InsightsAudit.Application.Features.Exports;
+using BizConnect.InsightsAudit.Application.Features.Audit;
 using BizConnect.InsightsAudit.Application.Features.Exports.Commands.ProcessExports;
 using BizConnect.InsightsAudit.Application.Features.Reports;
+using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
 using BizConnect.InsightsAudit.IntegrationTests.Fixtures;
@@ -23,10 +24,10 @@ public sealed class ReportExportTests : IAsyncLifetime
     private readonly PostgreSqlFixture fixture;
     private IntegrationWebApplicationFactory factory = null!;
     private HttpClient client = null!;
-    private readonly PeriodFilter period = new(new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-2), TimeSpan.Zero), new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-1), TimeSpan.Zero));
+    private readonly (DateTimeOffset Start, DateTimeOffset End) period = (new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-2), TimeSpan.Zero), new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-1), TimeSpan.Zero));
     public ReportExportTests(PostgreSqlFixture fixture) => this.fixture = fixture;
     public async Task InitializeAsync()
-    { await fixture.ResetAsync(); factory = new(fixture); client = factory.CreateClient(); Authenticate(); }
+    { await fixture.ResetAsync(); factory = new(fixture); factory.Iam.Permissions.Add("INSIGHTS_AUDIT_READ"); client = factory.CreateClient(); Authenticate(); }
     public async Task DisposeAsync() { client.Dispose(); await factory.DisposeAsync(); }
     private void Authenticate() => client.DefaultRequestHeaders.Authorization = new("Bearer", factory.AccessToken());
     private async Task CaptureAsync(Guid tenant, decimal value)
@@ -36,61 +37,50 @@ public sealed class ReportExportTests : IAsyncLifetime
     }
     private async Task WithDbAsync(Func<InsightsAuditDbContext, Task> action)
     { using var scope = factory.Services.CreateScope(); await action(scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>()); }
-    private Task<HttpResponseMessage> ExportAsync(string format = "XLSX") => client.PostAsJsonAsync($"/api/insights/tenants/{factory.Iam.Tenant}/report-exports", new ExportInput("MEMBERSHIP", format, period));
-    private string ReportRoute(Guid tenant) => $"/api/insights/tenants/{tenant}/reports/MEMBERSHIP?start={Uri.EscapeDataString(period.Start.ToString("o"))}&end={Uri.EscapeDataString(period.End.ToString("o"))}";
+    private Task RecordAsync(Guid tenant, string action) => WithDbAsync(async db =>
+    {
+        db.AuditEvents.Add(new AuditEvent { AuditEventId = Guid.NewGuid(), TenantId = tenant, Category = AuditCategory.ADMIN, Action = action, ActorType = AuditActorType.ACCOUNT,
+            ActorId = Guid.NewGuid(), ResourceType = "MeasurementUnit", ResourceId = Guid.NewGuid(), Result = "SUCCESS", OccurredAt = period.Start.AddHours(12), IngestedAt = period.Start.AddHours(12) });
+        await db.SaveChangesAsync();
+    });
+    private Task<HttpResponseMessage> ExportAsync() => client.PostAsJsonAsync($"/api/insights/tenants/{factory.Iam.Tenant}/audit-exports", new AuditFilter(period.Start, period.End));
     private static async Task ErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     { var body = await response.Content.ReadAsStringAsync(); Assert.True(response.StatusCode == status, body); using var json = JsonDocument.Parse(body); Assert.Equal(code, json.RootElement.GetProperty("code").GetString()); }
     [Fact]
     public async Task StaffWithoutExportPermission_IsForbiddenAndCreatesNoJob()
     {
-        factory.Iam.Permissions.Remove("INSIGHTS_EXPORT"); await CaptureAsync(factory.Iam.Tenant, 7);
+        factory.Iam.Permissions.Remove("INSIGHTS_EXPORT");
         using var response = await ExportAsync(); await ErrorAsync(response, HttpStatusCode.Forbidden, "FORBIDDEN");
-        await WithDbAsync(async db => { Assert.Empty(await db.ReportExports.ToListAsync()); Assert.Empty(await db.AuditEvents.ToListAsync()); });
-    }
-    [Theory]
-    [InlineData("CSV")]
-    [InlineData("PDF")]
-    public async Task NonExcelExport_IsRejectedWithoutJob(string format)
-    {
-        await CaptureAsync(factory.Iam.Tenant, 7); using var response = await ExportAsync(format); await ErrorAsync(response, HttpStatusCode.BadRequest, "FORMAT_NOT_SUPPORTED");
-        await WithDbAsync(async db => Assert.Empty(await db.ReportExports.ToListAsync()));
+        await WithDbAsync(async db => { Assert.Empty(await db.AuditExports.ToListAsync()); Assert.Empty(await db.AuditEvents.ToListAsync()); });
     }
     [Fact]
     public async Task ExcelExport_ProcessesRealRowsAndDownloadsValidWorkbook()
     {
-        await CaptureAsync(factory.Iam.Tenant, 7); await CaptureAsync(Guid.NewGuid(), 999999);
+        await RecordAsync(factory.Iam.Tenant, "OWN_ACTION"); await RecordAsync(Guid.NewGuid(), "FOREIGN_ACTION");
         using var response = await ExportAsync(); Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()); var id = body.RootElement.GetProperty("id").GetGuid();
         using (var scope = factory.Services.CreateScope()) Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ISender>().Send(new ProcessExportsCommand()));
-        await WithDbAsync(async db => { var job = await db.ReportExports.SingleAsync(); Assert.Equal(ExportJobStatus.READY, job.Status); Assert.Equal(factory.Iam.Tenant, job.TenantId); Assert.Equal(factory.Iam.Account, job.RequestedByAccountId); });
-        using var download = await client.GetAsync($"/api/insights/tenants/{factory.Iam.Tenant}/report-exports/{id}/download"); Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        await WithDbAsync(async db => { var job = await db.AuditExports.SingleAsync(); Assert.Equal(ExportJobStatus.READY, job.Status); Assert.Equal(factory.Iam.Tenant, job.TenantId); Assert.Equal(factory.Iam.Account, job.RequestedByAccountId); });
+        using var download = await client.GetAsync($"/api/insights/tenants/{factory.Iam.Tenant}/audit-exports/{id}/download"); Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", download.Content.Headers.ContentType!.MediaType);
         var bytes = await download.Content.ReadAsByteArrayAsync(); Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), download.Headers.GetValues("X-Checksum-Sha256").Single());
         using var archive = new ZipArchive(new MemoryStream(bytes)); Assert.NotNull(archive.GetEntry("[Content_Types].xml"));
         using var reader = new StreamReader(archive.GetEntry("xl/worksheets/sheet1.xml")!.Open()); var sheet = await reader.ReadToEndAsync();
-        var xml = System.Xml.Linq.XDocument.Parse(sheet); System.Xml.Linq.XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        var cell = Assert.Single(xml.Descendants(ns + "c"), x => (string?)x.Attribute("r") == "B6");
-        Assert.Equal("7", cell.Element(ns + "v")!.Value); Assert.DoesNotContain("999999", sheet);
+        Assert.Contains("OWN_ACTION", sheet); Assert.DoesNotContain("FOREIGN_ACTION", sheet);
     }
     [Fact]
-    public async Task Report_ReadsOnlyCallersTenantMetrics()
+    public async Task StaffExportingAnotherTenantLog_IsForbidden()
     {
-        await CaptureAsync(factory.Iam.Tenant, 7); await CaptureAsync(Guid.NewGuid(), 999);
-        using var response = await client.GetAsync(ReportRoute(factory.Iam.Tenant)); Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        var result = await response.Content.ReadFromJsonAsync<ReportResult>(); Assert.NotNull(result); Assert.Equal(factory.Iam.Tenant, result.TenantId); Assert.Equal(7, Assert.Single(result.Current).Value);
-    }
-    [Fact]
-    public async Task StaffRequestingAnotherTenantReport_IsForbidden()
-    {
-        var other = Guid.NewGuid(); await CaptureAsync(other, 999); using var response = await client.GetAsync(ReportRoute(other)); await ErrorAsync(response, HttpStatusCode.Forbidden, "FORBIDDEN");
+        using var response = await client.PostAsJsonAsync($"/api/insights/tenants/{Guid.NewGuid()}/audit-exports", new AuditFilter(period.Start, period.End)); await ErrorAsync(response, HttpStatusCode.Forbidden, "FORBIDDEN");
+        await WithDbAsync(async db => Assert.Empty(await db.AuditExports.ToListAsync()));
     }
     [Fact]
     public async Task ExportJob_IsVisibleOnlyToRequestingAccount()
     {
-        await CaptureAsync(factory.Iam.Tenant, 7); using var response = await ExportAsync(); Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        using var response = await ExportAsync(); Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()); var id = body.RootElement.GetProperty("id").GetGuid();
         factory.Iam.Account = Guid.NewGuid(); Authenticate();
-        using var status = await client.GetAsync($"/api/insights/tenants/{factory.Iam.Tenant}/report-exports/{id}"); await ErrorAsync(status, HttpStatusCode.NotFound, "EXPORT_NOT_FOUND");
+        using var status = await client.GetAsync($"/api/insights/tenants/{factory.Iam.Tenant}/audit-exports/{id}"); await ErrorAsync(status, HttpStatusCode.NotFound, "EXPORT_NOT_FOUND");
         using var list = await client.GetAsync($"/api/insights/tenants/{factory.Iam.Tenant}/exports"); Assert.Equal(HttpStatusCode.OK, list.StatusCode);
         using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync()); Assert.Equal(0, json.RootElement.GetArrayLength());
     }

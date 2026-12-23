@@ -12,16 +12,17 @@ public sealed class FakeMemberships(FakeCompanyStore store) : IMembershipStore
     public Task<MembershipPackageSubscription?> LockPackageSubscriptionAsync(Guid id,CancellationToken ct) { Locks.Add(("term",id,null)); return store.FindAsync<MembershipPackageSubscription>(s=>s.SubscriptionId==id,ct); }
     public Task<MembershipInvitation?> LockInvitationAsync(Guid id,Guid? tenant,Guid? company,CancellationToken ct) { Locks.Add(("invitation",id,tenant)); if(tenant==null && company==null) throw new InvalidOperationException("Invitation requires scope"); return store.FindAsync<MembershipInvitation>(i=>i.InvitationId==id && (tenant==null || i.TenantId==tenant) && (company==null || i.CompanyId==company),ct); }
     private static MembershipPage<T> Page<T>(IEnumerable<T> rows,int page,int size) { var all=rows.ToArray(); return new(all.Skip((page-1)*size).Take(size).ToArray(),page,size,all.Length); }
-    public async Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenant,Guid? company,MembershipInvitationStatus? status,int page,int size,DateTimeOffset now,CancellationToken ct)
+    public async Task<MembershipPage<MembershipInvitation>> InvitationsAsync(Guid? tenant,Guid? company,MembershipInvitationStatus? status,int page,int size,DateTimeOffset now,CancellationToken ct, string? search = null)
     {
         if(tenant==null && company==null) throw new InvalidOperationException("Invitation requires scope");
         var rows=await store.ListAsync<MembershipInvitation>(i=>(tenant==null || i.TenantId==tenant) && (company==null || i.CompanyId==company),ct);
+        if(!string.IsNullOrWhiteSpace(search)) rows=rows.Where(i=>store.Rows<Company>().Any(c=>c.CompanyId==i.CompanyId && (c.DisplayName.Contains(search) || c.LegalName.Contains(search)))).ToArray();
         return Page(rows.Where(i=>status==null || MembershipInvitationRules.EffectiveStatus(i,now)==status).OrderByDescending(i=>i.CreatedAt).ThenBy(i=>i.InvitationId.ToString("D"),StringComparer.Ordinal),page,size);
     }
     public Task<MembershipPage<Membership>> MembersAsync(Guid tenantId, MembershipStatus? status, DateTimeOffset? endsBefore, string? search, int page, int size, CancellationToken ct) =>
         Task.FromResult(Page(store.Rows<Membership>().Where(m => m.TenantId == tenantId && (status == null || m.Status == status) &&
             (endsBefore == null || m.EndsAt <= endsBefore) && (string.IsNullOrWhiteSpace(search) || store.Rows<Company>().Any(c => c.CompanyId == m.CompanyId && (c.DisplayName.Contains(search) || c.LegalName.Contains(search)))))
-            .OrderBy(m => m.MembershipId), page, size));
+            .OrderByDescending(m => m.CreatedAt).ThenBy(m => m.MembershipId), page, size));
     public async Task<MembershipPage<MembershipPackage>> PackagesAsync(Guid tenant,ActiveStatus? status,int page,int size,CancellationToken ct, string? search = null, string? billingCycle = null) => Page((await store.ListAsync<MembershipPackage>(p=>p.TenantId==tenant && (status==null || p.Status==status) && (billingCycle == null || p.BillingCycle == billingCycle) && (string.IsNullOrWhiteSpace(search) || p.Name.Contains(search) || p.Code.Contains(search)),ct)).OrderBy(p=>p.Code).ThenBy(p=>p.PackageId.ToString("D"),StringComparer.Ordinal),page,size);
     public async Task<MembershipPage<MembershipApplication>> ApplicationsAsync(Guid tenant,MembershipApplicationStatus? status,string? search,int page,int size,DateTimeOffset now,CancellationToken ct)
     {

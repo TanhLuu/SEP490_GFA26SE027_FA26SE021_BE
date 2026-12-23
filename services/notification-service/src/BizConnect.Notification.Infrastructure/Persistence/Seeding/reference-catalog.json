@@ -60,6 +60,21 @@
       ]
     },
     {
+      "topicCode": "ASSOCIATION_ADMIN_WELCOME",
+      "id": "63000000-0000-4000-8000-000000000015",
+      "code": "ACCOUNT_HANDOVER_EMAIL",
+      "name": "Account handover",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000015",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Tài khoản BizConnect được bàn giao cho bạn",
+          "body": "<p>Xin chào {{displayName}}.</p><p>Quản trị nền tảng BizConnect đã bàn giao cho bạn một tài khoản đang dùng. Hiệp hội hoặc doanh nghiệp do tài khoản này quản lý vẫn giữ nguyên.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p>Cách bắt đầu:</p><ol><li>Nếu bạn quản trị hiệp hội, hãy <a href=\"{{actionUrl}}\">đăng nhập trên trang web BizConnect</a>. Nếu bạn đại diện doanh nghiệp, hãy đăng nhập trong ứng dụng BizConnect. Dùng email này và mật khẩu tạm.</li><li>Nhập mã xác minh được gửi trong một email riêng.</li><li>Đăng nhập lại và đặt mật khẩu mới.</li></ol><p>Nếu bạn không biết về việc bàn giao này, hãy bỏ qua email.</p>"
+        }
+      ]
+    },
+    {
       "topicCode": "MEMBERSHIP_RENEWAL_DUE",
       "id": "63000000-0000-4000-8000-000000000010",
       "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",

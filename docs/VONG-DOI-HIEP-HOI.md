@@ -32,7 +32,7 @@ Trang này mô tả một hiệp hội đi từ lúc Super Admin (SA) tạo đ�
 | Đóng | `SUSPENDED` → `CLOSED` | Không còn việc hoặc khoản tiền chưa xử lý (danh sách bên dưới). Quyền của AA bị thu hồi |
 | Mở lại | `CLOSED` → `SUSPENDED` | Tài khoản AA đăng nhập được. Mở lại chưa cho hoạt động ngay; SA kiểm tra rồi khôi phục |
 
-Đóng bị từ chối khi còn: sự kiện đang diễn ra hoặc chờ xác nhận đã tổ chức; sự kiện đã thu phí chưa kết thúc; phí sự kiện chưa ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài); hóa đơn chờ thanh toán; khoản tiền cần đối soát; yêu cầu mua gói nền tảng chưa thanh toán. Không hỏi được Community hoặc Billing thì cũng chưa cho đóng.
+Đóng bị từ chối khi còn: sự kiện đang diễn ra hoặc chờ xác nhận đã tổ chức; sự kiện đã thu phí chưa kết thúc; phí sự kiện chưa ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài); hóa đơn chờ thanh toán; tiền gói nền tảng đã nhận nhưng chưa ghi vào gói; yêu cầu mua gói nền tảng chưa thanh toán. Không hỏi được Community hoặc Billing thì cũng chưa cho đóng.
 
 Khi bị tạm đình chỉ, AA vẫn được:
 

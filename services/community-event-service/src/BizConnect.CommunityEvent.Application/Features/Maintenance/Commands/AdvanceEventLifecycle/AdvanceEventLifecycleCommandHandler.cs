@@ -28,8 +28,21 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         {
             var entries = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
             // The event lock also serializes invoice creation. Billing keeps paid invoices and accepts retries by event ID.
+            Exception? refused = null;
             foreach (var batch in entries.Select(r => r.RegistrationId).Chunk(1000))
-                await billing.CancelEventFeesAsync(e.TenantId, e.EventId, batch, ct);
+            {
+                try
+                {
+                    await billing.CancelEventFeesAsync(e.TenantId, e.EventId, batch, ct);
+                }
+                catch (Exception error) when (error is EventPaymentConflictException or ExternalDependencyUnavailableException)
+                {
+                    // The other batches are closed now; the event itself waits until every batch is.
+                    refused ??= error;
+                }
+            }
+            if (refused is not null)
+                throw refused;
             var completedAt = clock.GetUtcNow();
             EventRules.Transition(e, "finish-cancellation", completedAt);
             foreach (var registration in entries.Where(r => r.Status != EventRegistrationStatus.CANCELLED))
@@ -62,13 +75,16 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
         }
 
         var lifecycle = await registrations.LifecycleRegistrationsAsync(e.EventId, ct);
-        foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now))
+        var unanswered = 0;
+        // Another order every sweep: the same unanswered fees must not always come first and hide the ones behind them.
+        foreach (var r in lifecycle.Where(r => r.Status == EventRegistrationStatus.PENDING_PAYMENT && (r.HoldExpiresAt ?? r.RegisteredAt.AddMinutes(15)) <= now).OrderBy(_ => Random.Shared.Next()))
         {
             try
             {
                 if (r.BillingInvoiceId is not null)
                 {
                     var invoice = await billing.InvoiceAsync(e.TenantId, r.RegistrationId, ct);
+                    unanswered = 0;
                     if (invoice?.Status == "PAID")
                     {
                         EventRegistrationRules.ConfirmVerifiedPayment(r, e, invoice.InvoiceId, await registrations.OccupiedAsync(e.EventId, ct));
@@ -80,7 +96,15 @@ public sealed class AdvanceEventLifecycleCommandHandler(IEventStore repository, 
                 EventRegistrationRules.CancelFailedPayment(r, now);
             }
             catch (EventPaymentConflictException)
-            { /* Money collected or provider still processing: keep the reserved seat. */
+            {
+                // Money collected or provider still processing: keep the reserved seat.
+                unanswered = 0;
+            }
+            catch (ExternalDependencyUnavailableException)
+            {
+                // Unknown for this company only: its seat stays, the others and the event itself go on.
+                if (++unanswered == EventFeeSweep.MaxUnanswered)
+                    break;
             }
         }
 

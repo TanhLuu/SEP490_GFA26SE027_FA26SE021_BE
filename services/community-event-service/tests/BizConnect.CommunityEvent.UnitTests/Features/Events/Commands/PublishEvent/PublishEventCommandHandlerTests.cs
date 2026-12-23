@@ -14,7 +14,7 @@ public sealed class PublishEventCommandHandlerTests
     private readonly EventsWorld _w = new();
 
     private Task<EventDto> Publish(PublishEventCommand request, CancellationToken ct = default) =>
-        new PublishEventCommandHandler(_w.Store, _w.Unit, _w.Clock, _w.Access, _w.Store, _w.Requests).Handle(request, ct);
+        new PublishEventCommandHandler(_w.Store, _w.Unit, _w.Clock, _w.Access, _w.Store, _w.Requests, _w.Boundary).Handle(request, ct);
 
     [Trait("Type", "A")]
     [Fact]

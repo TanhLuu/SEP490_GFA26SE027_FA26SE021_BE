@@ -13,8 +13,7 @@ public sealed class GetAssociationSupportRequestsQueryHandler(IAssociationSuppor
         int page = message.page;
         int size = message.size;
         Actor(tenant);
-        var rows = await inbox.ListAsync(tenant, page, size, ct);
-        return new(rows.Items.Select(SupportRules.ListItem).ToArray(), page, size, rows.TotalCount, (int)Math.Ceiling(rows.TotalCount / (double)size));
+        return await inbox.ListAsync(tenant, page, size, ct);
     }
 
     private Guid Actor(Guid tenant, bool write = false)

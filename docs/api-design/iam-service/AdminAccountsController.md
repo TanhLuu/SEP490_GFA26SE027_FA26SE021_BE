@@ -291,7 +291,8 @@ Schema `AdminAccountDetail` (ví dụ):
   ],
   "soleAdministratorOfTenants": [
     "11111111-1111-4111-8111-111111111111"
-  ]
+  ],
+  "isStaff": false
 }
 ```
 
@@ -320,6 +321,7 @@ Schema `AdminAccountDetail` (ví dụ):
 | `lastMfaFailureAt` | Trường `LastMfaFailureAt` của `AdminAccountDetail` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `effectiveSystemRoles` | Trường `EffectiveSystemRoles` của `AdminAccountDetail` | `array<string>` | Không nullable theo kiểu | Xem Validation | `["Ví dụ"]` |
 | `soleAdministratorOfTenants` | Trường `SoleAdministratorOfTenants` của `AdminAccountDetail` | `array<string (GUID)>` | Cho phép null | Xem Validation | `["11111111-1111-4111-8111-111111111111"]` |
+| `isStaff` | Vai trò gần nhất là vai trò nhân sự của hiệp hội; không bàn giao được | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 
 ### Validation
 
@@ -1152,6 +1154,7 @@ Schema `AccountHandoverResult` (ví dụ):
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Email đã được đăng ký. |
+| 409 | `STAFF_HANDOVER_FORBIDDEN` | Tài khoản là nhân sự hiệp hội; hiệp hội tự thu hồi quyền và thêm người mới. |
 | 409 | `SUPER_ADMIN_HANDOVER_FORBIDDEN` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):

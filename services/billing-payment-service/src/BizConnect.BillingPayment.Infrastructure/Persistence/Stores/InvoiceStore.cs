@@ -29,7 +29,7 @@ public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock
     }
 
     public Task<Invoice?> ByIdAsync(Guid id, Guid? tenant, CancellationToken ct) => db.Invoices.SingleOrDefaultAsync(x => x.InvoiceId == id && (tenant == null || x.TenantId == tenant), ct);
-    public async Task<Page<Invoice>> ListAsync(InvoiceQuery filter, Guid? tenant, CancellationToken ct)
+    public async Task<Page<Invoice>> ListAsync(InvoiceQuery filter, Guid? tenant, IReadOnlyCollection<Guid> searchPayers, CancellationToken ct)
     {
         var query = db.Invoices.AsNoTracking().AsQueryable();
         if (tenant is not null)
@@ -49,11 +49,29 @@ public sealed class InvoiceStore(BillingPaymentDbContext db, TimeProvider? clock
             var now = (clock ?? TimeProvider.System).GetUtcNow();
             query = query.Where(x => x.Status == InvoiceStatus.ISSUED && x.DueAt < now && x.TotalAmount > x.PaidAmount);
         }
+        if (filter.ExcludeOverdue)
+        {
+            var now = (clock ?? TimeProvider.System).GetUtcNow();
+            query = query.Where(x => x.Status != InvoiceStatus.ISSUED || x.DueAt == null || x.DueAt >= now || x.TotalAmount <= x.PaidAmount);
+        }
 
         if (filter.PaidFromDate is { } from && filter.PaidToDate is { } to)
         {
             var(start, end) = RevenuePeriod.Range(from, to);
             query = query.Where(x => x.PaidAt >= start && x.PaidAt < end);
+        }
+
+        if (filter.FromDate is { } issuedFrom && filter.ToDate is { } issuedTo)
+        {
+            var(start, end) = RevenuePeriod.Range(issuedFrom, issuedTo);
+            query = query.Where(x => x.CreatedAt >= start && x.CreatedAt < end);
+        }
+
+        if (filter.Search is { } search)
+        {
+            var number = search.ToLowerInvariant();
+            var payers = searchPayers.ToArray();
+            query = query.Where(x => x.InvoiceNumber.ToLower().Contains(number) || x.PayerType == PayerType.COMPANY && payers.Contains(x.PayerId));
         }
 
         var total = await query.CountAsync(ct);

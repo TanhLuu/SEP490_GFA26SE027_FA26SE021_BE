@@ -8,7 +8,7 @@ using BizConnect.BillingPayment.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.BillingPayment.Infrastructure.Persistence.Stores;
-public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinanceWorkspaceStore
+public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db, TimeProvider? clock = null) : IFinanceWorkspaceStore
 {
     public async Task<FinanceInvoicePage> ListAsync(FinanceInvoiceFilter filter, CancellationToken ct)
     {
@@ -21,6 +21,16 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
             query = query.Where(i => i.SourceType == source);
         if (filter.Status is { } status)
             query = query.Where(i => i.Status == status);
+        if (filter.OverdueOnly)
+        {
+            var now = (clock ?? TimeProvider.System).GetUtcNow();
+            query = query.Where(i => i.Status == InvoiceStatus.ISSUED && i.DueAt < now && i.TotalAmount > i.PaidAmount);
+        }
+        if (filter.ExcludeOverdue)
+        {
+            var now = (clock ?? TimeProvider.System).GetUtcNow();
+            query = query.Where(i => i.Status != InvoiceStatus.ISSUED || i.DueAt == null || i.DueAt >= now || i.TotalAmount <= i.PaidAmount);
+        }
         if (filter.From is { } from && filter.To is { } to)
             query = filter.DateField switch
             {
@@ -32,7 +42,8 @@ public sealed class FinanceWorkspaceStore(BillingPaymentDbContext db) : IFinance
         if (filter.Search is { } search)
         {
             var searchTenants = filter.SearchTenantIds?.ToArray() ?? [];
-            query = query.Where(i => searchTenants.Contains(i.TenantId) || i.InvoiceNumber.Contains(search) || db.PaymentIntents.Any(p => p.InvoiceId == i.InvoiceId && p.ProviderReference != null && p.ProviderReference.Contains(search)) || db.PaymentTransactions.Any(t => t.InvoiceId == i.InvoiceId && t.ProviderTransactionId != null && t.ProviderTransactionId.Contains(search)));
+            var number = search.ToLowerInvariant();
+            query = query.Where(i => searchTenants.Contains(i.TenantId) || i.InvoiceNumber.ToLower().Contains(number) || db.PaymentIntents.Any(p => p.InvoiceId == i.InvoiceId && p.ProviderReference != null && p.ProviderReference.Contains(search)) || db.PaymentTransactions.Any(t => t.InvoiceId == i.InvoiceId && t.ProviderTransactionId != null && t.ProviderTransactionId.Contains(search)));
         }
         // Totals apply to the whole filtered set, never just the displayed page or a multiplied invoice/transaction join.
         var summary = await query.GroupBy(_ => 1).Select(g => new FinanceSummary(g.Count(), g.Count(i => i.Status == InvoiceStatus.ISSUED), g.Count(i => i.Status == InvoiceStatus.PAID), g.Sum(i => i.Status == InvoiceStatus.ISSUED ? i.TotalAmount - i.PaidAmount : 0), g.Sum(i => i.Status == InvoiceStatus.PAID && i.PayeeType == PayeeType.PLATFORM ? i.PaidAmount : 0), g.Sum(i => i.Status == InvoiceStatus.PAID && i.PayeeType == PayeeType.TENANT ? i.PaidAmount : 0))).SingleOrDefaultAsync(ct) ?? new(0, 0, 0, 0, 0, 0);

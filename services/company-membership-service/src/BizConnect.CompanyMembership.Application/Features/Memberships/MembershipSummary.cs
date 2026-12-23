@@ -4,8 +4,9 @@ using BizConnect.CompanyMembership.Domain.Enums;
 using MediatR;
 
 namespace BizConnect.CompanyMembership.Application.Features.Memberships;
-/// <summary>UnderReverification: the platform asked the company for documents again (no reason or documents are exposed).</summary>
-public sealed record MembershipSummary([property: JsonIgnore] Membership Record, string? CompanyName, string? PackageName = null, bool UnderReverification = false, DateTimeOffset? CurrentTermStartsAt = null, DateTimeOffset? CurrentTermEndsAt = null)
+/// <summary>UnderReverification: the platform asked the company for documents again; CompanySuspended: the platform suspended the
+/// company itself, whatever its membership says. No reason or documents are exposed.</summary>
+public sealed record MembershipSummary([property: JsonIgnore] Membership Record, string? CompanyName, string? PackageName = null, bool UnderReverification = false, DateTimeOffset? CurrentTermStartsAt = null, DateTimeOffset? CurrentTermEndsAt = null, bool CompanySuspended = false)
 {
     public Guid MembershipId => Record.MembershipId;
     public Guid TenantId => Record.TenantId;

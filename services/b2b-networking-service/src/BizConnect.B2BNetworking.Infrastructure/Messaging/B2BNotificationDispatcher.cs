@@ -44,7 +44,7 @@ public sealed class B2BNotificationSender(HttpClient client, IConfiguration conf
 
 /// <summary>Claim briefly, deliver outside the transaction, and retry with Notification's EventId deduplication.</summary>
 public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompanyRepresentativeDirectory representatives,
-    B2BNotificationSender sender)
+    B2BNotificationSender delivery)
 {
     public static readonly string[] EventTypes = [
         "BizConnect.B2BNetworking.ConnectionRequested.v1", "BizConnect.B2BNetworking.ConnectionConnected.v1",
@@ -100,13 +100,19 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
         if (message.EventType is "BizConnect.B2BNetworking.ConnectionBlocked.v1" or "BizConnect.B2BNetworking.ConnectionUnblocked.v1") return;
         if (message.PayloadVersion != 1 || message.AggregateId is not { } id) throw new InvalidOperationException("Invalid B2B fact.");
         var objectType = "B2B_CONNECTION"; Guid objectId = id;
-        Guid[] companies; string topic, title;
+        Guid[] companies; string topic, title, body;
         if (message.AggregateType == "Meeting")
         {
             var meeting = await db.Meetings.AsNoTracking().SingleAsync(x => x.MeetingId == id, ct);
             companies = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id).Select(x => x.CompanyId).Distinct().ToArrayAsync(ct);
+            var names = await NamesAsync(companies, ct);
+            body = $"Lịch hẹn giữa {string.Join(" và ", companies.Order().Select(x => names[x]))}, lúc {meeting.StartsAt.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy}.";
             (topic, title) = ("B2B_MEETING_UPDATED", message.EventType switch
             {
+                "BizConnect.B2BNetworking.MeetingProposed.v1" => "Lịch hẹn giao thương mới chờ xác nhận",
+                "BizConnect.B2BNetworking.MeetingConfirmed.v1" => "Lịch hẹn giao thương đã được xác nhận",
+                "BizConnect.B2BNetworking.MeetingRescheduled.v1" => "Lịch hẹn giao thương đổi giờ, chờ xác nhận lại",
+                "BizConnect.B2BNetworking.MeetingCompleted.v1" => "Lịch hẹn giao thương đã hoàn thành",
                 "BizConnect.B2BNetworking.MeetingCancelled.v1" => "Lịch hẹn giao thương đã bị hủy",
                 "BizConnect.B2BNetworking.MeetingDeclined.v1" => "Lời mời lịch hẹn giao thương đã bị từ chối",
                 _ => "Lịch hẹn giao thương được cập nhật"
@@ -120,13 +126,21 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
             var conversationId = fact.GetProperty("ConversationId").GetGuid();
             objectId = await db.Conversations.Where(x => x.ConversationId == conversationId).Select(x => x.ConnectionId).SingleAsync(ct);
             companies = [fact.GetProperty("RecipientCompanyId").GetGuid()];
-            (topic, title) = ("B2B_MESSAGE", "Bạn có tin nhắn giao thương mới");
+            var sender = fact.GetProperty("SenderCompanyId").GetGuid();
+            (topic, title, body) = ("B2B_MESSAGE", $"Tin nhắn mới từ {(await NamesAsync([sender], ct))[sender]}", "Mở cuộc trò chuyện để xem và trả lời.");
         }
         else if (message.AggregateType == "BusinessIntroduction")
         {
             var introduction = await db.BusinessIntroductions.AsNoTracking().SingleAsync(x => x.IntroductionId == id, ct);
             companies = message.EventType.EndsWith("Sent.v1", StringComparison.Ordinal) ? [introduction.ToCompanyId] : [introduction.FromCompanyId];
-            (topic, title) = ("B2B_INTRODUCTION", "Lời giới thiệu doanh nghiệp được cập nhật");
+            var names = await NamesAsync([introduction.FromCompanyId, introduction.ToCompanyId], ct);
+            var (from, to) = (names[introduction.FromCompanyId], names[introduction.ToCompanyId]);
+            topic = "B2B_INTRODUCTION";
+            (title, body) = message.EventType.EndsWith("Sent.v1", StringComparison.Ordinal)
+                ? ($"Bạn được giới thiệu với {from}", "Mở mục Giới thiệu để đồng ý hoặc từ chối.")
+                : introduction.Status == IntroductionStatus.ACCEPTED
+                    ? ($"{to} đã đồng ý lời giới thiệu", "Mở mục Giới thiệu để gửi lời mời kết nối.")
+                    : ($"{to} đã từ chối lời giới thiệu", "Bạn vẫn có thể tìm đối tác khác trong danh bạ hội viên.");
             objectType = "B2B_INTRODUCTION";
         }
         else
@@ -143,16 +157,43 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
             companies = invitation
                 ? [requester == connection.CompanyAId ? connection.CompanyBId : connection.CompanyAId]
                 : [connection.CompanyAId, connection.CompanyBId];
-            (topic, title) = ("B2B_CONNECTION_UPDATED", invitation ? "Bạn nhận được lời mời kết nối doanh nghiệp" : "Kết nối doanh nghiệp được cập nhật");
+            var names = await NamesAsync([connection.CompanyAId, connection.CompanyBId], ct);
+            var (sender, invited) = requester == connection.CompanyBId
+                ? (names[connection.CompanyBId], names[connection.CompanyAId])
+                : (names[connection.CompanyAId], names[connection.CompanyBId]);
+            topic = "B2B_CONNECTION_UPDATED";
+            // Both companies read the same sentence, so it names who did what instead of saying "you".
+            (title, body) = message.EventType switch
+            {
+                "BizConnect.B2BNetworking.ConnectionRequested.v1" =>
+                    ($"{sender} mời bạn kết nối", "Mở lời mời để chấp nhận hoặc từ chối."),
+                "BizConnect.B2BNetworking.ConnectionConnected.v1" =>
+                    ("Lời mời kết nối đã được chấp nhận", $"{invited} đã chấp nhận lời mời của {sender}. Hai bên có thể nhắn tin và đặt lịch hẹn."),
+                "BizConnect.B2BNetworking.ConnectionDeclined.v1" =>
+                    ("Lời mời kết nối đã bị từ chối", $"{invited} đã từ chối lời mời của {sender}."),
+                _ when payload.RootElement.TryGetProperty("Status", out var state) && state.GetString() == nameof(ConnectionStatus.CANCELLED) =>
+                    ("Lời mời kết nối đã được thu hồi", $"{sender} đã thu hồi lời mời gửi {invited}."),
+                _ => ("Kết nối đã kết thúc", $"Kết nối giữa {sender} và {invited} đã kết thúc. Tin nhắn cũ vẫn được giữ.")
+            };
         }
         var recipients = new List<Guid>();
         foreach (var company in companies.Distinct())
             recipients.AddRange((await representatives.GetAsync(company, ct)).Select(x => x.AccountId));
         if (recipients.Count == 0) return;
-        // No chat body, meeting URL, dossier or financial information enters a notification.
-        await sender.SendAsync(new(message.EventId, topic, null, title,
-            "Mở mục Giao thương để xem và phản hồi. Chỉ người có quyền tham gia mới xem được nội dung chi tiết.",
-            objectType, objectId, recipients.Distinct().ToArray()), ct);
+        // Company names, the kind of change and a meeting time only: no chat body, meeting URL, dossier or financial information.
+        await delivery.SendAsync(new(message.EventId, topic, null, title, body, objectType, objectId, recipients.Distinct().ToArray()), ct);
+    }
+
+    private async Task<Dictionary<Guid, string>> NamesAsync(Guid[] companies, CancellationToken ct)
+    {
+        var names = await db.Companies.AsNoTracking().Where(x => companies.Contains(x.CompanyId))
+            .ToDictionaryAsync(x => x.CompanyId, x => x.DisplayName, ct);
+        // Notification refuses control characters and long titles; a name must never make the notice undeliverable.
+        return companies.Distinct().ToDictionary(x => x, x =>
+        {
+            var name = new string(names.GetValueOrDefault(x, "").Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+            return name.Length == 0 ? "Doanh nghiệp đối tác" : name.Length <= 120 ? name : name[..119].TrimEnd() + "…";
+        });
     }
 }
 

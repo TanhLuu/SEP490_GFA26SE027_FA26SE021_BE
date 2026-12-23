@@ -64,8 +64,8 @@ public sealed class TenantSubscriptionsActions(ISubscriptionReadStore reads, ISu
     {
         var tenant = RequiredTenant(await writes.LockTenantAsync(tenantId, ct));
         EnsureCanPurchase(tenant, operation);
-        var effective = CurrentSubscriptionResolver.Resolve(tenant.Subscriptions, now);
-        var current = effective ?? (operation == SubscriptionOperation.RENEW ? RenewalReference(tenant, now) : null) ?? throw new ConflictException("A current or completed subscription is required for renewal.");
+        // After the last paid term ended, the association may renew it or choose another plan on sale.
+        var current = RenewalReference(tenant, now);
         PlanVersion target;
         if (operation == SubscriptionOperation.RENEW)
         {

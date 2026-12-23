@@ -24,6 +24,19 @@ public sealed class CompanyDirectoryStore(CompanyMembershipDbContext db, Company
             string.IsNullOrWhiteSpace(company.DisplayName) ? company.LegalName : company.DisplayName)).ToArray();
     }
 
+    public async Task<IReadOnlyList<Guid>> SearchVerifiedCompanyIdsAsync(string search, int limit, CancellationToken ct)
+    {
+        // Same accent folding as the association search; PostgreSQL's built-in normalization needs no extension.
+        var pattern = "%" + search.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        return await db.Database.SqlQuery<Guid>($"""
+            SELECT company_id AS "Value" FROM public."Company"
+            WHERE verified_at IS NOT NULL
+              AND lower(replace(replace(regexp_replace(normalize(legal_name || ' ' || coalesce(display_name, ''), NFD), U&'[\0300-\036f]', '', 'g'), 'đ', 'd'), 'Đ', 'D'))
+                  LIKE lower(replace(replace(regexp_replace(normalize({pattern}, NFD), U&'[\0300-\036f]', '', 'g'), 'đ', 'd'), 'Đ', 'D')) ESCAPE '\'
+            ORDER BY company_id LIMIT {limit}
+            """).ToArrayAsync(ct);
+    }
+
     public async Task<AdminCompanyPage> VerifiedCompaniesAsync(CompanyStatus? status, string? search, int page, int pageSize, CancellationToken ct)
     {
         var query = db.Companies.AsNoTracking().Where(x => x.VerifiedAt != null);

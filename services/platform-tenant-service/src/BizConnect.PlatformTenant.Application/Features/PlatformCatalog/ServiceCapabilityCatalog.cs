@@ -7,6 +7,8 @@ namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 public static class ServiceCapabilityCatalog
 {
     private static readonly string[] Owners = ["company-membership-service", "community-event-service", "ai-service", "b2b-networking-service", "insights-audit-service"];
+    // Every plan includes these; an administrator can neither leave them out nor switch them off.
+    private static readonly (string Service, string Feature)[] Core = [("company-membership-service", "MEMBERSHIP_ACTIVATION"), ("b2b-networking-service", "B2B_NETWORKING")];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = false,
@@ -46,7 +48,7 @@ public static class ServiceCapabilityCatalog
             foreach (var feature in manifest.Features)
             {
                 Validate(feature, codes);
-                if (feature.Unit is not null || feature.FeatureCode is not null || feature.IsCore && (manifest.ServiceCode != "company-membership-service" || feature.Code != "MEMBERSHIP_ACTIVATION"))
+                if (feature.Unit is not null || feature.FeatureCode is not null || feature.IsCore && !Core.Contains((manifest.ServiceCode, feature.Code)))
                     throw new InvalidOperationException("A package feature cannot declare a quota unit or parent.");
                 ownedFeatures.Add(feature.Code, feature);
                 features.Add(feature);

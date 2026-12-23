@@ -168,7 +168,7 @@ public static class BasicMatching
         return terms;
     }
 
-    internal static string Fold(string text)
+    public static string Fold(string text)
     {
         var decomposed = text.ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD);
         var folded = new StringBuilder(decomposed.Length);

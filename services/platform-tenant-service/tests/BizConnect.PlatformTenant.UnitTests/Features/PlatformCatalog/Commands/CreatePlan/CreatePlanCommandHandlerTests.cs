@@ -24,7 +24,7 @@ public sealed class CreatePlanCommandHandlerTests
 
     private Task<PlatformPlanResponse> Create(string code = "NEW_PLAN", PlanConfigurationRequest? configuration = null) =>
         new CreatePlanCommandHandler(_store, _store, _clock, Actions()).Handle(new(new(code, "New plan", null, CatalogStatus.ACTIVE, configuration)), default);
-    private static PlanConfigurationRequest AiConfiguration() => new(120_000,BillingPeriod.YEARLY,null,null,[new("AI_ACCESS",ImplementedCatalog.Definition.Quotas.Where(q => q.FeatureCode=="AI_ACCESS" && q.Required).Select(q => new PlanConfigurationQuotaRequest(q.Code,10)).ToArray())]);
+    private static PlanConfigurationRequest AiConfiguration() => new(120_000,BillingPeriod.YEARLY,[new("AI_ACCESS",ImplementedCatalog.Definition.Quotas.Where(q => q.FeatureCode=="AI_ACCESS" && q.Required).Select(q => new PlanConfigurationQuotaRequest(q.Code,10)).ToArray())]);
 
     [Trait("Type", "N")]
     [Fact]

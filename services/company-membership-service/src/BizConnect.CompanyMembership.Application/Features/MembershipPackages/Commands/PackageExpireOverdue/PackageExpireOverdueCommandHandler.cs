@@ -30,7 +30,7 @@ public sealed class PackageExpireOverdueCommandHandler(MembershipPackageActions 
                 if (locked is null || current is null || current.Status != PackageSubscriptionStatus.PENDING || current.BillingInvoiceId is not null)
                     return false;
                 current.Status = PackageSubscriptionStatus.VOID;
-                actions.Voided(locked, null, PackageVoidReasons.Overdue, true);
+                await actions.VoidedAsync(locked, null, null, PackageVoidReasons.Overdue, true, ct);
                 await store.SaveAsync(ct);
                 return true;
             }, ct);

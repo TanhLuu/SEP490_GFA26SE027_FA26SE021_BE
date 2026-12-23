@@ -151,15 +151,15 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         var rows = await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
         var accountIds = rows.Select(x => x.AccountId).Concat(rows.Where(x => x.RevokedByAccountId.HasValue).Select(x => x.RevokedByAccountId!.Value)).Distinct().ToArray();
         var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
-        var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => x.DisplayName, ct);
+        var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => new { x.DisplayName, x.Status }, ct);
         var roles = await db.Roles.AsNoTracking().Where(x => roleIds.Contains(x.RoleId)).ToDictionaryAsync(x => x.RoleId, x => x.Name, ct);
         // Still on the emailed temporary password: the owner has never activated the account.
         var holders = rows.Select(x => x.AccountId).Distinct().ToArray();
         var awaiting = await db.PasswordCredentials.AsNoTracking().Where(x => holders.Contains(x.AccountId))
             .ToDictionaryAsync(x => x.AccountId, x => x.MustChangePassword, ct);
-        return new(rows.Select(x => ScopeRules.View(x) with { AccountName = names.GetValueOrDefault(x.AccountId),
-            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id) : null,
-            AwaitingFirstPassword = awaiting.GetValueOrDefault(x.AccountId) }).ToArray(), page, size, count);
+        return new(rows.Select(x => ScopeRules.View(x) with { AccountName = names.GetValueOrDefault(x.AccountId)?.DisplayName,
+            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id)?.DisplayName : null,
+            AwaitingFirstPassword = awaiting.GetValueOrDefault(x.AccountId), AccountStatus = names.GetValueOrDefault(x.AccountId)?.Status.ToString() }).ToArray(), page, size, count);
     }
     public void Add(Role role) => db.Roles.Add(role);
     public void Add(AccountRoleAssignment assignment) => db.AccountRoleAssignments.Add(assignment);

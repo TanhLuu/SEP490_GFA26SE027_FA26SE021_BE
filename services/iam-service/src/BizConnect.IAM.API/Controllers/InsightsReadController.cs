@@ -22,9 +22,10 @@ public sealed class InsightsReadController(ISender mediator):ControllerBase {
   if(tenantId==Guid.Empty)return BadRequest();
   return Ok(await mediator.Send(new GetTenantAdministratorsQuery(tenantId),ct));
  }
- /// <summary>Names of the accounts behind this tenant's audit events; at most 50 ids per call.</summary>
+ /// <summary>Names of the accounts behind audit events; at most 50 ids per call. Without tenantId the caller needs the platform
+ /// scope (Super Admin's log), and platform administrators are named too.</summary>
  [HttpGet("audit-actors")]
- public async Task<IActionResult> AuditActors(Guid tenantId,[FromQuery] Guid[] ids,CancellationToken ct){
+ public async Task<IActionResult> AuditActors(Guid? tenantId,[FromQuery] Guid[] ids,CancellationToken ct){
   if(!Scope(tenantId))return Forbid("InsightsRead");
   if(tenantId==Guid.Empty||ids.Length>GetAuditActorNamesQueryHandler.MaximumAccounts)return BadRequest();
   return Ok(await mediator.Send(new GetAuditActorNamesQuery(tenantId,ids),ct));

@@ -21,11 +21,12 @@ public static class MembershipNotifications
     public const string Activated = "company.membership.activated.v1";
     public const string Expired = "company.membership.expired.v1";
     public const string JoinRejectedEvent = "company.membership.join_rejected.v1";
+    public const string JoinRequestedEvent = "company.membership.join_requested.v1";
     public const string RenewalDue = "company.membership.renewal_due.v1";
     public const string CompanyStatusChanged = "company.status_changed.v1";
     public const string VerificationUpdated = "company.verification_updated.v1";
     public const string RegistrationDecided = "company.registration_decided.v1";
-    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRejectedEvent, RenewalDue, StatusChanged, CompanyStatusChanged, VerificationUpdated, RegistrationDecided];
+    public static readonly string[] EventTypes = [Created, Activated, Expired, JoinRequestedEvent, JoinRejectedEvent, RenewalDue, StatusChanged, CompanyStatusChanged, VerificationUpdated, RegistrationDecided];
     /// <summary>A verification case needs the owner's attention or was decided. Action: REQUESTED, MORE_INFO, APPROVED,
 
     /// REJECTED, CANCELLED, EXPIRED (an optional request closed at its deadline) or DUE_SOON. A given key makes the message idempotent (scanner reminders).</summary>
@@ -66,10 +67,13 @@ public static class MembershipNotifications
     };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
-    public static OutboxMessage JoinRejected(MembershipApplication application, DateTimeOffset at) => new()
+    /// <summary>A company asks to join; told to the association's administrators, who have 30 days to decide.</summary>
+    public static OutboxMessage JoinRequested(MembershipApplication application, DateTimeOffset at) => Join(JoinRequestedEvent, application, at);
+    public static OutboxMessage JoinRejected(MembershipApplication application, DateTimeOffset at) => Join(JoinRejectedEvent, application, at);
+    private static OutboxMessage Join(string type, MembershipApplication application, DateTimeOffset at) => new()
     {
         EventId = Guid.NewGuid(),
-        EventType = JoinRejectedEvent,
+        EventType = type,
         AggregateType = "MembershipApplication",
         AggregateId = application.ApplicationId,
         PayloadVersion = 1,

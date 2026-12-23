@@ -27,7 +27,7 @@ public sealed record MembershipFeeInvoiceOutcome(bool Created, InvoiceResultV1 I
 public sealed record PlatformSubscriptionInvoiceRequestV1(Guid SubscriptionId, Guid TenantId, Guid PlanVersionId, decimal Amount, string BillingPeriod, string Operation, DateTimeOffset DueAt, string? PlanName = null);
 public sealed record InvoiceHistoryView(Guid InvoiceStatusHistoryId, InvoiceStatus? FromStatus, InvoiceStatus ToStatus, string? Reason, ActorType ChangedByType, Guid? ChangedById, DateTimeOffset ChangedAt);
 public sealed record InvoiceDetail(InvoiceResultV1 Invoice, IReadOnlyList<InvoiceHistoryView> History);
-public sealed class InvoiceQuery
+public sealed record InvoiceQuery
 {
     public Guid? TenantId { get; init; }
     public InvoiceSourceType? SourceType { get; init; }
@@ -36,8 +36,15 @@ public sealed class InvoiceQuery
     public Guid? PayerId { get; init; }
     public InvoiceStatus? Status { get; init; }
     public bool OverdueOnly { get; init; }
+    /// <summary>Leaves out issued invoices past their due date, which can no longer be paid.</summary>
+    public bool ExcludeOverdue { get; init; }
     public DateOnly? PaidFromDate { get; init; }
     public DateOnly? PaidToDate { get; init; }
+    /// <summary>Part of the invoice number or, for an association, of the paying company's name.</summary>
+    public string? Search { get; init; }
+    /// <summary>Invoice creation period, as Vietnam calendar days; both ends or neither.</summary>
+    public DateOnly? FromDate { get; init; }
+    public DateOnly? ToDate { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 20;
 }
@@ -51,11 +58,18 @@ public interface IInvoiceStore
 {
     Task<T> InInvoiceTransactionAsync<T>(Guid id, Func<Task<T>> operation, CancellationToken ct);
     Task<Invoice?> ByIdAsync(Guid id, Guid? tenant, CancellationToken ct);
-    Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, CancellationToken ct);
+    /// <param name="searchPayers">Payers whose name matches the search text, already resolved.</param>
+    Task<Page<Invoice>> ListAsync(InvoiceQuery query, Guid? authorizedTenant, IReadOnlyCollection<Guid> searchPayers, CancellationToken ct);
     Task<IReadOnlyList<InvoiceStatusHistory>> HistoryAsync(Guid id, CancellationToken ct);
     void AddHistory(InvoiceStatusHistory history);
     void AddEvent(OutboxMessage message);
     Task SaveAsync(CancellationToken ct);
+}
+
+/// <summary>Company names live in Company-Membership; Billing only keeps payer ids.</summary>
+public interface IFinanceCompanyLookup
+{
+    Task<IReadOnlyList<Guid>> SearchCompaniesAsync(string search, CancellationToken ct);
 }
 
 public interface IInvoiceSourceStore

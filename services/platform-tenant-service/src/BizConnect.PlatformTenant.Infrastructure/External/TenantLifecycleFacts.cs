@@ -20,7 +20,7 @@ public sealed class TenantLifecycleFacts(PlatformMachineClient machine, ILogger<
 
     public async Task<TenantBillingFacts?> BillingAsync(Guid tenantId, CancellationToken ct) =>
         await ReadAsync<TenantBillingFacts>("Billing", $"api/internal/billing/tenant-lifecycle/{tenantId:D}", tenantId, "billing.tenant-lifecycle.read", ct)
-            is { PendingInvoices: >= 0, UnreconciledPayments: >= 0 } facts ? facts : null;
+            is { PendingInvoices: >= 0 } facts ? facts : null;
 
     public async Task<int?> ActiveMembersAsync(Guid tenantId, CancellationToken ct) =>
         (await ReadAsync<MemberCount>("Company", $"api/internal/tenant-usage/{tenantId:D}", tenantId, AssociationDocumentRequirementsClient.CompanyReadScope, ct))?.ActiveMembers;

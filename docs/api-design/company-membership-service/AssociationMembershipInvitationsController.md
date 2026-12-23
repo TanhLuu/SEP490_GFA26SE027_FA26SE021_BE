@@ -132,6 +132,9 @@ Schema `MembershipInvitationView` (ví dụ):
 | 403 | `SYSTEM_ROLE_SCOPE_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `VERIFIED_EMAIL_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 404 | `COMPANY_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
+| 409 | `MEMBERSHIP_ALREADY_EXISTS` | Doanh nghiệp đang là hội viên của hiệp hội (kể cả hội viên đã hết hạn gói). |
+| 409 | `MEMBERSHIP_APPLICATION_ALREADY_EXISTS` | Doanh nghiệp đã gửi hồ sơ gia nhập và đang chờ duyệt. |
+| 409 | `INVITATION_ALREADY_PENDING` | Doanh nghiệp đang có lời mời chưa phản hồi của hiệp hội. |
 | 409 | `BUSINESS_OWNER_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 409 | `COMPANY_NOT_ACTIVE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -306,6 +309,7 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `status` | query | `enum (string)` | Default: `null` | Giá trị: `PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED` |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
+| `search` | query | `string` | Default: `null` | Tên doanh nghiệp, không phân biệt hoa/thường và dấu; tối đa 255 ký tự (`400 INVALID_SEARCH`) |
 
 Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
 
