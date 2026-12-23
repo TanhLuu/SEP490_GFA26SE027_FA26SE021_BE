@@ -16,7 +16,7 @@ on:
       action:
         description: "update = pull and roll out new images; restart = recreate services; status = show state"
         type: choice
-        options: [update, restart, status, upgrade-ai]
+        options: [update, restart, status]
         default: update
       services:
         description: "Only for restart: comma-separated Compose services (e.g. iam-service,notification-service)"
@@ -68,7 +68,7 @@ jobs:
         run: |
           services=${SERVICES// /}
           case $ACTION in
-            update|status|upgrade-ai) command=$ACTION ;;
+            update|status) command=$ACTION ;;
             restart)
               [[ $services =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "::error::restart needs services, e.g. iam-service,notification-service"; exit 1; }
               command="restart $services" ;;

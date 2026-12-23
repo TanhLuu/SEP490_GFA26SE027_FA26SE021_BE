@@ -129,33 +129,8 @@ audit_counts() {
     }'
 }
 
-# Temporary read-only check for the AI schema mismatch. No row contents or identifiers.
-ai_admin_status() {
-    local result
-    result=$(timeout 10 docker compose --project-directory "$REPO_DIR" exec -T postgres \
-        bash /run/demo-config/run sh -c 'PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=3000" exec psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ai_db' 2>/dev/null <<'SQL'
-SELECT 'ai-schema concurrency='||EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_providers' AND column_name='max_concurrency')||
-       ' runtime='||(to_regclass('public.ai_runtime_models') IS NOT NULL)||
-       ' policy='||(to_regclass('public.ai_usage_policy') IS NOT NULL)||
-       ' artifact='||EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_engagement_models' AND column_name='model_artifact');
-SELECT to_regclass('public.alembic_version') IS NOT NULL AS tracked \gset
-\if :tracked
-SELECT 'ai-schema revision='||version_num FROM public.alembic_version;
-\endif
-SELECT count(*)=3 AS legacy FROM information_schema.columns WHERE table_schema='public' AND table_name='ai_engagement_models' AND column_name IN ('selected_algorithm','feature_version','is_active') \gset
-\if :legacy
-SELECT 'ai-schema classifiers='||count(*)||' incompatible='||count(*) FILTER (WHERE outdated)||
-       ' active_incompatible='||count(*) FILTER (WHERE outdated AND is_active)
-FROM (SELECT is_active, selected_algorithm IS DISTINCT FROM 'logistic_regression' OR feature_version IS DISTINCT FROM 'member-renewal-v4' AS outdated FROM public.ai_engagement_models) models;
-\endif
-SQL
-    ) || { log "AI schema status unavailable"; return 0; }
-    printf '%s\n' "$result" | grep -Ex 'ai-schema (concurrency=(true|false) runtime=(true|false) policy=(true|false) artifact=(true|false)|revision=[0-9a-f]{12}|classifiers=[0-9]+ incompatible=[0-9]+ active_incompatible=[0-9]+)' || log "AI schema status unavailable"
-}
-
 cmd_status() {
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
-    ai_admin_status
     echo "supports_web_only=yes"
     echo "audit-sync failures in last 2h (up to 20000 log lines, current container)"
     timeout 12 docker compose --project-directory "$REPO_DIR" logs --no-color --since 2h --tail 20000 insights-audit-service 2>/dev/null |
@@ -192,9 +167,6 @@ main() {
         web)     [ -z "${argument:-}" ] || die "unexpected arguments"
                  take_lock
                  BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh web ;;
-        upgrade-ai) [ -z "${argument:-}" ] || die "unexpected arguments"
-                    take_lock
-                    bash deploy/vps/ai-upgrade.sh 2>/dev/null ;;
         restart) cmd_restart "${argument:-}" ;;
         apk) cmd_apk "${argument:-}" ;;
         status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
