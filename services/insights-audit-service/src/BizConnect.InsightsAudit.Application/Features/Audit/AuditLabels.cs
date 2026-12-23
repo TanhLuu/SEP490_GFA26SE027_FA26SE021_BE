@@ -155,7 +155,7 @@ public static class AuditLabels
         ["AiModel_UPDATED"] = "Lưu mô hình AI", ["AiModel_DELETED"] = "Xóa mô hình AI", ["AiUsagePolicy_UPDATED"] = "Sửa chính sách sử dụng AI",
         ["AiRuntime_UPDATED"] = "Đổi mô hình AI đang phục vụ",
         ["EngagementModel_TRAINED"] = "Huấn luyện mô hình phân loại hội viên", ["EngagementModel_ACTIVATED"] = "Kích hoạt mô hình phân loại hội viên",
-        ["EngagementModel_THRESHOLD_CHANGED"] = "Đổi ngưỡng mô hình phân loại hội viên",
+        ["EngagementModel_THRESHOLD_CHANGED"] = "Đổi ngưỡng mô hình phân loại hội viên", ["EngagementModel_DELETED"] = "Xóa mô hình phân loại hội viên",
         // Association settings and news (Association Admin)
         ["MembershipPackage_CREATED"] = "Tạo gói hội viên", ["MembershipPackage_UPDATED"] = "Sửa gói hội viên",
         ["MembershipPackage_ACTIVATED"] = "Mở bán gói hội viên", ["MembershipPackage_DEACTIVATED"] = "Ngừng bán gói hội viên",

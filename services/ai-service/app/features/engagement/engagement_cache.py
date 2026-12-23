@@ -131,7 +131,7 @@ class EngagementResultCache:
                     raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, execution.id)
                 now, identity = utc_now(), uuid4()
                 session.add(AiExecution(id=identity, tenant_id=request.tenant_id, capability=prompt.key,
-                    provider_id=None, model_id=None, correlation_id=request.correlation_id, idempotency_key=key,
+                    correlation_id=request.correlation_id, idempotency_key=key,
                     request_fingerprint=request_hash, context_fingerprint=cached.context_fingerprint,
                     retrieved_chunk_count=cached.retrieved_chunk_count, prompt_key=prompt.key, prompt_version=prompt.version,
                     status="SUCCEEDED", started_at=now, completed_at=now,

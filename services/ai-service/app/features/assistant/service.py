@@ -102,7 +102,7 @@ class GroundedAssistantService:
             await require_entitlement(session, request.tenant_id)
         # Owning Company supplies this approved DB policy; no fabricated execution or token charge.
         notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message or '') else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
-        return ExecutionResult(None, "SUCCEEDED", None, None, content=notice,
+        return ExecutionResult(None, "SUCCEEDED", content=notice,
             retrieved_chunk_count=0, no_evidence=True)
 
 

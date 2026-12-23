@@ -10,7 +10,7 @@ using static BizConnect.InsightsAudit.Infrastructure.Persistence.Stores.StoreSup
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding;
 
 /// <summary>Creates missing reference data after migrations; replay preserves existing definitions and SA's schedule.</summary>
-public sealed class InsightsAuditSeedService(InsightsAuditDbContext db, TimeProvider clock)
+public sealed class InsightsAuditSeedService(InsightsAuditDbContext db)
 {
     public async Task SeedAsync(CancellationToken ct = default)
     {
@@ -37,7 +37,6 @@ public sealed class InsightsAuditSeedService(InsightsAuditDbContext db, TimeProv
                 Enabled = true,
                 IntervalHours = 24,
                 RunAtHour = 2,
-                UpdatedAt = Micro(clock.GetUtcNow()),
                 Version = 1
             });
         await db.SaveChangesAsync(ct);

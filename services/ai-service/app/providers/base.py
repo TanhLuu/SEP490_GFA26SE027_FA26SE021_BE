@@ -12,7 +12,6 @@ class ProviderCompletion:
 class ConnectionProbe:
     """Allowlisted connection outcome; never carries provider text."""
     code: str
-    model_available: bool | None = None
     models: tuple[str, ...] = ()
 
     @property

@@ -132,7 +132,7 @@ class ConversationService:
                             AiConversationMessage.conversation_id == conversation.id)) != expected_count:
                         return None
                 session.add(AiExecution(id=identity, tenant_id=request.tenant_id, capability=prompt.key,
-                    provider_id=None, model_id=None, correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
+                    correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
                     request_fingerprint=fingerprint if request.idempotency_key is not None else None,
                     context_fingerprint=cached.context_fingerprint, retrieved_chunk_count=cached.retrieved_chunk_count,
                     prompt_key=prompt.key, prompt_version=prompt.version, status="SUCCEEDED", started_at=now,
@@ -149,7 +149,7 @@ class ConversationService:
             return None
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
-        return ExecutionResult(identity, "SUCCEEDED", None, None, content=cached.content, retrieved_chunk_count=cached.retrieved_chunk_count,
+        return ExecutionResult(identity, "SUCCEEDED", content=cached.content, retrieved_chunk_count=cached.retrieved_chunk_count,
             history_message_count_used=0, citations=cached.citations, read_coverage=coverage)
 
     async def create(self, tenant, subject, actor, expires_at=None):
@@ -208,7 +208,7 @@ class ConversationService:
                             AiConversationMessage.conversation_id == request.conversation_id,
                             AiConversationMessage.execution_id == old.id,
                             AiConversationMessage.role == "ASSISTANT")) if old.status == "SUCCEEDED" else None
-                        return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
+                        return ExecutionResult(old.id, old.status, duplicate=True,
                             content=saved.content if saved is not None else None,
                             error_code=old.error_code, retrieved_chunk_count=old.retrieved_chunk_count,
                             no_evidence=old.resolution_kind == 'NO_EVIDENCE',
@@ -246,7 +246,7 @@ class ConversationService:
                 if old is not None:
                     if old.request_fingerprint != fingerprint:
                         raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT)
-                    return ExecutionResult(old.id, old.status, old.provider_id, old.model_id, duplicate=True,
+                    return ExecutionResult(old.id, old.status, duplicate=True,
                         error_code=old.error_code, no_evidence=old.resolution_kind == 'NO_EVIDENCE')
         return await self._semantic_run(request, subject, message, grounded, prompt,
                                         fingerprint, 0, [], None, None)
@@ -363,53 +363,53 @@ class ConversationService:
         courtesy=None if json.loads(state)['state'].get('pending_question') else social_act(message)
         overview = overview_plan(state, request.document_selection_ids)
         if explicit_personal_lookup(message):
-            plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED', None, None)
+            plan, planning = TurnPlan('OUT_OF_SCOPE'), ExecutionResult(None, 'SUCCEEDED')
         elif recalled:
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif (not focused and not explicit_choice and not resolved_cell and not resolved_role
               and not expired_reference and not context.get('pending_question')
               and len(scope) == 1 and scope == tuple(previous_documents)
               and paired_fields(message)):
             # Use the authorized document as the reference, then locate the new facts afresh.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif (not focused and request.document_selection_ids and not used_reference
               and (not history or not explicit_choice) and not context.get('pending_question')
               and (multipart(message) or field_lookup(message))):
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
                             operation='SUMMARIZE_DOCUMENT' if 'tóm tắt' in message.casefold() else 'ANSWER')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif not used_reference and not context.get('pending_question') and (
                 comparison(message) or (not history and not focused and (requested_fact(message) or duration_pair(message)))):
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
                             operation='COMPARE' if comparison(message) else 'ANSWER')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif focused or (expanded != message and not history and (standalone_lookup(expanded) or field_question(expanded))):
             query = focused or expanded
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (query,), subject=query, document_scope='ALL')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif expired_reference:
-            plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED', None, None)
+            plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED')
         elif resolved_cell:
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (resolved_cell,), subject=resolved_cell, document_scope='SEARCH')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif resolved_role:
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (resolved_role,), subject=resolved_role, document_scope='SEARCH')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif (not history and not used_reference and not context.get('pending_question')
               and len(documents) == 1 and numbered_explanation(message)):
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, operation='EXPLAIN')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif overview is not None:
-            plan,planning=overview,ExecutionResult(None,'SUCCEEDED',None,None)
+            plan,planning=overview,ExecutionResult(None,'SUCCEEDED')
         elif (len(documents) == 1 and not used_reference and not context.get('pending_question')
               and (direct_fact_question(message) or inventory_subject(message)
                    or (not history and request.document_selection_ids and selected_fact_question(message)) or (
                   normalized_phrase(message).startswith('noi dung ') and section_request(message)))):
             # Both operation and document are explicit. Preserve the original lookup verbatim.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message)
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif (documents and not used_reference and not explicit_choice and not context.get('pending_question')
               and roster_request(message)) or current_event_question(message) or (
             request.document_selection_ids and not history and (
@@ -424,10 +424,10 @@ class ConversationService:
         ):
             # Keep the user's exact field names and explicit document selection.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH' if request.document_selection_ids else 'ALL')
-            planning = ExecutionResult(None, 'SUCCEEDED', None, None)
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
-            plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED',None,None)
+            plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED')
         else:
             plan,planning=await self._understand(command, state, grounded)
         # A second planner must not overwrite the latest speech act with an old
@@ -551,7 +551,7 @@ class ConversationService:
 
     async def _understand(self, command, state, grounded):
         if unresolved_detail_request(state):
-            return TurnPlan('ASK_CLARIFICATION'),ExecutionResult(None,'SUCCEEDED',None,None)
+            return TurnPlan('ASK_CLARIFICATION'),ExecutionResult(None,'SUCCEEDED')
         # A model must not reject a document question before retrieval.
         operation = None
         try:
@@ -586,7 +586,7 @@ class ConversationService:
                 raise
             logging.getLogger(__name__).warning('assistant_query_plan_fallback code=%s',invalid.code.value)
             plan=fallback
-            planning=ExecutionResult(invalid.execution_id,'FAILED',None,None,output_repaired=True)
+            planning=ExecutionResult(invalid.execution_id,'FAILED',output_repaired=True)
         return plan, planning
 
     async def _cache_answer(self, cache, key, request, message, prompt, answer):

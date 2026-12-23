@@ -10,4 +10,5 @@ def runtime_state(monkeypatch):
     monkeypatch.setattr(service, 'selected_in_runtime', selected)
     monkeypatch.setattr(service, 'pin_runtime_defaults', AsyncMock())
     monkeypatch.setattr(service, 'vector_used', AsyncMock(return_value=False))
+    monkeypatch.setattr(service, 'delete_vectors', AsyncMock())
     return selected

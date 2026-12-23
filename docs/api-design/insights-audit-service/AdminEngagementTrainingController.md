@@ -46,7 +46,11 @@ Accept: application/json
 Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 ```
 
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
+| Tên | Vị trí | Kiểu | Bắt buộc | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `countsOnly` | query | `boolean` | Không | Mặc định `false`; `true` chỉ trả số liệu, không trả `csv` |
+
+Không có body.
 
 ### Response sample
 
@@ -71,7 +75,7 @@ Schema `EngagementTrainingDataView` (ví dụ):
 | `companies` | Trường `Companies` của `EngagementTrainingDataView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `nonRenewals` | Trường `NonRenewals` của `EngagementTrainingDataView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `associations` | Trường `Associations` của `EngagementTrainingDataView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `csv` | Trường `Csv` của `EngagementTrainingDataView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
+| `csv` | Dữ liệu huấn luyện; null khi gọi với `countsOnly=true` | `string` | Cho phép null | Xem Validation | `"Ví dụ"` |
 | `excludedDemoObservations` | Trường `ExcludedDemoObservations` của `EngagementTrainingDataView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pendingObservations` | Trường `PendingObservations` của `EngagementTrainingDataView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `outcomeSource` | Trường `OutcomeSource` của `EngagementTrainingDataView` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |

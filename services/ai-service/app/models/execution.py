@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Uuid, text
+from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdentityTimestamps
@@ -22,8 +22,6 @@ class AiExecution(IdentityTimestamps, Base):
     )
     tenant_id: Mapped[UUID] = mapped_column(Uuid)  # External identifier, never an external FK.
     capability: Mapped[str] = mapped_column(String(64))
-    provider_id: Mapped[UUID | None] = mapped_column(ForeignKey("ai_providers.id", ondelete="RESTRICT"), index=True)
-    model_id: Mapped[UUID | None] = mapped_column(ForeignKey("ai_models.id", ondelete="RESTRICT"), index=True)
     correlation_id: Mapped[str] = mapped_column(String(128))
     idempotency_key: Mapped[str | None] = mapped_column(String(128))
     request_fingerprint: Mapped[str | None] = mapped_column(String(64))

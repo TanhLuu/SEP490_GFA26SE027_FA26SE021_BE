@@ -59,8 +59,6 @@ Schema `EngagementScheduleView` (ví dụ):
   "runAtHour": 1,
   "lastRunAt": null,
   "nextRunAt": null,
-  "updatedAt": "2026-11-22T09:00:00+07:00",
-  "updatedByAccountId": null,
   "version": 1
 }
 ```
@@ -72,8 +70,6 @@ Schema `EngagementScheduleView` (ví dụ):
 | `runAtHour` | Trường `RunAtHour` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `lastRunAt` | Trường `LastRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `nextRunAt` | Trường `NextRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `updatedByAccountId` | Trường `UpdatedByAccountId` của `EngagementScheduleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `version` | Trường `Version` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 
 ### Validation
@@ -230,8 +226,6 @@ Schema `EngagementScheduleView` (ví dụ):
   "runAtHour": 1,
   "lastRunAt": null,
   "nextRunAt": null,
-  "updatedAt": "2026-11-22T09:00:00+07:00",
-  "updatedByAccountId": null,
   "version": 1
 }
 ```
@@ -243,8 +237,6 @@ Schema `EngagementScheduleView` (ví dụ):
 | `runAtHour` | Trường `RunAtHour` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `lastRunAt` | Trường `LastRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `nextRunAt` | Trường `NextRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `updatedAt` | Thời điểm cập nhật | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-| `updatedByAccountId` | Trường `UpdatedByAccountId` của `EngagementScheduleView` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `version` | Trường `Version` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 
 ### Validation

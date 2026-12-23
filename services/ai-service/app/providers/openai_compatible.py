@@ -168,7 +168,7 @@ class OpenAiCompatibleTransport:
                 return ConnectionProbe("AI_CONNECTION_INVALID_RESPONSE")
             if model_name is not None:
                 available = any(row["id"] == model_name for row in rows)
-                return ConnectionProbe("AI_CONNECTION_OK" if available else "AI_CONNECTION_MODEL_NOT_FOUND", available)
+                return ConnectionProbe("AI_CONNECTION_OK" if available else "AI_CONNECTION_MODEL_NOT_FOUND")
             names = tuple(sorted({row["id"] for row in rows if 0 < len(row["id"]) <= 128
                                   and not any(ord(c) < 32 for c in row["id"])}))[:200]
             return ConnectionProbe("AI_CONNECTION_OK", models=names)

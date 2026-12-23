@@ -5,7 +5,6 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from app.db.base import utc_now
 from app.core.errors import ExecutionError
 from app.providers.openai_compatible import OpenAiCompatibleTransport
 from app.providers.model_selector import validate_base_url
@@ -54,22 +53,20 @@ class ProviderConnectionTester:
             return None
 
     async def test(self, provider, model=None, *, discovery=False):
-        result = dict(success=False, code="AI_CONNECTION_FAILED", provider_code=provider["code"],
-                      model_code=model["code"] if model else None, model_available=None,
-                      model_kind_supported=None, checked_at=utc_now())
+        result = dict(success=False, code="AI_CONNECTION_FAILED", model_kind_supported=None)
         adapter = OpenAiCompatibleTransport(self.settings, http_transport=self.transport)
         try:
             base = validate_base_url(provider["base_url"])
         except ExecutionError:
             return {**result, "code": "AI_CONNECTION_CONFIGURATION_INVALID"}
         probe = await adapter.probe(base, model["provider_model_name"] if model else None)
-        result = {**result, "success": probe.success, "code": probe.code, "model_available": probe.model_available}
+        result = {**result, "success": probe.success, "code": probe.code}
         if model and model.get("model_kind") and (probe.success or probe.code == "AI_CONNECTION_MODEL_NOT_FOUND"):
             kinds = await self.model_kinds(provider, model["provider_model_name"])
             if kinds is not None:
                 supported = model["model_kind"] in kinds
                 # /api/show also resolves Ollama aliases such as name:latest.
-                result = {**result, "success": supported, "model_available": True, "model_kind_supported": supported,
+                result = {**result, "success": supported, "model_kind_supported": supported,
                           "code": "AI_CONNECTION_OK" if supported else "AI_CONNECTION_MODEL_KIND_UNSUPPORTED"}
         if discovery:
             result["models"] = list(probe.models)

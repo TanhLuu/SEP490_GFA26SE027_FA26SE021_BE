@@ -378,14 +378,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("run_at_hour");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid?>("UpdatedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("updated_by_account_id");
-
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")

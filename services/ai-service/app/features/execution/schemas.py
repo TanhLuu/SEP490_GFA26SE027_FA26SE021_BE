@@ -63,8 +63,8 @@ class DocumentReadCoverage:
 class ExecutionResult:
     execution_id: UUID | None
     status: ExecutionStatus
-    provider_id: UUID | None
-    model_id: UUID | None
+    # The model that produced this result now; never stored with the execution.
+    model_id: UUID | None = None
     duplicate: bool = False
     content: str | None = field(default=None, repr=False)
     error_code: str | None = None

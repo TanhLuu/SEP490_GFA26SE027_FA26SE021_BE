@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -20,8 +19,7 @@ class TestDeleteModelCommandHandler:
         model = SimpleNamespace(id=uuid4())
         session = FakeSession(provider_row(), model, False)
 
-        with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=False)):
-            assert await delete(session) == {"deleted": True}
+        assert await delete(session) == {"deleted": True}
 
         assert session.deleted == [model]
 
@@ -29,9 +27,8 @@ class TestDeleteModelCommandHandler:
         runtime_state.return_value = True
         session = FakeSession(provider_row(), SimpleNamespace(id=uuid4()), True)
 
-        with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=False)):
-            with pytest.raises(BoundaryError) as error:
-                await delete(session)
+        with pytest.raises(BoundaryError) as error:
+            await delete(session)
 
         assert error.value.code == "AI_RUNTIME_RESOURCE_IN_USE"
         assert session.deleted == []

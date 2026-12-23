@@ -1,6 +1,8 @@
 """Bind explicit table questions to their original sections, rows and columns."""
+from dataclasses import dataclass
 import re
 
+from app.documents.docx_tables import Row, Span, header_candidate
 from app.features.assistant.assistant_grounding import words
 from app.features.assistant.document_sections import leading_section
 from app.features.assistant.document_evidence import EvidenceQuote
@@ -100,6 +102,96 @@ def _projection(labels, query, scope):
         if len(names) == len(roles) == 1:
             return sorted(names + roles), True
     return _columns([_HEADERS.get(k, k) for k in labels], query), False
+
+
+@dataclass(frozen=True)
+class TableRow:
+    hit: object
+    heading: str
+    parts: tuple  # Original cells, for a literal citation.
+    cells: tuple  # (label, value) under the column names.
+    lettered: bool = False  # "Cột A: …" cells, named by the line above them or not at all.
+    named: bool = True
+
+
+def _table_rows(hits):
+    """Rows of every table with their column names, in document order.
+
+    Files indexed before headers were recognised hold "Cột A: Full Name | Cột B: Role" above rows with the same letters:
+    that line names the columns of the rows directly below it, also when they continue in the next chunk."""
+    names, place = {}, None
+    for hit in sorted(hits, key=lambda item: (str(item.document_id), item.chunk_index)):
+        lines = hit.content.splitlines()
+        heading = lines[0] if hit.content.startswith('[') else ''
+        if place != (hit.document_id, heading, hit.chunk_index - 1):
+            names = {}
+        place = (hit.document_id, heading, hit.chunk_index)
+        for line in lines[1:] if heading else lines:
+            parts = tuple(line.split(' | '))
+            cells = [part.partition(': ') for part in parts]
+            if len(parts) < 2 or not all(separator and value for _, separator, value in cells):
+                names = {}
+                continue
+            if all(re.fullmatch(r'Cột [A-Z]+', key) for key, _, _ in cells):
+                if not names and header_candidate(Row(tuple(
+                        Span(i, 1, value) for i, (_, _, value) in enumerate(cells)), False)):
+                    names = {key: value for key, _, value in cells}
+                    continue
+                if names and all(key in names for key, _, _ in cells):
+                    yield TableRow(hit, heading, parts, tuple((names[key], value) for key, _, value in cells), True)
+                else:
+                    yield TableRow(hit, heading, parts, tuple((key, value) for key, _, value in cells), True, False)
+                continue
+            names = {}
+            yield TableRow(hit, heading, parts, tuple((key, value) for key, _, value in cells))
+
+
+_PERSON = (
+    re.compile(r'(?:(?:hay )?cho (?:toi|minh|em) biet )?(.+?) (?:la ai|la nguoi nao|(?:giu|co|lam|dam nhan) (?:vai tro|chuc vu) (?:gi|nao))'
+               r'(?: (?:trong|cua|theo) (?:tai lieu|bao cao|van ban|nhom|du an|bang)(?: nay)?)?(?: (?:vay|the|nhi|a))?'),
+    re.compile(r'(?:vai tro|chuc vu) cua (.+?)(?: la gi)?'
+               r'(?: (?:trong|theo) (?:tai lieu|bao cao|van ban|nhom|du an|bang)(?: nay)?)?'),
+)
+_TITLES = r'(?:anh|chi|ong|ba|ban|thay|co|em) '
+
+
+def _short_text(value):
+    return 0 < len(value) <= 200 and value != '[trống]'
+
+
+def person_passages(hits, question):
+    """"X là ai": the name and role of that person's row, never the contact details beside them."""
+    query = fold(question)
+    asked = next((match[1] for match in (pattern.fullmatch(query) for pattern in _PERSON) if match), '')
+    wanted = [name for name in (asked, re.sub('^' + _TITLES, '', asked)) if 2 <= len(name.split()) <= 7]
+    if not wanted:
+        return ()
+    people = []
+    for row in _table_rows(hits):
+        labels = [fold(label) for label, _ in row.cells]
+        name = [i for i, label in enumerate(labels) if label in _NAME_HEADERS]
+        role = [i for i, label in enumerate(labels) if label in _ROLE_HEADERS]
+        # The citation is one contiguous piece of the row: the two cells must be neighbours.
+        if len(name) == len(role) == 1 and abs(name[0] - role[0]) == 1:
+            person, title = row.cells[name[0]][1], row.cells[role[0]][1]
+            if _short_text(person) and _short_text(title):
+                people.append((fold(person), person, title, row, min(name[0], role[0])))
+    for name in wanted:
+        found = [item for item in people if item[0] == name] or [item for item in people if item[0].endswith(' ' + name)]
+        if not found:
+            continue
+        if len({person.casefold() for _, person, _, _, _ in found}) > 1:
+            # Names that differ only by accents or by family name are different people.
+            found = [item for item in found if item[1].casefold() in question.casefold()]
+            if len({person.casefold() for _, person, _, _, _ in found}) != 1:
+                return ()
+        rows = {}
+        for _, person, title, row, start in found:
+            title = 'người hướng dẫn' if fold(title) == 'supervisor' else _ROLES.get(fold(title), title)
+            rows.setdefault((row.hit.document_id, fold(title)),
+                            (EvidenceQuote(row.hit, ' | '.join(row.parts[start:start + 2])), f'{person} – {title}.'))
+        return tuple(rows.values())
+    return ()
 
 
 def _section(hit):
@@ -238,56 +330,51 @@ def table_passages(hits, question, previous=None):
             expected = int(scoped[2]) if scoped[2].isdigit() else counts.index(scoped[2])
     scope = roster_request(query)
     rows = []
-    schema = None
+    schema, lettered = None, False
     projections = {}
-    for hit in sorted(hits, key=lambda item: item.chunk_index):
-        lines = hit.content.splitlines()
-        heading = lines[0] if hit.content.startswith('[') else ''
-        for line in lines:
-            if ' | ' not in line:
-                continue
-            parts = line.split(' | ')
-            cells = [part.partition(': ') for part in parts]
-            if not all(separator and value for _, separator, value in cells):
-                continue
-            labels = tuple(fold(key) for key, _, _ in cells)
-            if labels not in projections:
-                projections[labels] = _projection(labels, query, scope)
-            indices, team = projections[labels]
-            if not indices:
-                continue
-            # The citation must be a contiguous substring with no unrequested fields.
-            if indices[-1] - indices[0] + 1 != len(indices):
+    for row in _table_rows(hits):
+        hit, cells = row.hit, row.cells
+        if not row.named and lettered and schema[:2] == (hit.document_id, row.heading) and len(schema[2]) == len(cells):
+            # Rows of the same table whose header is out of reach: a shorter list would look complete.
+            return ()
+        labels = tuple(fold(key) for key, _ in cells)
+        if labels not in projections:
+            projections[labels] = _projection(labels, query, scope)
+        indices, team = projections[labels]
+        if not indices:
+            continue
+        # The citation must be a contiguous substring with no unrequested fields.
+        if indices[-1] - indices[0] + 1 != len(indices):
+            return ()
+        identity = (hit.document_id, row.heading, labels)
+        if schema and schema != identity:
+            return ()
+        schema, lettered = identity, row.lettered
+        values = [cells[i][1] for i in indices]
+        if not all(_short_text(value) for value in values):
+            return ()
+        if team:
+            role = int(labels[indices[1]] in _ROLE_HEADERS)
+            title = _ROLES.get(fold(values[role]), values[role])
+            if fold(title) not in {'truong nhom', 'thanh vien', 'giang vien huong dan', 'co van'}:
                 return ()
-            identity = (hit.document_id, heading, labels)
-            if schema and schema != identity:
-                return ()
-            schema = identity
-            values = [cells[i][2] for i in indices]
-            if any(value == '[trống]' or len(value) > 200 for value in values):
-                return ()
-            if team:
-                role = int(labels[indices[1]] in _ROLE_HEADERS)
-                title = _ROLES.get(fold(values[role]), values[role])
-                if fold(title) not in {'truong nhom', 'thanh vien', 'giang vien huong dan', 'co van'}:
-                    return ()
-                if scope and scope != 'team':
-                    if fold(title) != scope:
-                        continue
-                elif fold(title) in {'giang vien huong dan', 'co van'} and (
-                    'khong tinh' in query or ('tung nguoi' not in query and 'moi nguoi' not in query
-                    and 'giang vien huong dan' not in query)
-                ):
+            if scope and scope != 'team':
+                if fold(title) != scope:
                     continue
-                if values[role].casefold() == 'supervisor' and 'giang vien' not in query:
-                    title = 'người hướng dẫn'
-                display = f'{values[1-role]} – {title}.'
-            else:
-                display = ', '.join(f'{_HEADERS.get(labels[i], cells[i][0])}: {cells[i][2]}' for i in indices) + '.'
-            excerpt = ' | '.join(parts[i] for i in indices)
-            if rows and rows[-1][0].hit is not hit and rows[-1][0].quote == excerpt:
+            elif fold(title) in {'giang vien huong dan', 'co van'} and (
+                'khong tinh' in query or ('tung nguoi' not in query and 'moi nguoi' not in query
+                and 'giang vien huong dan' not in query)
+            ):
                 continue
-            rows.append((EvidenceQuote(hit, excerpt), display))
+            if values[role].casefold() == 'supervisor' and 'giang vien' not in query:
+                title = 'người hướng dẫn'
+            display = f'{values[1-role]} – {title}.'
+        else:
+            display = ', '.join(f'{_HEADERS.get(labels[i], cells[i][0])}: {cells[i][1]}' for i in indices) + '.'
+        excerpt = ' | '.join(row.parts[i] for i in indices)
+        if rows and rows[-1][0].hit is not hit and rows[-1][0].quote == excerpt:
+            continue
+        rows.append((EvidenceQuote(hit, excerpt), display))
     return tuple(rows) if expected is None or len(rows) == expected else ()
 
 

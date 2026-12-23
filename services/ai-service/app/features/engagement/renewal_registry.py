@@ -1,5 +1,5 @@
 """Persistence of trained classifiers: store a training result and switch the active revision atomically."""
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import defer
 
 from app.db.session import Database
@@ -44,11 +44,11 @@ async def _eligible(session, candidate):
     return eligible(candidate, current)
 
 
-async def save(database: Database, result: TrainingResult, *, activate: bool, source: str, actor=None) -> AiEngagementModel:
+async def save(database: Database, result: TrainingResult, *, activate: bool, source: str) -> AiEngagementModel:
     if result.synthetic != (source == "SYNTHETIC"):
         raise ValueError("Inconsistent training source.")
     row = AiEngagementModel(model_version=result.model_version, trained_threshold=result.threshold,
-        threshold_curve=result.threshold_curve, source=source, parameters=result.parameters, created_by_account_id=actor,
+        threshold_curve=result.threshold_curve, source=source, parameters=result.parameters,
         model_artifact=validate_artifact(result.model_artifact), metrics=result.metrics, training_rows=result.training_rows,
         positive_rows=result.positive_rows, is_active=activate)
     async with database.sessions() as session, session.begin():
@@ -88,12 +88,17 @@ async def active(database: Database) -> AiEngagementModel | None:
     return row
 
 
+HISTORY_LIMIT = 50
+
+
 async def listed(database: Database) -> list[AiEngagementModel]:
+    """The latest revisions, and the active one however old it is."""
     async with database.sessions() as session:
+        latest = select(AiEngagementModel.id).order_by(AiEngagementModel.trained_at.desc()).limit(HISTORY_LIMIT)
         # History needs metadata, not the coefficients used for inference.
         query = select(AiEngagementModel).options(
             defer(AiEngagementModel.model_artifact, raiseload=True),
-        ).order_by(AiEngagementModel.trained_at.desc()).limit(50)
+        ).where(or_(AiEngagementModel.is_active, AiEngagementModel.id.in_(latest))).order_by(AiEngagementModel.trained_at.desc())
         return list((await session.execute(query)).scalars())
 
 

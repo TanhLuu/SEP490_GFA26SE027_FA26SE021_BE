@@ -255,7 +255,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         coverage = DocumentReadCoverage(len(command.association_document_ids or ()), document_count,
                                         len(hits), total, 0, False)
         return WorkflowAnswer(content, citations, digest, len(proof), coverage,
-                              ExecutionResult(None, 'SUCCEEDED', None, None)), hits
+                              ExecutionResult(None, 'SUCCEEDED')), hits
     multi = document_count > 1
     summarizing = summary or operation == 'SUMMARIZE_SECTION'
     full_overview = summarizing and (overview or evidence.whole_section)
@@ -553,10 +553,10 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
         # extract to pass the same language, source and length checks as the fallback.
         complete_summary = complete_extractive_summary(material, validator)
     if literal and material == proof:
-        usage = ExecutionResult(None, 'SUCCEEDED', None, None)
+        usage = ExecutionResult(None, 'SUCCEEDED')
         verified, extracted = literal, False
     elif complete_summary is not None:
-        usage = usage or ExecutionResult(None, "SUCCEEDED", None, None)
+        usage = usage or ExecutionResult(None, "SUCCEEDED")
         verified, extracted = complete_summary, False
     else:
         combine = summarizing or (multi and not (targeted and len({q.hit.document_id for q in material}) == 1))
@@ -577,7 +577,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
                     and all(is_vietnamese_prose(body(q.quote)) for q in material))):
                 # The independent reviewer can return the original evidence directly.
                 # Do not draft an answer before we know which items are supported.
-                usage = ExecutionResult(None, 'SUCCEEDED', None, None)
+                usage = ExecutionResult(None, 'SUCCEEDED')
                 proposed = None
             else:
                 usage = await synthesize(validator, repair_invalid_output=repair)
@@ -588,7 +588,7 @@ async def read_documents(grounded, command, queries, question, summary, *, opera
                 raise
             # A malformed synthesis is not missing evidence. Recover only from
             # fresh exact quotes, never from the model's rejected prose.
-            usage=ExecutionResult(error.execution_id,'FAILED',None,None,output_repaired=True)
+            usage=ExecutionResult(error.execution_id,'FAILED',output_repaired=True)
             proposed=None
         if combine:
             verified,extracted,incomplete=await finish_multi_answer(

@@ -4,7 +4,7 @@
 
 SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../AI-MODEL-RUNTIME.md).
 
-GET runtime trả configured, configuration_source, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
+GET runtime trả configured, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
 
 Cặp model lưu trong ai_runtime_models. Các giá trị cách trả lời, độ dài, cache và tần suất B2B do máy chủ quản lý; không có API chính sách sử dụng hoặc ngân sách chỉ xem.
 
@@ -42,7 +42,7 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 
 ### Overview
 
-Xóa metadata provider nếu không có tham chiếu gói quyền hoặc lịch sử thực thi. Xóa catalog model không xóa file model ở provider.
+Xóa provider khi không còn model nào và không được chọn trong cấu hình dùng chung. Không ảnh hưởng máy chủ của provider.
 
 ### API Specification
 
@@ -107,9 +107,9 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 404 | `AI_ADMIN_PROVIDER_NOT_FOUND` | Không có provider với mã này. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên còn lịch sử hoặc dữ liệu tham chiếu; không thể xóa. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên vừa được dùng trong lúc xóa; thử lại. |
 | 409 | `AI_ADMIN_PROVIDER_HAS_MODELS` | Provider vẫn còn model; phải xử lý model trước. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên đã có lịch sử sử dụng hoặc tham chiếu đồng thời. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên vừa được dùng trong lúc xóa; thử lại. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
 | 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
@@ -145,7 +145,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Xóa metadata model nếu không có tham chiếu gói quyền hoặc lịch sử thực thi. Xóa catalog model không xóa file model ở provider.
+Xóa model khi model không được chọn trong cấu hình dùng chung. Với model EMBEDDING, vector do model đó tạo ở mọi hiệp hội bị xóa cùng lúc; số lượt đã dùng và lịch sử hỏi đáp được giữ. Không xóa file model ở provider.
 
 ### API Specification
 
@@ -212,8 +212,8 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 404 | `AI_ADMIN_MODEL_NOT_FOUND` | Không có model trong provider đã chọn. |
 | 404 | `AI_ADMIN_PROVIDER_NOT_FOUND` | Không có provider với mã này. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên còn lịch sử hoặc dữ liệu tham chiếu; không thể xóa. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên đã có lịch sử sử dụng hoặc tham chiếu đồng thời. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên vừa được dùng trong lúc xóa; thử lại. |
+| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Tài nguyên vừa được dùng trong lúc xóa; thử lại. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
 | 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
@@ -637,11 +637,7 @@ Không có body.
 {
   "success": true,
   "code": "AI_CONNECTION_OK",
-  "provider_code": "ollama",
-  "model_code": null,
-  "model_available": null,
-  "model_kind_supported": null,
-  "checked_at": "2026-11-22T02:00:00Z"
+  "model_kind_supported": null
 }
 ```
 
@@ -649,11 +645,7 @@ Không có body.
 | --- | --- | --- | --- | --- | --- |
 | `success` | Kết quả thao tác | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `code` | Mã provider/model hoặc mã kết quả/lỗi tùy response | `string` | Bắt buộc | Xem Validation | `"AI_CONNECTION_OK"` |
-| `provider_code` | Mã provider | `string` | Bắt buộc | Xem Validation | `"ollama"` |
-| `model_code` | Mã model trong provider | `string / null` | Bắt buộc; nhận null | Xem Validation | `null` |
-| `model_available` | Provider có model; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
 | `model_kind_supported` | Provider xác nhận hỗ trợ thao tác; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
-| `checked_at` | Thời điểm kiểm tra | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
 
@@ -746,11 +738,7 @@ Không có body.
 {
   "success": true,
   "code": "AI_CONNECTION_OK",
-  "provider_code": "ollama",
-  "model_code": null,
-  "model_available": null,
   "model_kind_supported": null,
-  "checked_at": "2026-11-22T02:00:00Z",
   "models": [
     "qwen2.5:3b",
     "qwen3-embedding:0.6b"
@@ -762,11 +750,7 @@ Không có body.
 | --- | --- | --- | --- | --- | --- |
 | `success` | Kết quả thao tác | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `code` | Mã provider/model hoặc mã kết quả/lỗi tùy response | `string` | Bắt buộc | Xem Validation | `"AI_CONNECTION_OK"` |
-| `provider_code` | Mã provider | `string` | Bắt buộc | Xem Validation | `"ollama"` |
-| `model_code` | Mã model trong provider | `string / null` | Bắt buộc; nhận null | Xem Validation | `null` |
-| `model_available` | Provider có model; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
 | `model_kind_supported` | Provider xác nhận hỗ trợ thao tác; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `null` |
-| `checked_at` | Thời điểm kiểm tra | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 | `models` | Các model hoặc thống kê theo model | `array<string>` | Bắt buộc | Xem Validation | `["qwen2.5:3b", "qwen3-embedding:0.6b"]` |
 
 ### Validation
@@ -868,11 +852,7 @@ Content-Type: application/json
 {
   "success": true,
   "code": "AI_CONNECTION_OK",
-  "provider_code": "ollama",
-  "model_code": "qwen2.5:3b",
-  "model_available": true,
-  "model_kind_supported": true,
-  "checked_at": "2026-11-22T02:00:00Z"
+  "model_kind_supported": true
 }
 ```
 
@@ -880,11 +860,7 @@ Content-Type: application/json
 | --- | --- | --- | --- | --- | --- |
 | `success` | Kết quả thao tác | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `code` | Mã provider/model hoặc mã kết quả/lỗi tùy response | `string` | Bắt buộc | Xem Validation | `"AI_CONNECTION_OK"` |
-| `provider_code` | Mã provider | `string` | Bắt buộc | Xem Validation | `"ollama"` |
-| `model_code` | Mã model trong provider | `string / null` | Bắt buộc; nhận null | Xem Validation | `"qwen2.5:3b"` |
-| `model_available` | Provider có model; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `true` |
 | `model_kind_supported` | Provider xác nhận hỗ trợ thao tác; null nếu chưa xác định | `boolean / null` | Bắt buộc; nhận null | Xem Validation | `true` |
-| `checked_at` | Thời điểm kiểm tra | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
 
@@ -1362,7 +1338,6 @@ Không có body.
     },
     "training_rows": 1600,
     "positive_rows": 500,
-    "created_by_account_id": "22222222-2222-4222-8222-222222222222",
     "trained_at": "2026-11-22T02:00:00Z"
   }
 ]
@@ -1383,7 +1358,6 @@ Không có body.
 | `[].parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `[].training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `[].positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `[].created_by_account_id` | ID người tạo model | `string (uuid) / null` | Bắt buộc; nhận null | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `[].trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
@@ -1469,7 +1443,6 @@ Content-Type: application/json
 ```json
 {
   "source": "SYNTHETIC",
-  "actor_account_id": "22222222-2222-4222-8222-222222222222",
   "activate": false,
   "parameters": {
     "companies": 400,
@@ -1487,7 +1460,6 @@ Content-Type: application/json
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | SYNTHETIC, OBSERVED | `"SYNTHETIC"` |
-| `actor_account_id` | ID quản trị viên yêu cầu huấn luyện | `string (uuid)` | Bắt buộc | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `activate` | Kích hoạt ngay sau huấn luyện | `boolean` | Có thể bỏ qua | Mặc định `false` | `false` |
 | `parameters` | Các tham số huấn luyện | `object` | Có thể bỏ qua | Xem Validation | `Xem JSON mẫu` |
 | `parameters.companies` | Số doanh nghiệp mô phỏng | `integer` | Có thể bỏ qua | ≥ 50; ≤ 2000; Mặc định `400` | `400` |
@@ -1537,7 +1509,6 @@ Content-Type: application/json
   },
   "training_rows": 1600,
   "positive_rows": 500,
-  "created_by_account_id": "22222222-2222-4222-8222-222222222222",
   "trained_at": "2026-11-22T02:00:00Z"
 }
 ```
@@ -1557,7 +1528,6 @@ Content-Type: application/json
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `created_by_account_id` | ID người tạo model | `string (uuid) / null` | Bắt buộc; nhận null | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
@@ -1685,7 +1655,6 @@ Không có body.
   },
   "training_rows": 1600,
   "positive_rows": 500,
-  "created_by_account_id": "22222222-2222-4222-8222-222222222222",
   "trained_at": "2026-11-22T02:00:00Z"
 }
 ```
@@ -1705,7 +1674,6 @@ Không có body.
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `created_by_account_id` | ID người tạo model | `string (uuid) / null` | Bắt buộc; nhận null | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
@@ -1841,7 +1809,6 @@ Content-Type: application/json
   },
   "training_rows": 1600,
   "positive_rows": 500,
-  "created_by_account_id": "22222222-2222-4222-8222-222222222222",
   "trained_at": "2026-11-22T02:00:00Z"
 }
 ```
@@ -1861,7 +1828,6 @@ Content-Type: application/json
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
 | `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `created_by_account_id` | ID người tạo model | `string (uuid) / null` | Bắt buộc; nhận null | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation

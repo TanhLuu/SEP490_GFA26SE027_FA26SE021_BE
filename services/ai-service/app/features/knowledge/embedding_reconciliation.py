@@ -1,7 +1,7 @@
 """Fill missing vectors for the current embedding model in bounded background batches.
 
 Missing rows are the durable work list: restarts resume without a new job table, and vectors of an older model
-remain available for rollback. Tenant and feature checks are the same as ordinary indexing.
+stay until Super Admin deletes that model. Tenant and feature checks are the same as ordinary indexing.
 """
 import asyncio
 from uuid import UUID

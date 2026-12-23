@@ -10,7 +10,5 @@ public sealed class EngagementScheduleSettings
     public int IntervalHours { get; set; }
     public int RunAtHour { get; set; }
     public DateTimeOffset? LastRunAt { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; }
-    public Guid? UpdatedByAccountId { get; set; }
     public int Version { get; set; }
 }

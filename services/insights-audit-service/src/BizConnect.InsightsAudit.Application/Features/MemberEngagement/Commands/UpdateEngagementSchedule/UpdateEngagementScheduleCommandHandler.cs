@@ -9,11 +9,11 @@ public sealed class UpdateEngagementScheduleCommandHandler(ICurrentActor actor, 
 {
     public async Task<EngagementScheduleView> Handle(UpdateEngagementScheduleCommand request, CancellationToken ct)
     {
-        var account = InsightsAuthorization.RequireSuperAdmin(actor);
+        InsightsAuthorization.RequireSuperAdmin(actor);
         var settings = await store.GetAsync(ct);
         var now = clock.GetUtcNow();
         var change = request.Change;
-        EngagementScheduleRules.Change(settings, change.Enabled, change.IntervalHours, change.RunAtHour, change.Version, account, now);
+        EngagementScheduleRules.Change(settings, change.Enabled, change.IntervalHours, change.RunAtHour, change.Version);
         await store.SaveAsync(settings, ct);
         return EngagementScheduleView.From(settings, now);
     }

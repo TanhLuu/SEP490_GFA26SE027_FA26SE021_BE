@@ -1,5 +1,3 @@
-from unittest.mock import AsyncMock, patch
-
 import pytest
 
 from app.api.dependencies.service_auth import BoundaryError
@@ -18,8 +16,7 @@ class TestDeleteProviderCommandHandler:
         row = provider_row()
         session = FakeSession(row, False, False)
 
-        with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=False)):
-            result = await delete(session)
+        result = await delete(session)
 
         assert result == {"deleted": True}
         assert session.deleted == [row]
@@ -32,14 +29,3 @@ class TestDeleteProviderCommandHandler:
 
         assert (error.value.code, error.value.status) == ("AI_ADMIN_PROVIDER_HAS_MODELS", 409)
         assert session.deleted == []
-
-    async def test_provider_used_in_history_is_kept(self):
-        session = FakeSession(provider_row(), False)
-
-        with patch("app.features.admin_configuration.service.used_anywhere", AsyncMock(return_value=True)):
-            with pytest.raises(BoundaryError) as error:
-                await delete(session)
-
-        assert error.value.code == "AI_ADMIN_RESOURCE_IN_USE"
-        assert session.deleted == []
-

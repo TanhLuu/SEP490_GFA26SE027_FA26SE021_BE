@@ -29,7 +29,7 @@ from app.features.assistant.lookup_evidence import (
     missing_requested_field)
 from app.features.assistant.reference_evidence import field_passages, reference_passages
 from app.features.assistant.attribute_evidence import exact_attributes
-from app.features.assistant.table_evidence import measurement_row, parallel_measurements, roster_request, table_passages
+from app.features.assistant.table_evidence import measurement_row, parallel_measurements, person_passages, roster_request, table_passages
 
 
 @dataclass(frozen=True)
@@ -238,6 +238,9 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
             row = measurement_row(hits, question)
             if row:
                 return DocumentEvidence(hits, len(hits), compound=row)
+        person = person_passages(hits, question)
+        if person:
+            return DocumentEvidence(hits, len(hits), compound=person)
         fields = bilingual_fields(hits, question, grounded.settings.document_read_max_citations)
         if fields:
             return DocumentEvidence(hits, len(hits), compound=fields)

@@ -233,7 +233,7 @@ class ExecutionService:
                 await self._finish(claim, "FAILED", ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, completion=completion)
                 raise ExecutionError(ErrorCode.ADVISORY_PERSISTENCE_UNAVAILABLE, claim) from None
             raise
-        return ExecutionResult(claim, "SUCCEEDED", selection.provider_id, selection.model_id,
+        return ExecutionResult(claim, "SUCCEEDED", selection.model_id,
                                output_repaired=output_repaired,
                                content=completion.content,
                                retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else None,
@@ -256,7 +256,6 @@ class ExecutionService:
                     await require_analysis_capacity(session, request.tenant_id, entitlement)
             statement = insert(AiExecution).values(
                 id=identity, tenant_id=request.tenant_id, capability=request.capability,
-                provider_id=selection.provider_id, model_id=selection.model_id,
                 correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
                 request_fingerprint=fingerprint, status="RUNNING", started_at=utc_now(),
                 context_fingerprint=grounding.context_fingerprint if grounding else None,
@@ -280,8 +279,7 @@ class ExecutionService:
             if existing.request_fingerprint != fingerprint:
                 raise ExecutionError(ErrorCode.IDEMPOTENCY_CONFLICT, existing.id)
             # Output is not durably retained; duplicate results never fabricate it.
-            return ExecutionResult(existing.id, existing.status, existing.provider_id, existing.model_id,
-                                   duplicate=True,
+            return ExecutionResult(existing.id, existing.status, duplicate=True,
                                    error_code=existing.error_code, retrieved_chunk_count=existing.retrieved_chunk_count)
 
     async def _advance_attempt(self, identity, request, selection):
@@ -290,7 +288,7 @@ class ExecutionService:
             await require_entitlement(session, request.tenant_id)
             changed = await session.scalar(update(AiExecution).where(
                 AiExecution.id == identity, AiExecution.status == "RUNNING"
-            ).values(provider_id=selection.provider_id, model_id=selection.model_id, updated_at=utc_now()).returning(AiExecution.id))
+            ).values(updated_at=utc_now()).returning(AiExecution.id))
             if changed is None:
                 raise ExecutionError(ErrorCode.STALE_RECOVERED, identity)
 

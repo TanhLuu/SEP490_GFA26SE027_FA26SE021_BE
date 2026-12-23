@@ -112,7 +112,7 @@ public sealed class GetEngagementTrainingDataQueryHandlerTests
         Assert.Equal((1, 1, 1), (data.ExcludedDemoObservations, data.PendingObservations, data.ObservationDates));
         Assert.Equal(_sharing, Assert.Single(_history.Tenants!));
         Assert.Equal(_sharing, Assert.Single(_outcomes.Asked));
-        var row = data.Csv.Split('\n')[1];
+        var row = data.Csv!.Split('\n')[1];
         // An anonymous 16-character key stands in for the company.
         Assert.Matches("^[0-9a-f]{16},1,0,0,0,4,30,1,2026-08-02,PAID_MEMBERSHIP_TERMS_V1,,,$", row);
         Assert.DoesNotContain(left.ToString(), data.Csv);
