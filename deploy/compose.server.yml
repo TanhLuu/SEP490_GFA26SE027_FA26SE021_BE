@@ -221,6 +221,8 @@ services:
     # even with an older demo-data image; selecting models never requires exporting the databases again.
     command:
       - env
+      # The bundle turns migrations off; without them a new image runs against the previous schema.
+      - Database__AutoMigrate=true
       - AI_CHAT_PROVIDER_CODE=${AI_CHAT_PROVIDER_CODE:-}
       - AI_CHAT_MODEL_CODE=${AI_CHAT_MODEL_CODE:-}
       - AI_EMBEDDING_PROVIDER_CODE=${AI_EMBEDDING_PROVIDER_CODE:-}
