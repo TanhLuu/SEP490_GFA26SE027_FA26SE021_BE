@@ -128,13 +128,21 @@ routing_run() { # routing_run <routing.py args...> inside the compose network + 
 freeze_slots() {
     # Resolve the container's actual image ID before pulling mutable tags. Pin both
     # slots, including the rollback target, and never recreate existing slots here.
-    local component slot id digest
+    local component slot id digest pinned
     for component in gateway web; do
         if [ -n "${1:-}" ] && [ "$component" != "$1" ]; then continue; fi
         for slot in blue green; do
             id=$(container_image_id "$component-$slot")
             [ -n "$id" ] || continue
             digest=$(digest_ref "$id")
+            # The containerd image store drops the digest of a running image once its tag
+            # moves on. Pull the pinned digest again when it is exactly that image.
+            pinned=$(pin_get "$(var_name "$component" "$slot")")
+            if [ -z "$digest" ] && [ "${pinned##*@}" = "$id" ]; then
+                log "$component-$slot: restoring the digest of its running image"
+                pull_image "$pinned" || log "$component-$slot: cannot pull its pinned image"
+                digest=$(digest_ref "$id")
+            fi
             case $digest in
                 *@sha256:*) pin_set "$(var_name "$component" "$slot")" "$digest" ;;
                 *) die "cannot pin $component-$slot; no repository digest for its running image" ;;
