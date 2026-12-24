@@ -145,7 +145,7 @@ class ExecutionService:
             selection = await self.selector.select(request)
             if prompt is not None and prompt.key == 'engagement.analysis' and (prompt.version.startswith('assessment-') or prompt.version.startswith('support-')):
                 selection = replace(selection, temperature=0)
-            if request.capability=='recommendation.product-fit':
+            if request.capability in {'recommendation.product-fit', 'recommendation.explanation'}:
                 selection=replace(selection,temperature=0)
             if request.capability in {"assistant.grounded", "assistant.understanding", "assistant.intent"}:
                 # Routing is a classification task. Keep it stable even when
