@@ -5,6 +5,7 @@ import re
 
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ExecutionError
+from app.documents.docx_tables import names_columns
 
 # A narrow rejection guard, not a complete DLP system. Integration owners must
 # supply approved/minimized projection text, never arbitrary source object dumps.
@@ -109,9 +110,30 @@ def _word_headers(top, lower, first_row):
     return labels[:start] + [labels[start] + ' / ' + sub[i] for i in filled] + labels[start + 1:]
 
 
+def _named_word_rows(lines: list[str]) -> list[str]:
+    """Attach the column names of a binary Word table to each of its rows, as for a .docx table."""
+    result, index = [], 0
+    while index < len(lines):
+        block = []
+        while index + len(block) < len(lines) and lines[index + len(block)].endswith('\t') and (
+                '|' not in lines[index + len(block)]):
+            cells = [cell.strip() for cell in lines[index + len(block)][:-1].split('\t')]
+            if not 2 <= len(cells) <= 64 or (block and len(cells) != len(block[0])):
+                break
+            block.append(cells)
+        if len(block) >= 2 and names_columns(block[0], block[1:7]):
+            result.append(' | '.join(block[0]))
+            result.extend(' | '.join(f'{name}: {value or "[trống]"}' for name, value in zip(block[0], row))
+                          for row in block[1:])
+        else:
+            result.extend(lines[index:index + max(1, len(block))])
+        index += max(1, len(block))
+    return result
+
+
 def _table_lines(text: str):
     """Keep Markdown table labels with their values even across chunk boundaries."""
-    lines = text.split('\n')
+    lines = _named_word_rows(text.split('\n'))
     index = 0
     while index < len(lines):
         raw = lines[index]

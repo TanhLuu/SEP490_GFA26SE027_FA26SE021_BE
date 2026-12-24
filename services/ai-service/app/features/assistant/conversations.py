@@ -425,6 +425,13 @@ class ConversationService:
             # Keep the user's exact field names and explicit document selection.
             plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, document_scope='SEARCH' if request.document_selection_ids else 'ALL')
             planning = ExecutionResult(None, 'SUCCEEDED')
+        elif (documents and not courtesy and not focused and not explicit_choice
+              and not used_reference and not context.get('pending_question') and not needs_previous_context(message)):
+            # The question stands alone: nothing is left to plan, and the reader itself reports a missing answer.
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,
+                            document_scope='SEARCH' if request.document_selection_ids else 'ALL',
+                            operation='COMPARE' if re.search(r'so sánh|đối chiếu|khác nhau', message, re.I) else 'ANSWER')
+            planning = ExecutionResult(None, 'SUCCEEDED')
         elif courtesy:
             # No planner execution exists; the reply below records the turn's own execution.
             plan,planning=TurnPlan('ANSWER_DIRECTLY',social_act=courtesy),ExecutionResult(None,'SUCCEEDED')
@@ -519,7 +526,8 @@ class ConversationService:
             topic_question = context.get('topic_hint') if previous_documents else None
             answer,source_hits=await read_documents(
                 grounded, command, queries, focused or resolved_cell or resolved_role or expanded, summary, operation=plan.operation,
-                topic_question=topic_question, search_hint=search_hint, recalled=recalled)
+                topic_question=topic_question, search_hint=search_hint, recalled=recalled,
+                selected=bool(request.document_selection_ids))
         except SectionClarification as error:
             result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
                 CachedAnswer(error.message, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')

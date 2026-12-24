@@ -1,8 +1,10 @@
 """Bounded Vietnamese-only prose policy, with explicit terminology and name exceptions.
 
 No model call decides whether its own output is permitted. A capital letter or
-quotation marks alone never exempt an English sentence. Unknown foreign terms
-must be added deliberately to TERMS rather than accepted as arbitrary prose.
+quotation marks alone never exempt an English sentence. is_vietnamese_prose keeps
+foreign words to TERMS and names; mostly_vietnamese only asks which language a
+sentence is written in, so a question or answer may name any drug, disease,
+product or technical term of any document.
 """
 import re
 import unicodedata
@@ -84,7 +86,7 @@ _PROSE = frozenset(('the this these those that a an is are was were be been bein
 _NAME_HEAD = re.compile(r'(?:công ty|tập đoàn|doanh nghiệp|hiệp hội|tổ chức|trường|chương trình|sự kiện|dự án|'
     r'\b(?:phòng thí nghiệm|phòng|(?:thông số|công suất|khối lượng|kích thước)(?: của)?|trung tâm|nhà máy|thư viện|thiết bị|cảm biến|máy thu|máy phát|sản phẩm|nhãn hiệu|thương hiệu|dòng máy|mẫu máy|tàu|hãng)|'
     r'\btại|\bở|cơ sở|ông|bà|anh|chị|tác giả|người phụ trách|họ tên|họ và tên|tên riêng|tên doanh nghiệp)\s*[:：]?\s*["“]?$', re.I)
-_ENGLISH_PHRASE = re.compile(r'\b(?:i am|i can|i go|i will|i have|i need|can i|can you|he is|he can|she is|it is|it can|we are|we can|you are|you can|they are|they can|this is|there is|there are|do not|good morning)\b', re.I)
+_ENGLISH_PHRASE = re.compile(r'\b(?:i am|i can|i go|i will|i have|i need|can i|can you|he is|he can|she is|it is|it can|we are|we can|you are|you can|they are|they can|this is|there is|there are|do not|good morning|how to)\b', re.I)
 
 
 def fold(word):
@@ -161,6 +163,65 @@ def _without_notation(text):
         return text
     # Keep explanations of single-letter variables readable without admitting English sentences.
     return re.sub(r'\b[' + ''.join(sorted(symbols)) + r']\b', _blank, _EQUATION.sub(_blank, text))
+
+
+# Function words show that a clause is English grammar, not a borrowed term.
+_ENGLISH_GRAMMAR = frozenset(('the this these those that is are was were be been being you we they he she it my '
+    'your our their his her its can could should would must will shall might have has had does did not and or '
+    'but because with without from into about according under between during before after please of for in by '
+    'as if how what when where why who which there explain describe summarize translate').split())
+_SENTENCE = re.compile(r'[.!?;:\n]+(?=\s|$)|\n')
+_QUOTED = re.compile(r'"[^"\n]{1,80}"|“[^”\n]{1,80}”|\'[^\'\n]{1,80}\'|‘[^’\n]{1,80}’')
+
+
+def _marked(word):
+    return fold(word) != word.casefold()
+
+
+def mostly_vietnamese(text):
+    """Each sentence is written in Vietnamese; the foreign terms it mentions do not matter.
+
+    A sentence is refused when it uses another script, when an English clause of three or more
+    words (with English grammar) appears in it, or when foreign words outweigh the accented Vietnamese ones.
+    """
+    text = unicodedata.normalize('NFC', text)
+    # MICRO SIGN and the ordinal indicators are letters without a script in their name ("3.500 µS/cm", "Nº").
+    if any(not re.search(r'LATIN|GREEK|MICRO SIGN|ORDINAL', unicodedata.name(c, ''))
+           for token in _TOKEN.finditer(text) for c in token.group()):
+        return False
+    text = _REFERENCE.sub(_blank, _without_notation(text))
+    if _ENGLISH_PHRASE.search(_QUOTED.sub(_blank, text)):
+        return False
+    accented = any(_marked(token.group()) for token in _TOKEN.finditer(text))
+    if not accented and not is_vietnamese_prose(text):
+        # "pin lithium tu xa bao nhieu": typed without accents, most words still have a Vietnamese shape
+        # and none is an English function word.
+        found = [token.group().casefold() for token in _TOKEN.finditer(_TERM.sub(_blank, text))]
+        native = [word for word in found if vietnamese_word(word)]
+        return (len(native) >= 3 and len(native) * 5 >= len(found) * 3
+                and not any(word in _ENGLISH_GRAMMAR and word not in native for word in found))
+    for sentence in _SENTENCE.split(text):
+        plain = _TERM.sub(_blank, _QUOTED.sub(_blank, sentence))
+        # Commas separate listed terms ("authorization code, implicit, client credentials"); they are not one clause.
+        found = [token.group() if token.group() not in ',()/' else None
+                 for token in re.finditer(r'[^\W\d_]+|[,()/]', plain) if len(token.group()) > 1 or token.group() in ',()/']
+        native = [word is None or _marked(word)
+                  or (vietnamese_word(word) and word.casefold() not in _ENGLISH_GRAMMAR) for word in found]
+        run = grammar = longest = 0
+        for word, local in zip(found, native):
+            if local:
+                run = grammar = 0
+                continue
+            run, grammar = run + 1, grammar + (word.casefold() in _ENGLISH_GRAMMAR)
+            if run >= 3 and grammar:
+                return False
+            longest = max(longest, run)
+        foreign = [word for word, local in zip(found, native) if not local]
+        # A bare list of names ("Dengue, Zika") is a label, not English prose.
+        accented_words = sum(word is not None and _marked(word) for word in found)
+        if longest >= 4 and accented_words <= longest and not all(word[0].isupper() for word in foreign):
+            return False
+    return True
 
 
 def is_vietnamese_prose(text):

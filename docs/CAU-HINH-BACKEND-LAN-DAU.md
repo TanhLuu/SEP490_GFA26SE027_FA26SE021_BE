@@ -194,9 +194,14 @@ docker run -d --name ollama --gpus all -p 11434:11434 `
   -v ollama-models:/root/.ollama `
   -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_FLASH_ATTENTION=1 -e OLLAMA_KV_CACHE_TYPE=q8_0 `
   -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_NUM_PARALLEL=2 `
+  -e LLAMA_ARG_CACHE_RAM=512 `
   --restart unless-stopped ollama/ollama:latest
 docker exec ollama ollama pull qwen2.5:3b
 docker exec ollama ollama pull qwen3-embedding:0.6b
+# Card 4 GB: thu nhỏ cửa sổ của model embedding để hai model cùng nằm trong bộ nhớ, không phải nạp lại sau mỗi câu hỏi.
+# Tên và trọng số giữ nguyên, không cần lập lại chỉ mục tài liệu.
+# Bắt buộc đi cùng LLAMA_ARG_CACHE_RAM ở lệnh docker run phía trên: nếu thiếu, bộ đệm câu hỏi tăng tới 8 GB và làm treo Docker.
+docker exec ollama sh -c "printf 'FROM qwen3-embedding:0.6b\nPARAMETER num_ctx 2048\nPARAMETER num_batch 512\n' > /tmp/m && ollama create qwen3-embedding:0.6b -f /tmp/m"
 ```
 
 - Máy không có GPU NVIDIA: bỏ `--gpus all`. Model sẽ chạy bằng CPU, chậm hơn nhiều.

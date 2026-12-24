@@ -1,5 +1,6 @@
 """Render Word table geometry without promoting the first data row to headers."""
 
+from collections import deque
 from dataclasses import dataclass
 import re
 import unicodedata
@@ -71,6 +72,7 @@ class Span:
 class Row:
     cells: tuple
     header: bool
+    strong: bool = False  # Every written cell is set in bold.
 
 
 def int_value(element, default=0):
@@ -80,6 +82,15 @@ def int_value(element, default=0):
         return int(element.get(qn("w:val")))
     except (ValueError, TypeError):
         raise DocumentError("AI_DOCUMENT_INVALID_FILE") from None
+
+
+def in_bold(tr):
+    runs = [run for run in tr.iter(qn("w:r")) if any((text.text or "").strip() for text in run.iter(qn("w:t")))]
+
+    def bold(run):
+        flag = run.find(f"{qn('w:rPr')}/{qn('w:b')}")
+        return flag is not None and flag.get(qn("w:val"), "true") not in {"0", "false", "off"}
+    return bool(runs) and all(bold(run) for run in runs)
 
 
 def geometry(table, cell_text):
@@ -134,7 +145,7 @@ def geometry(table, cell_text):
             "false",
             "off",
         }
-        yield Row(tuple(cells), marked)
+        yield Row(tuple(cells), marked, in_bold(tr))
 
 
 def header_candidate(row, qualifier=False):
@@ -148,6 +159,37 @@ def header_candidate(row, qualifier=False):
         and len(unknown[0].split()) <= 6
         and re.fullmatch(r"[^\W\d_]+(?:[ /-][^\W\d_]+)*", unknown[0]) is not None
     )
+
+
+# Columns are often named after periods: "Chỉ tiêu | 2026 | 2028", "Khoản mục | Quý 1 | Quý 2".
+_PERIOD = re.compile(r"(?:năm |year |fy)?(?:19|20)\d{2}|(?:quý|tháng|kỳ|quarter|month) \d{1,2}(?:/(?:19|20)\d{2})?", re.I)
+
+
+def names_columns(first, body, strong=False):
+    """Tell column names from data by the table's shape, so that any subject's own headings are understood.
+
+    Names are short, distinct and carry no figures, while the cells below them do.
+    A two-column form ("Họ tên | …", "Ngày sinh | …") has its names on the left instead."""
+    names = [" ".join(cell.split()) for cell in first]
+    if len(names) < 2 or not body or any(
+        not name or len(name) > 60 or len(name.split()) > 9 or name[-1] in ".;:?!"
+        or "@" in name or (re.search(r"\d", name) and not _PERIOD.fullmatch(name)) for name in names
+    ) or len({fold(name) for name in names}) != len(names):
+        return False
+    if _PERIOD.fullmatch(names[0]) or any(_PERIOD.fullmatch(name) for name in names) and any(
+            _PERIOD.fullmatch(" ".join(cell.split())) for row in body for cell in row):
+        return False  # The periods are data here: a list of years, not a heading.
+    if strong or any(_PERIOD.fullmatch(name) for name in names):
+        return True
+    known = sum(label(name) for name in names)
+    figures = [
+        sum(bool(re.search(r"\d", row[index])) for row in body) / len(body)
+        for index in range(len(names))
+    ]
+    if len(names) == 2:
+        return (len(body) >= 2 and max(figures) >= 0.8
+                and not any(label(row[0]) for row in body))
+    return bool(known) or max(figures) >= 0.5
 
 
 def header_paths(rows, width):
@@ -173,7 +215,32 @@ def table_lines(table, cell_text):
     width = len(grid) if grid is not None else 0
     if not 1 <= width <= MAX_COLUMNS:
         raise DocumentError("AI_DOCUMENT_INVALID_FILE")
-    iterator = iter(geometry(table, cell_text))
+    rows = iter(geometry(table, cell_text))
+    ahead = deque()
+
+    def following():
+        while ahead:
+            yield ahead.popleft()
+        for item in rows:
+            yield item
+            while ahead:
+                yield ahead.popleft()
+
+    def named_by_shape(row):
+        def cells(item):
+            return [cell.text for cell in item.cells]
+
+        def plain(item):
+            return len(item.cells) == width and all(cell.width == 1 for cell in item.cells)
+        if not plain(row) or any(cell.inherited for cell in row.cells):
+            return False
+        while len(ahead) < 6 and (item := next(rows, None)) is not None:
+            ahead.append(item)
+        body = [item for item in ahead if plain(item)]
+        return names_columns(cells(row), [cells(item) for item in body],
+                             row.strong and not any(item.strong for item in body))
+
+    iterator = following()
     pending = None
     paths = None
     headers = []
@@ -201,7 +268,7 @@ def table_lines(table, cell_text):
         if not any(cell.text.strip() for cell in row.cells):
             pending=next(iterator,None)
             continue
-        if row.header or (not data_started and header_candidate(row)):
+        if row.header or (not data_started and (header_candidate(row) or named_by_shape(row))):
             headers = [row]
             for next_row in iterator:
                 child = any(

@@ -462,4 +462,7 @@ async def test_sponsorship_is_not_the_admission_price(ai_host, has_sponsor):
     if has_sponsor:
         assert 'Sao Mai' in answer['content'] and answer['citations']
     else:
-        assert not answer['citations'] and not ai_host.models.calls
+        # Only the general reader is asked; it finds no funder in the passage.
+        assert not answer['citations'] and all(
+            'input' in call or 'answer' in call['response_format']['json_schema']['schema']['properties']
+            for call in ai_host.models.calls)

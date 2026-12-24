@@ -9,13 +9,15 @@ from app.models import AiConversationMessage, AiExecution
 from tests.integration.conftest import ANSWER
 
 pytestmark=pytest.mark.integration
+# A standalone question needs no planning call; one that points back ("đó") still does.
+REFERRING='Hội phí hằng năm đó là bao nhiêu?'
 
 
 async def test_invalid_operation_is_repaired_once_before_reading_authorized_documents(ai_host):
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)
     ai_host.models.operation_outputs=['invalid json',{'operation':'ANSWER'}]
-    response=await ai_host.ask(tenant,[document])
+    response=await ai_host.ask(tenant,[document],question=REFERRING)
     assert response.status_code==200,response.text
     body=response.json()
     assert '2000000' in body['content'] and body['citations']
@@ -28,7 +30,7 @@ async def test_exhausted_operation_repair_returns_technical_error_without_a_fake
     tenant=await ai_host.tenant()
     document=await ai_host.document(tenant)
     ai_host.models.operation_outputs=['invalid json','still invalid']
-    response=await ai_host.ask(tenant,[document])
+    response=await ai_host.ask(tenant,[document],question=REFERRING)
     assert response.status_code==502,response.text
     assert response.json()['code']=='AI_ASSISTANT_INVALID_RESPONSE'
     with tenant_scope(tenant):
