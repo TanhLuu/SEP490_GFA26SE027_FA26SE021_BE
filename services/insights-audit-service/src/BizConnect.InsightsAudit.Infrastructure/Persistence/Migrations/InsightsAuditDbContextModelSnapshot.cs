@@ -378,6 +378,11 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("run_at_hour");
 
+                    b.Property<decimal?>("Threshold")
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasColumnName("threshold");
+
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -392,45 +397,8 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_engagement_schedule_interval", "interval_hours BETWEEN 1 AND 168");
 
                             t.HasCheckConstraint("ck_engagement_schedule_singleton", "settings_id = 1");
-                        });
-                });
 
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.EngagementTenantSettings", b =>
-                {
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.Property<bool>("ShareForTraining")
-                        .HasColumnType("boolean")
-                        .HasColumnName("share_for_training");
-
-                    b.Property<decimal?>("Threshold")
-                        .HasPrecision(3, 2)
-                        .HasColumnType("numeric(3,2)")
-                        .HasColumnName("threshold");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid?>("UpdatedByAccountId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("updated_by_account_id");
-
-                    b.Property<int>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer")
-                        .HasColumnName("version");
-
-                    b.HasKey("TenantId");
-
-                    b.HasIndex("ShareForTraining")
-                        .HasFilter("share_for_training");
-
-                    b.ToTable("engagement_tenant_settings", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_engagement_tenant_settings_threshold", "threshold IS NULL OR (threshold >= 0.05 AND threshold <= 0.95)");
+                            t.HasCheckConstraint("ck_engagement_schedule_threshold", "threshold BETWEEN 0.05 AND 0.95");
                         });
                 });
 

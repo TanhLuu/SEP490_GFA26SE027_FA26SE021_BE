@@ -28,30 +28,14 @@ public sealed record AiRuntimeModel(string ProviderCode, string ModelCode, strin
 public sealed record AiRuntimeStatus(bool Configured, string Code, AiRuntimeModel? Chat, AiRuntimeModel? Embedding, string Version, string? DefaultProviderBaseUrl = null);
 public sealed record AiDeletionResponse(bool Deleted);
 
-// Member non-renewal classifiers (Logistic Regression) trained and switched by Super Admin.
-public sealed record AiEngagementTrainingParameters([Range(50, 2000)] int Companies = 400, [Range(1, 10)] int ObservationsPerCompany = 5,
-    [Range(1, int.MaxValue)] int Seed = 20261108, [Range(0.01, 100)] double LrC = 1,
-    [Range(0.05, 0.95)] double TargetPrecision = 0.6, [Range(0.05, 0.95)] double MinimumRecall = 0.5,
-    [Range(0.05, 0.95)] double MaximumFlaggedShare = 0.4);
-/// <summary>SYNTHETIC trains on a simulated cohort; OBSERVED on outcomes Insights pooled from consenting associations, which the
-/// server reads itself: the browser never supplies training labels.</summary>
-public sealed record AiEngagementTrainRequest([Required, RegularExpression("^(SYNTHETIC|OBSERVED)$")] string Source, bool Activate,
-    AiEngagementTrainingParameters? Parameters = null);
-public sealed record AiEngagementTrainCommand(string Source, bool Activate, AiEngagementTrainingParameters Parameters, string? Csv);
-/// <summary>Null restores the threshold suggested by training.</summary>
-public sealed record AiEngagementThresholdRequest([Range(0.05, 0.95)] double? Threshold);
+// The member non-renewal classifier (Logistic Regression). Threshold is the one suggested by training; the shared threshold
+// the Super Admin chooses is kept by Insights with the evaluation schedule.
 public sealed record AiThresholdPoint(double Threshold, double Precision, double Recall, double F1, double FlaggedShare);
-public sealed record AiEngagementModelResponse(Guid Id, string ModelVersion, string Source, bool Synthetic, bool IsActive,
-    double Threshold, double TrainedThreshold, string ThresholdSource, IReadOnlyList<AiThresholdPoint> ThresholdCurve,
+public sealed record AiEngagementModelResponse(string ModelVersion, string Source, bool Synthetic, DateTimeOffset TrainedAt,
+    double Threshold, IReadOnlyList<AiThresholdPoint> ThresholdCurve,
     IReadOnlyDictionary<string, System.Text.Json.JsonElement> Metrics,
-    IReadOnlyDictionary<string, double> Parameters, int TrainingRows, int PositiveRows, DateTimeOffset TrainedAt);
+    IReadOnlyDictionary<string, double> Parameters, int TrainingRows, int PositiveRows);
 public interface IAiAdministrationClient
 {
     Task<object> SendAsync(AiAdminOperation operation, string? code, Guid? tenant, object? body, string correlation, CancellationToken ct);
-}
-
-public sealed record AiObservedTrainingData(string Csv, string OutcomeSource);
-public interface IObservedEngagementTrainingReader
-{
-    Task<AiObservedTrainingData> ReadAsync(string correlation, CancellationToken ct);
 }

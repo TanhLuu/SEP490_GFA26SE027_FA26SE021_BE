@@ -1,10 +1,9 @@
 from dataclasses import replace
-from types import SimpleNamespace
 
 import pytest
 
 from app.features.engagement.renewal_features import FEATURE_NAMES, MemberObservation, vector
-from app.features.engagement.renewal_registry import eligible
+from training.engagement.train import eligible
 
 
 def test_participation_rate_distinguishes_equal_counts():
@@ -24,25 +23,25 @@ def test_unknown_exposure_differs_from_no_participation():
         vector(replace(member, community_participations=3))
 
 
-def model(auc, synthetic=False, folds=5, passed=1):
-    return SimpleNamespace(synthetic=synthetic, metrics={
+def metrics(auc, folds=5, passed=1):
+    return {
         "validation": {"auc": auc}, "cross_validation": {"auc": 0.75, "folds": folds},
         "data": {key: {"rows": 30, "companies": 20, "non_renewals": 10} for key in ("validation", "test")},
         "quality": {"validation": {"targets_met": passed, "stress_passed": 1}},
-    })
+    }
 
 
-@pytest.mark.parametrize("candidate", [model(0.5), model(0.9, folds=2), model(0.8, passed=0)])
-def test_weak_candidates_stay_in_history(candidate):
-    assert not eligible(candidate, None)
+@pytest.mark.parametrize("candidate", [{}, metrics(0.5), metrics(0.9, folds=2), metrics(0.8, passed=0)])
+def test_weak_models_are_not_shipped(candidate):
+    assert eligible(metrics(0.8)) and not eligible(candidate)
 
 
 @pytest.mark.parametrize("part", ["validation", "test"])
 @pytest.mark.parametrize("small", [{"rows": 29}, {"companies": 19}, {"non_renewals": 9}, {"non_renewals": 21}])
-def test_small_holdout_cannot_activate(part, small):
-    candidate = model(0.9)
-    candidate.metrics["data"][part].update(small)
-    assert not eligible(candidate, None)
+def test_small_holdout_is_not_shipped(part, small):
+    candidate = metrics(0.9)
+    candidate["data"][part].update(small)
+    assert not eligible(candidate)
 
 
 def test_unknown_denominator_is_neutral_only_for_an_applicable_activity():
@@ -53,10 +52,10 @@ def test_unknown_denominator_is_neutral_only_for_an_applicable_activity():
 
 
 @pytest.mark.parametrize("value", [0, None])
-def test_no_activation_without_stress_validation(value):
-    candidate = model(0.9)
-    candidate.metrics["quality"]["validation"]["stress_passed"] = value
-    assert not eligible(candidate, None)
+def test_nothing_is_shipped_without_stress_validation(value):
+    candidate = metrics(0.9)
+    candidate["quality"]["validation"]["stress_passed"] = value
+    assert not eligible(candidate)
 
 
 def test_features_distinguish_posting_rights():
@@ -67,7 +66,7 @@ def test_features_distinguish_posting_rights():
 
 def test_scenario_validation_checks_increasing_attendance():
     import numpy as np
-    from app.features.engagement.renewal_training import _stress_validation, _stress_metrics
+    from training.engagement.renewal_training import _stress_validation, _stress_metrics
 
     class Reversed:
         def predict_proba(self, x):
@@ -85,16 +84,18 @@ def test_all_channel_combinations_distinguish_zero_from_absence(mask):
     counts = [0 if mask & (1 << i) else None for i in range(4)]
     member = MemberObservation(*counts, previous_total=5, days_to_term_end=30)
     assert member.can_score == bool(mask & 7)
-    from app.features.engagement.renewal_training import _mask_channels
+    from training.engagement.renewal_training import _mask_channels
     masked = _mask_channels(MemberObservation(0, 0, 0, 0, 5, 30, 2, 3), mask)
     assert masked == replace(member, event_opportunities=2 if mask & 1 else None,
                              community_opportunities=3 if mask & 2 else None)
 
 
 def test_training_excludes_unscorable_rows_from_all_partitions():
-    from app.features.engagement.renewal_training import train, TrainingParameters
-    from app.features.engagement.synthetic_cohort import generate
-    rows = generate(100, 4, 248)
+    from training.engagement.renewal_training import train, TrainingParameters
+    from training.engagement.dataset import read
+    from training.engagement.train import CSV_FILE
+    rows, _ = read(CSV_FILE)
+    rows = rows[:500]
     extra = replace(rows[0], observation=MemberObservation(None, None, None, 8, 0, 7))
     result = train(rows + [extra] * 100, synthetic=True, parameters=TrainingParameters())
     checks = result.metrics["quality"]["validation"]
@@ -103,13 +104,3 @@ def test_training_excludes_unscorable_rows_from_all_partitions():
     assert abs(checks["precision_at_10pct"] - recall / (recall + 9 * checks["false_positive_rate"])) < 0.001
     assert result.training_rows == sum(row.observation.can_score for row in rows)
     assert sum(part["rows"] for part in result.metrics["data"].values()) == result.training_rows
-
-
-def test_activation_preserves_observed_model_and_checks_comparable_scores():
-    active = model(0.8)
-    assert not eligible(model(0.9, synthetic=True), active)
-    assert not eligible(model(0.74), active)
-    assert eligible(model(0.76), active)
-    active.metrics = {}
-    assert not eligible(active, None)
-    assert eligible(model(0.76), active)

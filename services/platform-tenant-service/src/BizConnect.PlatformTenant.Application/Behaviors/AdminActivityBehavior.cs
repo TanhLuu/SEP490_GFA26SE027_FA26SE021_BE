@@ -1,10 +1,6 @@
 using BizConnect.PlatformTenant.Application.Common;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.ActivateEngagementModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteAiProvider;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteEngagementModel;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.SetEngagementModelThreshold;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TrainEngagementModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiModel;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiRuntime;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.UpdateAiProvider;
@@ -41,10 +37,6 @@ public static class AdminActivityRules
         UpdateAiRuntimeCommand => new("AiRuntime_UPDATED", "AiRuntime", null),
         UpdateAiModelCommand => new("AiModel_UPDATED", "AiModel", null),
         DeleteAiModelCommand => new("AiModel_DELETED", "AiModel", null),
-        ActivateEngagementModelCommand c => new("EngagementModel_ACTIVATED", "EngagementModel", c.ModelId),
-        SetEngagementModelThresholdCommand c => new("EngagementModel_THRESHOLD_CHANGED", "EngagementModel", c.ModelId),
-        DeleteEngagementModelCommand c => new("EngagementModel_DELETED", "EngagementModel", c.ModelId),
-        TrainEngagementModelCommand => new("EngagementModel_TRAINED", "EngagementModel", null),
         _ => null
     };
 }

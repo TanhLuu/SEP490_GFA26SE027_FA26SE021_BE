@@ -32,16 +32,18 @@ dependencies = [
   "langchain-openai>=1.1.14,<2",
   "opentelemetry-sdk>=1.45.2,<1.46",
   "opentelemetry-exporter-otlp-proto-http>=1.45.2,<1.46",
-  # Super Admin trains the member classifiers from the page; serving reads JSON artifacts only.
-  # LogisticRegression(C=...) is removed in 1.14 (replaced by alpha).
-  "scikit-learn>=1.7,<1.14",
 ]
+
+[dependency-groups]
+# Offline training of the member classifier and its checks (training/engagement); never installed in the image.
+# LogisticRegression(C=...) is removed in 1.14 (replaced by alpha).
+dev = ["scikit-learn>=1.7,<1.14"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["documents/doc_reader/*.cjs", "documents/doc_reader/*.json"]
+app = ["documents/doc_reader/*.cjs", "documents/doc_reader/*.json", "features/engagement/renewal_model.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

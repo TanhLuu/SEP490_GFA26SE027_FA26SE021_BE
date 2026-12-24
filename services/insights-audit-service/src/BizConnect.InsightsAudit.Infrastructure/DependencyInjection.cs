@@ -53,14 +53,11 @@ public static class DependencyInjection
             TimeSpan.FromSeconds(Math.Clamp(config.GetValue("EngagementFlags:RosterCacheSeconds", 30), 0, 300))));
         // Members read at once during an evaluation (owner services see at most this many concurrent reads per run).
         services.AddSingleton(new EngagementEvaluationOptions(Math.Clamp(config.GetValue("EngagementFlags:Evaluation:MaxParallelReads", 4), 1, 16)));
-        services.AddScoped<IEngagementRenewalOutcomes,CompanyEngagementRenewalOutcomes>();
         services.AddScoped<IEngagementNarrativeJobs,EngagementNarrativeJobs>();
         services.AddSingleton<EngagementNarrativeWakeup>();
         services.AddScoped<IEngagementAssessmentFacts, EngagementAssessmentFacts>();
         services.AddScoped<IEngagementFlagStore, EngagementFlagStore>();
         services.AddScoped<IEngagementScheduleStore, EngagementScheduleStore>();
-        services.AddScoped<IEngagementTenantSettingsStore, EngagementTenantSettingsStore>();
-        services.AddScoped<IEngagementTrainingSource>(sp => (EngagementFlagStore)sp.GetRequiredService<IEngagementFlagStore>());
         services.AddHttpClient<IEngagementClassifier, AiEngagementClassifier>(c => c.Timeout = TimeSpan.FromSeconds(20))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddHttpClient<IEngagementAlerts, EngagementAlertNotifier>(c => c.Timeout = TimeSpan.FromSeconds(10))

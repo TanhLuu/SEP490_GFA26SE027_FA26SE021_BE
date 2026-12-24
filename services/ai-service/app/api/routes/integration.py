@@ -220,7 +220,7 @@ async def analyze(body: EngagementBody, request: Request, call: Call):
 async def classify(body: ClassifyBody, request: Request, call: Call):
     if call.tenant_id != str(body.tenant_id):
         raise BoundaryError("AI_AUTH_CALLER_FORBIDDEN", 403)
-    result = await ClassifyCommandHandler(request.app.state.database).handle(ClassifyCommand(body))
+    result = await ClassifyCommandHandler().handle(ClassifyCommand(body))
     return response(request, call, result)
 
 

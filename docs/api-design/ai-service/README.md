@@ -1,6 +1,6 @@
 # AI service — API Design
 
-AI là service thứ chín của BizConnect, dùng FastAPI cho HTTP và gRPC cho đồng bộ nội bộ. Bộ tài liệu này gồm **4 router, 38 API HTTP và 2 phương thức gRPC**; mỗi API/phương thức có Overview, API Specification, Request sample, Response sample, Validation, Activity Diagram và Sequence Diagram.
+AI là service thứ chín của BizConnect, dùng FastAPI cho HTTP và gRPC cho đồng bộ nội bộ. Bộ tài liệu này gồm **4 router, 31 API HTTP và 2 phương thức gRPC**; mỗi API/phương thức có Overview, API Specification, Request sample, Response sample, Validation, Activity Diagram và Sequence Diagram.
 
 [Mục lục toàn bộ service](../README.md) · [Hướng dẫn chạy hệ thống](../../../README.md)
 
@@ -10,7 +10,7 @@ AI là service thứ chín của BizConnect, dùng FastAPI cho HTTP và gRPC cho
 | --- | --- | --- |
 | Health — tiến trình và readiness | 2 HTTP | [HealthRouter](HealthRouter.md) |
 | Integration — tài liệu, ứng viên, trợ lý và tương tác | 15 HTTP | [IntegrationRouter](IntegrationRouter.md) |
-| Admin — provider, model, thống kê và huấn luyện | 18 HTTP | [AdminRouter](AdminRouter.md) |
+| Admin — provider, model và thống kê | 12 HTTP | [AdminRouter](AdminRouter.md) |
 | Tenant Storage — chuẩn bị/đọc lưu trữ hiệp hội | 2 HTTP | [TenantStorageRouter](TenantStorageRouter.md) |
 | Đồng bộ quyền và hội viên | 2 RPC | [AiInternalService](AiInternalService.md) |
 
@@ -54,7 +54,7 @@ Với /internal/ai, luôn gửi X-Correlation-Id hợp lệ. Gửi Content-Type 
 5. Company tạo conversation, sau đó gửi assistant/answer với tenant, actor, conversation và document_selection_ids. Cũng có thể hỏi không lưu hội thoại bằng cách bỏ conversation_id. Nếu muốn hiển thị dần lời đáp, dùng assistant/answer/stream: đọc progress/delta và kết thúc bằng done hoặc error.
 6. Luồng B2B đồng bộ match-candidates, gửi recommendations cho bài NEED, rồi dùng recommendation_run_id/recommendation_result_id để yêu cầu explain. Tránh tái sử dụng Idempotency-Key cho nội dung mới.
 7. Insights gửi bộ đếm sang engagement/classify; model huấn luyện trả nhóm, xác suất và lý do. Khi cần lời nhận xét hỗ trợ bằng tiếng Việt, gọi engagement/analyze với snapshot; phân biệt lời tư vấn của chat model với kết quả phân loại đã huấn luyện.
-8. Dùng admin statistics/tenants usage để theo dõi; huấn luyện, kích hoạt và điều chỉnh ngưỡng model phân loại qua nhóm engagement-models.
+8. Dùng admin statistics/tenants usage để theo dõi; xem model phân loại qua engagement-model. Model là file đi kèm ứng dụng; ngưỡng chung do SA đặt ở Insights.
 
 Các API nội bộ trong tài liệu dành cho backend tích hợp và vận hành. Khi thử trực tiếp bằng curl/Swagger, cần token của service gọi, ID có thật và dữ liệu đã được đồng bộ. JSON minh họa không tạo tenant/gói/hội viên thực tế.
 

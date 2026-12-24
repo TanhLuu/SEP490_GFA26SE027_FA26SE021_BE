@@ -32,11 +32,14 @@ public static class EngagementScheduleRules
     /// </summary>
     public static bool CompletesRun(int classified, int unavailable) => classified > 0 || unavailable == 0;
 
-    public static void Change(EngagementScheduleSettings settings, bool enabled, int intervalHours, int runAtHour, int expectedVersion)
+    public static void Change(EngagementScheduleSettings settings, bool enabled, int intervalHours, int runAtHour,
+        decimal? threshold, int expectedVersion)
     {
         Validate(intervalHours, runAtHour);
+        ReportingRules.Require(threshold is null or (>= 0.05m and <= 0.95m), "INVALID_ENGAGEMENT_THRESHOLD");
         ReportingRules.Require(settings.Version == expectedVersion, "SCHEDULE_VERSION_CONFLICT", InsightsFailureKind.Conflict);
         (settings.Enabled, settings.IntervalHours, settings.RunAtHour) = (enabled, intervalHours, runAtHour);
+        settings.Threshold = threshold is { } value ? Math.Round(value, 2) : null;
         settings.Version++;
     }
 }

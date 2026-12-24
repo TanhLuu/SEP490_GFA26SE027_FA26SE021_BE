@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Stores;
 
-public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagementFlagStore, IEngagementTrainingSource
+public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagementFlagStore
 {
     public async Task<IReadOnlyDictionary<Guid, MemberEngagementFlag>> LatestAsync(Guid tenant, IReadOnlyCollection<Guid> companies, CancellationToken ct) =>
         (await db.LatestEngagementFlags(tenant, companies).ToArrayAsync(ct)).ToDictionary(x => x.CompanyId);
@@ -63,9 +63,6 @@ public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagement
 
     public Task MarkAlertedAsync(IReadOnlyList<Guid> flagIds, DateTimeOffset at, CancellationToken ct) =>
         db.MemberEngagementFlags.Where(x => flagIds.Contains(x.FlagId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.AlertedAt, at), ct);
-
-    public async Task<IReadOnlyList<MemberEngagementFlag>> FlagsAsync(IReadOnlyList<Guid> tenants, DateOnly since, CancellationToken ct) =>
-        await db.MemberEngagementFlags.AsNoTracking().Where(x => tenants.Contains(x.TenantId) && x.PeriodDate >= since).ToArrayAsync(ct);
 
     /// <summary>Associations Insights already holds member data for; the worker evaluates each of them.</summary>
     public async Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) =>

@@ -13,7 +13,6 @@ public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbConte
     public DbSet<EngagementEvaluation> EngagementEvaluations => Set<EngagementEvaluation>();
     public DbSet<MemberEngagementFlag> MemberEngagementFlags => Set<MemberEngagementFlag>();
     public DbSet<EngagementScheduleSettings> EngagementSchedules => Set<EngagementScheduleSettings>();
-    public DbSet<EngagementTenantSettings> EngagementTenantSettings => Set<EngagementTenantSettings>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

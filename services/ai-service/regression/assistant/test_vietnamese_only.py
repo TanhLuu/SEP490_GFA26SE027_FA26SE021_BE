@@ -130,7 +130,7 @@ async def test_foreign_prose_is_never_relayed_even_when_replayed(monkeypatch, du
     from app.features.execution.schemas import ExecutionResult
     runtime = Settings()
     monkeypatch.setattr(GroundedAssistantService, '_answer', AsyncMock(return_value=ExecutionResult(
-        None, 'SUCCEEDED', None, None, content=content, duplicate=duplicate)))
+        execution_id=None, status='SUCCEEDED', content=content, duplicate=duplicate)))
     sink = AsyncMock()
     grounded = SimpleNamespace(execution=SimpleNamespace(database=None))
     with pytest.raises(ExecutionError) as failure:

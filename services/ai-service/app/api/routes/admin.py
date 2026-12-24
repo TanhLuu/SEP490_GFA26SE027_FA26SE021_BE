@@ -15,11 +15,8 @@ from fastapi.responses import JSONResponse
 
 from app.api.dependencies.service_auth import ServiceCall, require_admin_subject, require_service_call
 from app.features.admin_configuration.schemas import ModelBody, ProviderBody, ModelConnectionBody, RuntimeSelectionBody
-from app.features.engagement.commands import ActivateEngagementModelCommand, DeleteEngagementModelCommand, SetEngagementThresholdCommand, TrainEngagementModelCommand
-from app.features.engagement.handlers import (ActivateEngagementModelCommandHandler, ListEngagementModelsQueryHandler, SetEngagementThresholdCommandHandler,
-    TrainEngagementModelCommandHandler, DeleteEngagementModelCommandHandler)
-from app.features.engagement.model_administration import ThresholdBody, TrainBody
-from app.features.engagement.queries import ListEngagementModelsQuery
+from app.features.engagement.handlers import GetEngagementModelQueryHandler
+from app.features.engagement.queries import GetEngagementModelQuery
 
 
 async def require_admin_call(request: Request, call: ServiceCall = Depends(require_service_call)):
@@ -112,27 +109,7 @@ async def usage(tenant_id: UUID, request: Request, call: Call):
     return response(call, await GetTenantUsageQueryHandler(request.app.state.database, request.app.state.settings).handle(GetTenantUsageQuery(tenant_id)))
 
 
-# Member non-renewal classifiers (Logistic Regression).
-@router.get("/engagement-models")
-async def engagement_models(request: Request, call: Call):
-    return response(call, await ListEngagementModelsQueryHandler(request.app.state.database).handle(ListEngagementModelsQuery()))
-
-
-@router.post("/engagement-models/train")
-async def train_engagement_model(body: TrainBody, request: Request, call: Call):
-    return response(call, await TrainEngagementModelCommandHandler(request.app.state.database).handle(TrainEngagementModelCommand(body)))
-
-
-@router.post("/engagement-models/{model_id}/activate")
-async def activate_engagement_model(model_id: UUID, request: Request, call: Call):
-    return response(call, await ActivateEngagementModelCommandHandler(request.app.state.database).handle(ActivateEngagementModelCommand(model_id)))
-
-
-@router.put("/engagement-models/{model_id}/threshold")
-async def engagement_model_threshold(model_id: UUID, body: ThresholdBody, request: Request, call: Call):
-    return response(call, await SetEngagementThresholdCommandHandler(request.app.state.database).handle(SetEngagementThresholdCommand(model_id, body)))
-
-
-@router.delete("/engagement-models/{model_id}")
-async def delete_engagement_model(model_id: UUID, request: Request, call: Call):
-    return response(call, await DeleteEngagementModelCommandHandler(request.app.state.database).handle(DeleteEngagementModelCommand(model_id)))
+# The member non-renewal classifier (Logistic Regression) is trained offline and shipped with the service.
+@router.get("/engagement-model")
+async def engagement_model(request: Request, call: Call):
+    return response(call, await GetEngagementModelQueryHandler().handle(GetEngagementModelQuery()))

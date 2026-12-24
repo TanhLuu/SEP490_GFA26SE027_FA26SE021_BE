@@ -292,7 +292,7 @@ services/ai-service/.venv/Scripts/python.exe -m pip install -r services/ai-servi
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
 ```
 
-- scikit-learn là phụ thuộc chính (SA huấn luyện model phân loại hội viên ngay trên trang), giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
+- scikit-learn chỉ dùng khi huấn luyện lại model phân loại hội viên trên máy dev (nhóm `dev`, cài bằng `uv sync`; xem [hướng dẫn](MEMBER-RENEWAL-TRAINING.md)), không có trong bản chạy thật. Giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
 - `tests/integration/requirements.txt`: pytest và các gói chỉ dùng khi chạy test.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
@@ -312,7 +312,6 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
 |---|---|---|
 | `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `langchain`) |
 | `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `langchain`) |
-| `ENGAGEMENT_ALLOW_SYNTHETIC_MODEL` | `true` | Cho dùng model huấn luyện bằng dữ liệu mô phỏng (chỉ Development) |
 
 ---
 

@@ -1,6 +1,6 @@
 # Insights-Audit — báo cáo và phân tích
 
-5 controller; 20 endpoint.
+4 controller; 17 endpoint.
 
 URL service trong Compose Development: `http://localhost:5801`. Prefix Gateway: `/insights-audit`.
 
@@ -8,8 +8,7 @@ URL service trong Compose Development: `http://localhost:5801`. Prefix Gateway: 
 | --- | --- | --- |
 | `AdminAuditController` | 5 | [Markdown](AdminAuditController.md) |
 | `AdminEngagementScheduleController` | 2 | [Markdown](AdminEngagementScheduleController.md) |
-| `AdminEngagementTrainingController` | 1 | [Markdown](AdminEngagementTrainingController.md) |
-| `EngagementController` | 6 | [Markdown](EngagementController.md) |
+| `EngagementController` | 4 | [Markdown](EngagementController.md) |
 | `ReportingController` | 6 | [Markdown](ReportingController.md) |
 
 [Quay lại mục lục chung](../README.md).

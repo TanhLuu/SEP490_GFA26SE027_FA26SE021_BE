@@ -34,10 +34,8 @@
     <Folder Include="Features\MemberEngagement\Commands\RequestEngagementEvaluation\" />
     <Folder Include="Features\MemberEngagement\Commands\RunEngagementNarrativeJob\" />
     <Folder Include="Features\MemberEngagement\Commands\UpdateEngagementSchedule\" />
-    <Folder Include="Features\MemberEngagement\Commands\UpdateEngagementSettings\" />
     <Folder Include="Features\MemberEngagement\Queries\" />
     <Folder Include="Features\MemberEngagement\Queries\GetEngagementNarrativeJob\" />
     <Folder Include="Features\MemberEngagement\Queries\GetEngagementRisks\" />
-    <Folder Include="Features\MemberEngagement\Queries\GetEngagementTrainingData\" />
   </ItemGroup>
 </Project>

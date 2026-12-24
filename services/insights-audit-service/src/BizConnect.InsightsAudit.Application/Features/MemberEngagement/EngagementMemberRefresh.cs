@@ -10,7 +10,7 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 /// </summary>
 public sealed class EngagementMemberRefresh(IInsightsPackagePolicy policy, IEngagementTenantMembers roster, IEngagementAssessmentFacts facts,
     IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts, TimeProvider clock,
-    IEngagementTenantSettingsStore? settings = null)
+    IEngagementScheduleStore settings)
 {
     public async Task<EngagementRefreshResult> RefreshAsync(Guid tenant, Guid company, CancellationToken ct) =>
         (await RefreshWithFactsAsync(tenant, company, false, ct)).Result;
@@ -39,8 +39,8 @@ public sealed class EngagementMemberRefresh(IInsightsPackagePolicy policy, IEnga
         var collectingOnly = false;
         if (decision is null)
         {
-            var threshold = (settings is null ? null : await settings.FindAsync(tenant, ct))?.Threshold is { } own ? (double)own : (double?)null;
-            try { result = (await classifier.ClassifyAsync(tenant, [signals], threshold, ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
+            var threshold = (await settings.GetAsync(ct)).Threshold;
+            try { result = (await classifier.ClassifyAsync(tenant, [signals], (double?)threshold, ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
             catch (InsightsFailure failure) when (failure.Code == "AI_MODEL_NOT_READY") { collectingOnly = true; }
         }
         var outcome = EngagementFlagRow.Outcome(decision, result, collectingOnly, features)

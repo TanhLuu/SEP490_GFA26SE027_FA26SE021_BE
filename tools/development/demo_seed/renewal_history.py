@@ -9,8 +9,8 @@ What it writes, directly in the databases (the APIs cannot create terms dated in
     activity counts that make renewal more likely for active, growing members, plus noise.
 It first removes the older "DEMO_ASSOCIATION_TRAINING" observations, which carry no renewal outcome.
 
-Identifiers are derived from the member and the term. The demo markers keep simulated observations
-out of OBSERVED training. The seed respects choices that associations already made about sharing.
+Identifiers are derived from the member and the term. The demo markers tell simulated
+observations apart from real ones.
 
   python renewal_history.py                    seed
   python renewal_history.py check              counts only
@@ -94,12 +94,10 @@ def reasons(previous, current, days, risk):
     return out
 
 
-async def seed_tenants(ins, cm):
+async def seed_tenants(cm):
     schemas = await cm.fetch(
         "select distinct table_schema from information_schema.tables where table_name='Membership' and table_schema like 't\\_%'")
-    opted_out = {r["tenant_id"] for r in await ins.fetch(
-        "select tenant_id from engagement_tenant_settings where not share_for_training")}
-    return [tenant for tenant in (uuid.UUID(row["table_schema"][2:]) for row in schemas) if tenant not in opted_out]
+    return [uuid.UUID(row["table_schema"][2:]) for row in schemas]
 
 
 async def mark_demo_observations(ins, *, apply=False):
@@ -140,7 +138,7 @@ async def remove_legacy_observations(ins):
 
 async def preflight(cm, ins):
     """What this machine's data allows, before anything is written. Returns False when seeding cannot run."""
-    missing = [t for t in ("engagement_tenant_settings", "engagement_evaluations", "member_engagement_flags")
+    missing = [t for t in ("engagement_evaluations", "member_engagement_flags")
                if await ins.fetchval("select to_regclass($1)", f"public.{t}") is None]
     if missing:
         print("  THIẾU bảng Insights (chưa chạy migration của insights-audit-service):", ", ".join(missing))
@@ -189,7 +187,7 @@ async def seed(check_only=False):
         removed = await remove_legacy_observations(ins)
         print(f"  đã xóa {removed} quan sát demo cũ không có kỳ gia hạn để đối soát")
 
-        tenants = await seed_tenants(ins, cm)
+        tenants = await seed_tenants(cm)
         terms_added = flags_added = members = 0
         stats = {0: 0, 1: 0}
         for tenant in sorted(tenants, key=str):

@@ -71,7 +71,7 @@ Các bước dưới đây trong thực tế cần một hệ thống bên ngoà
 - **Kết quả "PayOS đã thu tiền":** hóa đơn PAID, giao dịch, biên lai và sự kiện `billing.invoice.status_changed.v1`. Mã đơn có chữ cái nên worker đối soát không hỏi PayOS. Phần kích hoạt gói phía sau vẫn do code thật xử lý.
 - **Chép tài khoản nhận tiền** của hiệp hội 1 sang 29 hiệp hội còn lại, mã hóa lại bằng công cụ `rewrap`.
 - **Lùi kỳ hội viên** của 4 doanh nghiệp để tạo trường hợp "sắp hết hạn".
-- **Lịch sử gia hạn mô phỏng** (`renewal_history`) tạo các kỳ gói tháng đã qua và quan sát hoạt động trước khi hết hạn. Mỗi quan sát có cờ demo để nguồn huấn luyện `OBSERVED` loại ra. Bước này tôn trọng lựa chọn chia sẻ dữ liệu của hiệp hội và gắn lại nhãn cho các quan sát do phiên bản cũ sinh.
+- **Lịch sử gia hạn mô phỏng** (`renewal_history`) tạo các kỳ gói tháng đã qua và quan sát hoạt động trước khi hết hạn. Mỗi quan sát có cờ demo để phân biệt với dữ liệu thật. Bước này gắn lại nhãn cho các quan sát do phiên bản cũ sinh.
 - Trên DB đã seed, chạy `python renewal_history.py mark-demo` để đếm các quan sát cũ cần gắn nhãn. Sau khi kiểm tra số lượng, dùng `python renewal_history.py mark-demo --apply` trên đúng DB demo để cập nhật nhãn. Lệnh này nhận diện các dòng do script sinh bằng ID xác định và chỉ cập nhật trường mô phỏng trong JSON.
 
 ## Sửa dữ liệu của bộ seed cũ

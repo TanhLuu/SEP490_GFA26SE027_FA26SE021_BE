@@ -10,7 +10,7 @@ namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.
 
 /// <summary>
 /// The association-wide classification. Members the model need not see are decided by rule, the others are classified
-/// with the association's threshold, an unavailable member keeps its earlier flag, and only members newly needing
+/// with the platform's shared threshold, an unavailable member keeps its earlier flag, and only members newly needing
 /// attention are alerted. A missing model collects facts without inventing a prediction.
 /// </summary>
 [Trait("Scope", "Core")]
@@ -21,7 +21,7 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
     private readonly FakeClassifier _classifier = new();
     private readonly FakeFlagStore _store = new();
     private readonly FakeAlerts _alerts = new();
-    private readonly FakeSettingsStore _settings = new();
+    private readonly FakeScheduleStore _settings = new();
     private readonly FixedClock _clock = new(TestData.T0);
 
     private EvaluateEngagementFlagsCommandHandler Handler(IEngagementClassifier? model = null) =>
@@ -43,9 +43,11 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
     {
         var quiet = Quiet();
         Active();
+        _settings.Row.Threshold = 0.35m;
 
         var result = await Run();
 
+        Assert.Equal(0.35, _classifier.Threshold);
         Assert.Equal((2, 1, 0, 0, 1, "renewal-test"),
             (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped, result.NewlyFlagged, result.ModelVersion));
         var evaluation = Assert.Single(_store.Evaluations);

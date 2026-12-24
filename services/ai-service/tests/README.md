@@ -13,7 +13,7 @@ tests/features/matching/commands/test_recommend.py -> class TestRecommendCommand
 
 | Thư mục | Chứa gì |
 |---|---|
-| `common/` | Fake và dữ liệu dùng chung, không chứa test (`fakes.py`, `engagement.py`, `data.py`) |
+| `common/` | Fake và dữ liệu dùng chung, không chứa test (`fakes.py`, `data.py`) |
 | `features/<feature>/commands/`, `queries/` | `test_<use_case>.py` của đúng một handler |
 | `features/<feature>/test_<module>.py` | Quy tắc/logic của một module trong feature (ví dụ `test_product_relevance.py`, `test_output_validation.py`) |
 | `providers/`, `core/cache/` | Module kỹ thuật ngoài `features` (giới hạn tải model, Redis cache, địa chỉ provider) |

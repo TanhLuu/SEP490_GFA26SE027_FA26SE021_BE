@@ -28,11 +28,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 11 | `GET` | `/api/admin/platform/ai/models` | `Models` | [Chi tiết](#11-get-apiadminplatformaimodels) |
 | 12 | `PUT` | `/api/admin/platform/ai/models/{code}` | `Model` | [Chi tiết](#12-put-apiadminplatformaimodelscode) |
 | 13 | `GET` | `/api/admin/platform/ai/tenant-usage` | `TenantUsage` | [Chi tiết](#13-get-apiadminplatformaitenant-usage) |
-| 14 | `GET` | `/api/admin/platform/ai/engagement-models` | `EngagementModels` | [Chi tiết](#14-get-apiadminplatformaiengagement-models) |
-| 15 | `POST` | `/api/admin/platform/ai/engagement-models/train` | `TrainEngagementModel` | [Chi tiết](#15-post-apiadminplatformaiengagement-modelstrain) |
-| 16 | `POST` | `/api/admin/platform/ai/engagement-models/{id}/activate` | `ActivateEngagementModel` | [Chi tiết](#16-post-apiadminplatformaiengagement-modelsidactivate) |
-| 17 | `DELETE` | `/api/admin/platform/ai/engagement-models/{id}` | `DeleteEngagementModel` | [Chi tiết](#17-delete-apiadminplatformaiengagement-modelsid) |
-| 18 | `PUT` | `/api/admin/platform/ai/engagement-models/{id}/threshold` | `EngagementModelThreshold` | [Chi tiết](#18-put-apiadminplatformaiengagement-modelsidthreshold) |
+| 14 | `GET` | `/api/admin/platform/ai/engagement-model` | `EngagementModel` | [Chi tiết](#14-get-apiadminplatformaiengagement-model) |
 
 ## Trạng thái runtime dùng chung
 
@@ -101,16 +97,12 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -121,12 +113,6 @@ Schema `AiAvailableModelsResponse` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -290,16 +276,12 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -310,12 +292,6 @@ Schema `array<AiProviderResponse>` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -471,16 +447,12 @@ Schema `AiConnectionResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -491,12 +463,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -658,16 +624,12 @@ Schema `AiConnectionResponse` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -678,12 +640,6 @@ Schema `AiConnectionResponse` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -843,16 +799,12 @@ Schema `array<AiModelResponse>` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -863,12 +815,6 @@ Schema `array<AiModelResponse>` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -1145,22 +1091,22 @@ sequenceDiagram
 
 </details>
 
-## 14. GET /api/admin/platform/ai/engagement-models
+## 14. GET /api/admin/platform/ai/engagement-model
 
-Action: `EngagementModels`.
+Action: `EngagementModel`.
 
 ### Overview
 
-Mục đích: // Member non-renewal classifiers: history, training (simulated or observed outcomes), activation, alert threshold.
+Mục đích: xem model phân loại hội viên đang dùng (đi kèm ai-service). Ngưỡng chung đổi tại Insights `PUT /api/admin/insights/engagement-schedule`.
 
 ### API Specification
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | HTTP method | `GET` |
-| Route tại service | `/api/admin/platform/ai/engagement-models` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-models` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-models` |
+| Route tại service | `/api/admin/platform/ai/engagement-model` |
+| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-model` |
+| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-model` |
 | Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
 | Content-Type request | Không có body JSON |
 | HTTP thành công | 200 |
@@ -1169,7 +1115,7 @@ Mục đích: // Member non-renewal classifiers: history, training (simulated or
 ### Request sample
 
 ```http
-GET /api/admin/platform/ai/engagement-models HTTP/1.1
+GET /api/admin/platform/ai/engagement-model HTTP/1.1
 Host: localhost:5201
 Accept: application/json
 Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
@@ -1179,264 +1125,13 @@ Không có body theo chữ ký action; dùng path/query/header trong bảng trê
 
 ### Response sample
 
-Schema `array<AiEngagementModelResponse>` (ví dụ):
-```json
-[
-  {
-    "id": "11111111-1111-4111-8111-111111111111",
-    "modelVersion": "Ví dụ",
-    "source": "Ví dụ",
-    "synthetic": false,
-    "isActive": true,
-    "threshold": 1,
-    "trainedThreshold": 1,
-    "thresholdSource": "Ví dụ",
-    "thresholdCurve": [
-      {
-        "threshold": 1,
-        "precision": 1,
-        "recall": 1,
-        "f1": 1,
-        "flaggedShare": 1
-      }
-    ],
-    "metrics": {
-      "example": {
-        "example": {
-          "example": 1
-        }
-      }
-    },
-    "parameters": {
-      "example": 1
-    },
-    "trainingRows": 1,
-    "positiveRows": 1,
-    "trainedAt": "2026-11-22T09:00:00+07:00"
-  }
-]
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `[].id` | Trường `Id` của `IReadOnlyList` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `[].modelVersion` | Trường `ModelVersion` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `[].source` | Trường `Source` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `[].synthetic` | Trường `Synthetic` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `[].isActive` | Trường `IsActive` của `IReadOnlyList` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `[].threshold` | Trường `Threshold` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].trainedThreshold` | Trường `TrainedThreshold` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].thresholdSource` | Trường `ThresholdSource` của `IReadOnlyList` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `[].thresholdCurve` | Trường `ThresholdCurve` của `IReadOnlyList` | `array<AiThresholdPoint>` | Không nullable theo kiểu | Xem Validation | `[{"threshold":1,"precision":1,"recall":1,"f1":1,"flaggedShare":1}]` |
-| `[].thresholdCurve[].threshold` | Trường `Threshold` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].thresholdCurve[].precision` | Trường `Precision` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].thresholdCurve[].recall` | Trường `Recall` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].thresholdCurve[].f1` | Trường `F1` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].thresholdCurve[].flaggedShare` | Trường `FlaggedShare` của `IReadOnlyList` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].metrics` | Trường `Metrics` của `IReadOnlyList` | `object<string, object<string, object<string, number>>>` | Không nullable theo kiểu | Xem Validation | `{"example":{"example":{"example":1}}}` |
-| `[].parameters` | Trường `Parameters` của `IReadOnlyList` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
-| `[].trainingRows` | Trường `TrainingRows` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].positiveRows` | Trường `PositiveRows` của `IReadOnlyList` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `[].trainedAt` | Trường `TrainedAt` của `IReadOnlyList` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/engagement-models",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-EngagementModels-22c8a6c8b726-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.EngagementModels"]
-    N2 --> N3
-    N4["GetEngagementModelsQueryHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-EngagementModels-22c8a6c8b726-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `EngagementModels` |
-| GetEngagementModelsQueryHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as GetEngagementModelsQueryHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: GET EngagementModels
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 15. POST /api/admin/platform/ai/engagement-models/train
-
-Action: `TrainEngagementModel`.
-
-### Overview
-
-Thực hiện thao tác `TrainEngagementModel` của `AdminAiController`. Luồng được xử lý bởi `TrainEngagementModelCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `POST` |
-| Route tại service | `/api/admin/platform/ai/engagement-models/train` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-models/train` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-models/train` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-Giới hạn request được khai báo: 2200000 bytes.
-
-### Request sample
-
-```http
-POST /api/admin/platform/ai/engagement-models/train HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-Content-Type: application/json
-```
-
-Body `body` — `AiEngagementTrainRequest`:
-```json
-{
-  "source": "Ví dụ",
-  "activate": false,
-  "parameters": {
-    "companies": 1,
-    "observationsPerCompany": 1,
-    "seed": 1,
-    "lrC": 1,
-    "targetPrecision": 1,
-    "minimumRecall": 1,
-    "maximumFlaggedShare": 1
-  }
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `source` | Trường `Source` của `AiEngagementTrainRequest` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `activate` | Trường `Activate` của `AiEngagementTrainRequest` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `parameters` | Trường `Parameters` của `AiEngagementTrainRequest` | `AiEngagementTrainingParameters` | Cho phép null | Xem Validation | `Xem JSON mẫu` |
-| `parameters.companies` | Trường `Companies` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.observationsPerCompany` | Trường `ObservationsPerCompany` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.seed` | Trường `Seed` của `AiEngagementTrainRequest` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.lrC` | Trường `LrC` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.targetPrecision` | Trường `TargetPrecision` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.minimumRecall` | Trường `MinimumRecall` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `parameters.maximumFlaggedShare` | Trường `MaximumFlaggedShare` của `AiEngagementTrainRequest` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-
-### Response sample
-
 Schema `AiEngagementModelResponse` (ví dụ):
 ```json
 {
-  "id": "11111111-1111-4111-8111-111111111111",
   "modelVersion": "Ví dụ",
   "source": "Ví dụ",
   "synthetic": false,
-  "isActive": true,
   "threshold": 1,
-  "trainedThreshold": 1,
-  "thresholdSource": "Ví dụ",
   "thresholdCurve": [
     {
       "threshold": 1,
@@ -1464,14 +1159,10 @@ Schema `AiEngagementModelResponse` (ví dụ):
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | Trường `Id` của `AiEngagementModelResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
 | `modelVersion` | Trường `ModelVersion` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
 | `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `thresholdCurve` | Trường `ThresholdCurve` của `AiEngagementModelResponse` | `array<AiThresholdPoint>` | Không nullable theo kiểu | Xem Validation | `[{"threshold":1,"precision":1,"recall":1,"f1":1,"flaggedShare":1}]` |
 | `thresholdCurve[].threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `thresholdCurve[].precision` | Trường `Precision` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -1488,20 +1179,15 @@ Schema `AiEngagementModelResponse` (ví dụ):
 
 | Status code | Code / loại | Description |
 | --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
 | 400 | `ApplicationValidationException` | Invalid AI code. |
 | 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 403 | `ForbiddenException` | Super Admin is required. |
 | 403 | `ForbiddenException` | An authenticated administrator is required. |
 | 404 | `NotFoundException` | Association not found. |
 | 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -1512,12 +1198,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
 | Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
@@ -1526,7 +1206,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 {
   "status": 400,
   "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/engagement-models/train",
+  "instance": "/api/admin/platform/ai/engagement-model",
   "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
   "code": "AI_ADMIN_INVALID_OPERATION"
 }
@@ -1536,7 +1216,7 @@ Chi tiết shape/mapping lỗi chung theo middleware của service; một số n
 
 ### Activity Diagram
 
-![Activity Diagram](diagrams/AdminAiController-TrainEngagementModel-b8bb26cfe501-activity.svg)
+![Activity Diagram](diagrams/AdminAiController-EngagementModel-22c8a6c8b726-activity.svg)
 
 <details><summary>Nguồn Mermaid</summary>
 
@@ -1549,9 +1229,9 @@ flowchart TD
     N0 --> N1
     N2["Xác thực và kiểm tra policy"]
     N1 --> N2
-    N3["AdminAiController.TrainEngagementModel"]
+    N3["AdminAiController.EngagementModel"]
     N2 --> N3
-    N4["TrainEngagementModelCommandHandler.Handle"]
+    N4["GetEngagementModelQueryHandler.Handle"]
     N3 --> N4
     N5["Kiểm tra điều kiện nghiệp vụ"]
     N4 --> N5
@@ -1574,14 +1254,14 @@ flowchart TD
 
 ### Sequence Diagram
 
-![Sequence Diagram](diagrams/AdminAiController-TrainEngagementModel-b8bb26cfe501-sequence.svg)
+![Sequence Diagram](diagrams/AdminAiController-EngagementModel-22c8a6c8b726-sequence.svg)
 
 Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
 
 | Thành phần | Method |
 | --- | --- |
-| AdminAiController | `TrainEngagementModel` |
-| TrainEngagementModelCommandHandler | `Handle` |
+| AdminAiController | `EngagementModel` |
+| GetEngagementModelQueryHandler | `Handle` |
 | AiAdministrationActions | `ExecuteAsync` |
 | AiAdministrationClient | `SendAsync` |
 
@@ -1592,631 +1272,10 @@ sequenceDiagram
     autonumber
     participant P0 as Client
     participant P1 as AdminAiController
-    participant P2 as TrainEngagementModelCommandHandler
+    participant P2 as GetEngagementModelQueryHandler
     participant P3 as AiAdministrationActions
     participant P4 as AiAdministrationClient
-    P0->>P1: POST TrainEngagementModel
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 16. POST /api/admin/platform/ai/engagement-models/{id}/activate
-
-Action: `ActivateEngagementModel`.
-
-### Overview
-
-Thực hiện thao tác `ActivateEngagementModel` của `AdminAiController`. Luồng được xử lý bởi `ActivateEngagementModelCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `POST` |
-| Route tại service | `/api/admin/platform/ai/engagement-models/{id:guid}/activate` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-models/{id}/activate` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-models/{id}/activate` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-POST /api/admin/platform/ai/engagement-models/11111111-1111-4111-8111-111111111111/activate HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `id` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/engagement-models/{id:guid}/activate` |
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiEngagementModelResponse` (ví dụ):
-```json
-{
-  "id": "11111111-1111-4111-8111-111111111111",
-  "modelVersion": "Ví dụ",
-  "source": "Ví dụ",
-  "synthetic": false,
-  "isActive": true,
-  "threshold": 1,
-  "trainedThreshold": 1,
-  "thresholdSource": "Ví dụ",
-  "thresholdCurve": [
-    {
-      "threshold": 1,
-      "precision": 1,
-      "recall": 1,
-      "f1": 1,
-      "flaggedShare": 1
-    }
-  ],
-  "metrics": {
-    "example": {
-      "example": {
-        "example": 1
-      }
-    }
-  },
-  "parameters": {
-    "example": 1
-  },
-  "trainingRows": 1,
-  "positiveRows": 1,
-  "trainedAt": "2026-11-22T09:00:00+07:00"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | Trường `Id` của `AiEngagementModelResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `modelVersion` | Trường `ModelVersion` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `thresholdCurve` | Trường `ThresholdCurve` của `AiEngagementModelResponse` | `array<AiThresholdPoint>` | Không nullable theo kiểu | Xem Validation | `[{"threshold":1,"precision":1,"recall":1,"f1":1,"flaggedShare":1}]` |
-| `thresholdCurve[].threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].precision` | Trường `Precision` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].recall` | Trường `Recall` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].f1` | Trường `F1` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].flaggedShare` | Trường `FlaggedShare` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `metrics` | Trường `Metrics` của `AiEngagementModelResponse` | `object<string, object<string, object<string, number>>>` | Không nullable theo kiểu | Xem Validation | `{"example":{"example":{"example":1}}}` |
-| `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
-| `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `positiveRows` | Trường `PositiveRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `trainedAt` | Trường `TrainedAt` của `AiEngagementModelResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/engagement-models/{id}/activate",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-ActivateEngagementModel-3aa6f8d4e6db-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.ActivateEngagementModel"]
-    N2 --> N3
-    N4["ActivateEngagementModelCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-ActivateEngagementModel-3aa6f8d4e6db-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `ActivateEngagementModel` |
-| ActivateEngagementModelCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as ActivateEngagementModelCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: POST ActivateEngagementModel
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 17. DELETE /api/admin/platform/ai/engagement-models/{id}
-
-Action: `DeleteEngagementModel`.
-
-### Overview
-
-Xóa/thu hồi thao tác `DeleteEngagementModel` của `AdminAiController`. Luồng được xử lý bởi `DeleteEngagementModelCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `DELETE` |
-| Route tại service | `/api/admin/platform/ai/engagement-models/{id:guid}` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-models/{id}` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-models/{id}` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | Không có body JSON |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-DELETE /api/admin/platform/ai/engagement-models/11111111-1111-4111-8111-111111111111 HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `id` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/engagement-models/{id:guid}` |
-
-Không có body theo chữ ký action; dùng path/query/header trong bảng trên.
-
-### Response sample
-
-Schema `AiDeletionResponse` (ví dụ):
-```json
-{
-  "deleted": false
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `deleted` | Trường `Deleted` của `AiDeletionResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/engagement-models/{id}",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-DeleteEngagementModel-b4a29dac5f7a-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.DeleteEngagementModel"]
-    N2 --> N3
-    N4["DeleteEngagementModelCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-DeleteEngagementModel-b4a29dac5f7a-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `DeleteEngagementModel` |
-| DeleteEngagementModelCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as DeleteEngagementModelCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: DELETE DeleteEngagementModel
-    P1->>P2: Handle
-    P2->>P3: ExecuteAsync
-    P3->>P4: SendAsync
-    P4-->>P3: Trả kết quả / lỗi
-    P3-->>P2: Trả kết quả / lỗi
-    P2-->>P1: Trả kết quả / lỗi
-    P1-->>P0: HTTP 200
-```
-
-</details>
-
-## 18. PUT /api/admin/platform/ai/engagement-models/{id}/threshold
-
-Action: `EngagementModelThreshold`.
-
-### Overview
-
-Cập nhật thao tác `EngagementModelThreshold` của `AdminAiController`. Luồng được xử lý bởi `SetEngagementModelThresholdCommand`.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/api/admin/platform/ai/engagement-models/{id:guid}/threshold` |
-| URL service (Compose Development) | `http://localhost:5201/api/admin/platform/ai/engagement-models/{id}/threshold` |
-| URL Gateway | `http://localhost:5001/platform-tenant/api/admin/platform/ai/engagement-models/{id}/threshold` |
-| Xác thực / permission | Yêu cầu xác thực; policy: `SuperAdminOnly` |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | JSON / DTO |
-
-### Request sample
-
-```http
-PUT /api/admin/platform/ai/engagement-models/11111111-1111-4111-8111-111111111111/threshold HTTP/1.1
-Host: localhost:5201
-Accept: application/json
-Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
-Content-Type: application/json
-```
-
-| Field | Vị trí | Data type | Default/null | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `id` | route | `string (GUID)` | Default: Không khai báo | Theo route constraint: `/api/admin/platform/ai/engagement-models/{id:guid}/threshold` |
-
-Body `body` — `AiEngagementThresholdRequest`:
-```json
-{
-  "threshold": null
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `threshold` | Trường `Threshold` của `AiEngagementThresholdRequest` | `number` | Cho phép null | Xem Validation | `null` |
-
-### Response sample
-
-Schema `AiEngagementModelResponse` (ví dụ):
-```json
-{
-  "id": "11111111-1111-4111-8111-111111111111",
-  "modelVersion": "Ví dụ",
-  "source": "Ví dụ",
-  "synthetic": false,
-  "isActive": true,
-  "threshold": 1,
-  "trainedThreshold": 1,
-  "thresholdSource": "Ví dụ",
-  "thresholdCurve": [
-    {
-      "threshold": 1,
-      "precision": 1,
-      "recall": 1,
-      "f1": 1,
-      "flaggedShare": 1
-    }
-  ],
-  "metrics": {
-    "example": {
-      "example": {
-        "example": 1
-      }
-    }
-  },
-  "parameters": {
-    "example": 1
-  },
-  "trainingRows": 1,
-  "positiveRows": 1,
-  "trainedAt": "2026-11-22T09:00:00+07:00"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | Trường `Id` của `AiEngagementModelResponse` | `string (GUID)` | Không nullable theo kiểu | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `modelVersion` | Trường `ModelVersion` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `isActive` | Trường `IsActive` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `true` |
-| `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `trainedThreshold` | Trường `TrainedThreshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdSource` | Trường `ThresholdSource` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
-| `thresholdCurve` | Trường `ThresholdCurve` của `AiEngagementModelResponse` | `array<AiThresholdPoint>` | Không nullable theo kiểu | Xem Validation | `[{"threshold":1,"precision":1,"recall":1,"f1":1,"flaggedShare":1}]` |
-| `thresholdCurve[].threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].precision` | Trường `Precision` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].recall` | Trường `Recall` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].f1` | Trường `F1` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].flaggedShare` | Trường `FlaggedShare` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `metrics` | Trường `Metrics` của `AiEngagementModelResponse` | `object<string, object<string, object<string, number>>>` | Không nullable theo kiểu | Xem Validation | `{"example":{"example":{"example":1}}}` |
-| `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
-| `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `positiveRows` | Trường `PositiveRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `trainedAt` | Trường `TrainedAt` của `AiEngagementModelResponse` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
-
-### Validation
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
-| 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 400 | `AI_ADMIN_INVALID_OPERATION` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 400 | `ApplicationValidationException` | Invalid classifier training request. |
-| 400 | `ApplicationValidationException` | Invalid classifier id. |
-| 400 | `ApplicationValidationException` | Invalid AI code. |
-| 400 | `ApplicationValidationException` | Invalid AI provider code. |
-| 403 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 403 | `ForbiddenException` | Super Admin is required. |
-| 403 | `ForbiddenException` | An authenticated administrator is required. |
-| 404 | `NotFoundException` | Association not found. |
-| 409 | `AI_ADMIN_RESOURCE_IN_USE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `AI_TRAINING_DATA_UNVERIFIED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_INVALID_RESPONSE` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_NOT_CONFIGURED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_ADMIN_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| 503 | `AI_TRAINING_DATA_UNAVAILABLE` | Thành phần cần cho thao tác hiện chưa sẵn sàng. |
-| Theo middleware | `AiAdministrationFailure` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| Theo middleware | `JsonException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-
-Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
-```json
-{
-  "status": 400,
-  "title": "Validation failed",
-  "instance": "/api/admin/platform/ai/engagement-models/{id}/threshold",
-  "detail": "Nhánh lỗi tại AiAdministrationClient.SendAsync",
-  "code": "AI_ADMIN_INVALID_OPERATION"
-}
-```
-
-Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminAiController-EngagementModelThreshold-029256bfd30a-activity.svg)
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-flowchart TD
-    Start(("Start"))
-    N0["Tiếp nhận request"]
-    Start --> N0
-    N1["ASP.NET: route và model binding"]
-    N0 --> N1
-    N2["Xác thực và kiểm tra policy"]
-    N1 --> N2
-    N3["AdminAiController.EngagementModelThreshold"]
-    N2 --> N3
-    N4["SetEngagementModelThresholdCommandHandler.Handle"]
-    N3 --> N4
-    N5["Kiểm tra điều kiện nghiệp vụ"]
-    N4 --> N5
-    N6["AiAdministrationActions.ExecuteAsync"]
-    N5 --> N6
-    N7["AiAdministrationClient.SendAsync"]
-    N6 --> N7
-    N8["Trả HTTP 200"]
-    N7 --> N8
-    Failure["Trả lỗi theo Validation"]
-    N1 -->|Lỗi| Failure
-    N2 -->|Không đủ quyền| Failure
-    N5 -->|Không thỏa điều kiện| Failure
-    End(("End"))
-    N8 --> End
-    Failure --> End
-```
-
-</details>
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminAiController-EngagementModelThreshold-029256bfd30a-sequence.svg)
-
-Sơ đồ biểu diễn một đường gọi chính tới thành phần xử lý/dữ liệu. Các nhánh thay thế nằm trong Response sample và Validation.
-
-| Thành phần | Method |
-| --- | --- |
-| AdminAiController | `EngagementModelThreshold` |
-| SetEngagementModelThresholdCommandHandler | `Handle` |
-| AiAdministrationActions | `ExecuteAsync` |
-| AiAdministrationClient | `SendAsync` |
-
-<details><summary>Nguồn Mermaid</summary>
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant P0 as Client
-    participant P1 as AdminAiController
-    participant P2 as SetEngagementModelThresholdCommandHandler
-    participant P3 as AiAdministrationActions
-    participant P4 as AiAdministrationClient
-    P0->>P1: PUT EngagementModelThreshold
+    P0->>P1: GET EngagementModel
     P1->>P2: Handle
     P2->>P3: ExecuteAsync
     P3->>P4: SendAsync

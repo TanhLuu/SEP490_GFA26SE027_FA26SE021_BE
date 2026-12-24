@@ -1,5 +1,3 @@
-import csv
-import io
 import json
 from datetime import timedelta
 from uuid import uuid4
@@ -9,9 +7,7 @@ from sqlalchemy import func, select, text
 
 from app.db.base import utc_now
 from app.db.tenancy import tenant_scope
-from app.features.engagement.renewal_dataset import COLUMNS
 from app.models import AiContextDocument, AiContextEmbedding, AiExecution
-from app.models.engagement_model import AiEngagementModel
 
 pytestmark = pytest.mark.integration
 
@@ -37,22 +33,6 @@ async def test_expired_legacy_chat_lease_refreshes_on_same_plan(ai_host):
         async with ai_host.database.sessions.begin() as session:
             current = await require_entitlement(session, tenant, capability="AI_ACCESS")
             assert current.ai_usage_limits is None and current.source_revision == 2
-
-
-async def model_count(host):
-    async with host.database.sessions() as session:
-        return await session.scalar(select(func.count()).select_from(AiEngagementModel))
-
-
-def observed_csv(companies=200, observations=3):
-    stream = io.StringIO(); writer = csv.DictWriter(stream, fieldnames=COLUMNS); writer.writeheader()
-    for i in range(companies):
-        for month in range(observations):
-            activity = 0 if i % 2 else 5
-            writer.writerow(dict(company_key=f"company-{i}", events_attended=activity, community_participations=activity,
-                b2b_posts_published=activity, b2b_connections_made=activity, previous_total=10, days_to_term_end=30,
-                non_renewal=i % 2, observed_on=f"2026-{month+1:02d}-15", outcome_source="PAID_MEMBERSHIP_TERMS_V1"))
-    return stream.getvalue()
 
 
 async def test_assistant_reads_selected_documents_and_returns_source_citations(ai_host):
@@ -107,36 +87,7 @@ async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_
             assert await session.scalar(select(func.count()).select_from(AiExecution)) == 1
 
 
-@pytest.mark.parametrize("source", ["SYNTHETIC", "OBSERVED"])
-async def test_supported_training_source_persists_real_trained_model(ai_host, source):
-    body = {"source": source, "parameters": {"companies": 200, "observations_per_company": 3}}
-    if source == "OBSERVED":
-        body["csv"] = observed_csv()
-    response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json=body,
-        headers=ai_host.headers(subject="platform-tenant-service"))
-    assert response.status_code == 200, response.text
-    model = response.json()
-    assert model["source"] == source and model["synthetic"] == (source == "SYNTHETIC")
-    assert model["training_rows"] >= 100
-    assert "validation" in model["metrics"]
-    if source == "SYNTHETIC":
-        assert model["parameters"]["synthetic_cohort_version"] == 3
-        cv = model["metrics"]["cross_validation"]
-        assert 3 <= cv["folds"] <= 5 and 0 <= cv["auc"] <= 1
-        # Of the 600 generated observations, three only have incoming connections.
-        assert model["parameters"]["input_rows"] == 600
-        assert model["parameters"]["unscorable_rows"] == 3
-        assert model["training_rows"] == 597
-        assert sum(part["rows"] for part in model["metrics"]["data"].values()) == 597
-    else:
-        assert "synthetic_cohort_version" not in model["parameters"]
-    assert await model_count(ai_host) == 1 and not ai_host.models.calls
-    async with ai_host.database.sessions() as session:
-        row = await session.get(AiEngagementModel, model["id"])
-        assert row.model_artifact and row.metrics
-
-
-async def test_activated_model_classifies_activity_and_missing_signals_without_provider(ai_host):
+async def test_shipped_model_classifies_activity_and_missing_signals_without_provider(ai_host):
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS")
     subjects = [str(uuid4()) for _ in range(3)]
     body = {"tenant_id": str(tenant), "threshold": 0.5, "members": [
@@ -148,25 +99,14 @@ async def test_activated_model_classifies_activity_and_missing_signals_without_p
          "b2b_posts_published": None, "b2b_connections_made": None, "previous_total": 0, "days_to_term_end": 6},
     ]}
 
-    async def classify():
-        return await ai_host.client.post("/internal/ai/engagement/classify", json=body,
-            headers=ai_host.headers(subject="insights-audit-service", tenant=str(tenant), scope="ai.engagement.classify"))
-
-    unavailable = await classify()
-    assert unavailable.status_code == 503, unavailable.text
-    assert unavailable.json()["code"] == "AI_ENGAGEMENT_MODEL_UNAVAILABLE"
-
-    trained = await ai_host.client.post("/internal/ai/admin/engagement-models/train",
-        json={"source": "SYNTHETIC", "activate": True,
-              "parameters": {"companies": 200, "observations_per_company": 3, "seed": 7}},
-        headers=ai_host.headers(subject="platform-tenant-service"))
-    assert trained.status_code == 200, trained.text
-    assert trained.json()["is_active"]
-
-    response = await classify()
+    response = await ai_host.client.post("/internal/ai/engagement/classify", json=body,
+        headers=ai_host.headers(subject="insights-audit-service", tenant=str(tenant), scope="ai.engagement.classify"))
     assert response.status_code == 200, response.text
+    shipped = await ai_host.client.get("/internal/ai/admin/engagement-model", headers=ai_host.headers(subject="platform-tenant-service"))
+    assert shipped.status_code == 200, shipped.text
+
     result = response.json()
-    assert result["model"]["model_version"] == trained.json()["model_version"]
+    assert result["model"]["model_version"] == shipped.json()["model_version"]
     assert result["model"]["synthetic"] and result["model"]["applied_threshold"] == 0.5
     assert [item["subject_id"] for item in result["members"]] == subjects
     active, quiet, missing = result["members"]
@@ -174,24 +114,6 @@ async def test_activated_model_classifies_activity_and_missing_signals_without_p
     assert quiet["classification"] == "NEEDS_ATTENTION" and quiet["probability"] >= 0.5
     assert (missing["classification"], missing["probability"], missing["reasons"]) == ("INSUFFICIENT_DATA", None, [])
     assert not ai_host.models.calls
-
-
-@pytest.mark.parametrize("source", ["SYNTHETIC", "OBSERVED"])
-async def test_insufficient_training_data_returns_domain_error_and_writes_nothing(ai_host, source):
-    body = {"source": source, "parameters": {"companies": 50, "observations_per_company": 1}}
-    if source == "OBSERVED":
-        body["csv"] = observed_csv(companies=1, observations=1)
-    response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json=body,
-        headers=ai_host.headers(subject="platform-tenant-service"))
-    assert response.status_code == 400 and response.json()["code"] == "AI_ENGAGEMENT_INVALID_INPUT", response.text
-    assert await model_count(ai_host) == 0 and not ai_host.models.calls
-
-
-async def test_unsupported_training_source_is_rejected_before_any_write(ai_host):
-    response = await ai_host.client.post("/internal/ai/admin/engagement-models/train", json={"source": "CSV"},
-        headers=ai_host.headers(subject="platform-tenant-service"))
-    assert response.status_code == 422 and response.json()["code"] == "AI_INVALID_REQUEST"
-    assert await model_count(ai_host) == 0 and not ai_host.models.calls
 
 
 async def test_tenant_schema_switch_reads_only_its_own_documents_without_sql_filter(ai_host):

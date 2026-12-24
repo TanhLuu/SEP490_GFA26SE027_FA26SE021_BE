@@ -89,10 +89,14 @@ dependencies = [
     { name = "python-docx" },
     { name = "python-multipart" },
     { name = "redis" },
-    { name = "scikit-learn" },
     { name = "setuptools" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "scikit-learn" },
 ]
 
 [package.metadata]
@@ -118,11 +122,13 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.2,<2" },
     { name = "python-multipart", specifier = ">=0.0.22,<0.1" },
     { name = "redis", specifier = ">=6.4,<7" },
-    { name = "scikit-learn", specifier = ">=1.7,<1.14" },
     { name = "setuptools", specifier = ">=84.1,<85" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<2.1" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
+
+[package.metadata.requires-dev]
+dev = [{ name = "scikit-learn", specifier = ">=1.7,<1.14" }]
 
 [[package]]
 name = "certifi"

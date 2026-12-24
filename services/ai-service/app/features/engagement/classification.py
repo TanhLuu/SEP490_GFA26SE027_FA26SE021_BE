@@ -1,7 +1,6 @@
-"""Member non-renewal classification with the active trained model. No provider call, no quota, no stored output."""
+"""Member non-renewal classification with the shipped trained model. No provider call, no quota, no stored output."""
 from app.core.errors import ErrorCode, ExecutionError
-from app.db.session import Database
-from app.features.engagement import renewal_registry
+from app.features.engagement import trained_model
 from app.features.engagement.classification_schemas import ClassifiedMember, ClassifyBody, ClassifyResult, ModelInfo, Reason
 from app.features.engagement.renewal_features import ACTIVITY_FEATURES, FEATURE_NAMES, MemberObservation, vector
 from app.features.engagement.renewal_model import probability
@@ -9,11 +8,11 @@ from app.features.engagement.renewal_model import probability
 MAX_REASONS = 3
 
 
-def classify_member(row, signals, threshold: float | None = None) -> ClassifiedMember:
+def classify_member(model, signals, threshold: float | None = None) -> ClassifiedMember:
     observation = MemberObservation(signals.events_attended, signals.community_participations, signals.b2b_posts_published,
                                     signals.b2b_connections_made, signals.previous_total, signals.days_to_term_end,
                                     signals.event_opportunities, signals.community_opportunities, signals.older_total)
-    artifact = row.model_artifact
+    artifact = model.model_artifact
     try:
         x = vector(observation)
     except ValueError:
@@ -23,7 +22,7 @@ def classify_member(row, signals, threshold: float | None = None) -> ClassifiedM
         return ClassifiedMember(subject_id=signals.subject_id, classification="INSUFFICIENT_DATA", probability=None, reasons=[])
     effects = []
     p = probability(artifact, x, effects=effects)
-    attention = p >= (row.threshold if threshold is None else threshold)
+    attention = p >= (model.threshold if threshold is None else threshold)
     # Use only evidence seen by the model.
     # An activity the member was never offered is not a reason, whatever its (zero) input pushed.
     pushes = [(name, weight) for name, weight in zip(FEATURE_NAMES, effects)
@@ -41,27 +40,25 @@ def classify_member(row, signals, threshold: float | None = None) -> ClassifiedM
                             probability=round(p, 4), reasons=reasons)
 
 
-def model_info(row, threshold: float | None = None) -> ModelInfo:
-    test = row.metrics.get("test", {})
-    return ModelInfo(model_version=row.model_version, threshold=row.threshold,
-                     applied_threshold=row.threshold if threshold is None else threshold,
-                     synthetic=row.synthetic, trained_at=row.trained_at, training_rows=row.training_rows,
+def model_info(model, threshold: float | None = None) -> ModelInfo:
+    test = model.metrics.get("test", {})
+    return ModelInfo(model_version=model.model_version, threshold=model.threshold,
+                     applied_threshold=model.threshold if threshold is None else threshold,
+                     synthetic=model.synthetic, trained_at=model.trained_at, training_rows=model.training_rows,
                      test_metrics={k: float(v) for k, v in test.items() if k in {"auc", "f1", "precision", "recall"}})
 
 
-class EngagementClassificationService:
-    def __init__(self, database: Database):
-        self.database = database
+def current_model() -> trained_model.TrainedModel:
+    try:
+        return trained_model.current()
+    except (OSError, ValueError):
+        raise ExecutionError(ErrorCode.ENGAGEMENT_MODEL_UNAVAILABLE) from None
 
-    async def classify(self, body: ClassifyBody) -> ClassifyResult:
-        try:
-            row = await renewal_registry.active(self.database)
-        except ValueError:
-            row = None
-        if row is None:
-            raise ExecutionError(ErrorCode.ENGAGEMENT_MODEL_UNAVAILABLE)
-        try:
-            members = [classify_member(row, signals, body.threshold) for signals in body.members]
-        except ValueError:
-            raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None
-        return ClassifyResult(model=model_info(row, body.threshold), members=members)
+
+def classify(body: ClassifyBody) -> ClassifyResult:
+    model = current_model()
+    try:
+        members = [classify_member(model, signals, body.threshold) for signals in body.members]
+    except ValueError:
+        raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None
+    return ClassifyResult(model=model_info(model, body.threshold), members=members)

@@ -138,20 +138,14 @@ public sealed class FakeAlerts : IEngagementAlerts
     }
 }
 
-/// <summary>Association settings in memory; a missing row means the association never chose.</summary>
-public sealed class FakeSettingsStore : IEngagementTenantSettingsStore
+/// <summary>The platform's single row of schedule and shared threshold, in memory.</summary>
+public sealed class FakeScheduleStore : IEngagementScheduleStore
 {
-    public Dictionary<Guid, EngagementTenantSettings> Rows { get; } = new();
-    public List<(Guid Tenant, bool IsNew)> Saves { get; } = [];
-    public Task<EngagementTenantSettings?> FindAsync(Guid tenant, CancellationToken ct) => Task.FromResult(Rows.GetValueOrDefault(tenant));
-    public Task SaveAsync(EngagementTenantSettings settings, bool isNew, CancellationToken ct)
-    {
-        Saves.Add((settings.TenantId, isNew));
-        Rows[settings.TenantId] = settings;
-        return Task.CompletedTask;
-    }
-    public Task<IReadOnlyList<Guid>> SharingTenantsAsync(CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Guid>>(Rows.Values.Where(r => r.ShareForTraining).Select(r => r.TenantId).ToArray());
+    public EngagementScheduleSettings Row { get; } = new() { Enabled = true, IntervalHours = 24, RunAtHour = 2, Version = 1 };
+    public int Saves { get; private set; }
+    public Task<EngagementScheduleSettings> GetAsync(CancellationToken ct) => Task.FromResult(Row);
+    public Task SaveAsync(EngagementScheduleSettings settings, CancellationToken ct) { Saves++; return Task.CompletedTask; }
+    public Task MarkRunAsync(DateTimeOffset at, CancellationToken ct) { Row.LastRunAt = at; return Task.CompletedTask; }
 }
 
 public sealed class FakeRiskStore : IEngagementRiskStore

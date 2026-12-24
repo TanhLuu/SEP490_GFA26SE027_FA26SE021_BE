@@ -64,21 +64,15 @@ async def main():
     await case('ENC-03','MFA secrets persist with ciphertext and key version',encrypted_factors)
     async def model():
         sys.path.insert(0,str(ROOT / 'services/ai-service'))
-        from app.features.engagement.renewal_model import probability, validate_artifact
+        from app.features.engagement.renewal_model import probability
         from app.features.engagement.renewal_features import MemberObservation, vector
-        c=await connect('ai_db')
-        try:
-            async with c.transaction(readonly=True):
-                row=await c.fetchrow('select model_version,source,coalesce(manual_threshold,trained_threshold) as threshold,model_artifact,training_rows from public.ai_engagement_models where is_active=true')
-            if not row: raise FileNotFoundError('No active saved engagement model')
-            artifact=row['model_artifact']; artifact=json.loads(artifact) if isinstance(artifact,str) else artifact
-            validate_artifact(artifact)
-            scenarios=[('high_activity',MemberObservation(10,15,8,5,25,90)),('declining_activity',MemberObservation(0,0,0,0,25,7)),('steady_low_activity',MemberObservation(0,1,0,0,1,30))]
-            values=[dict(scenario=name,probability=probability(artifact,vector(obs,artifact["feature_version"]))) for name,obs in scenarios]
-            assert all(math.isfinite(x['probability']) and 0<=x['probability']<=1 for x in values)
-            return dict(modelVersion=row['model_version'],algorithm='logistic_regression',source=row['source'],synthetic=row['source']=='SYNTHETIC',threshold=row['threshold'],predictions=values,trainingRows=row['training_rows'],limitation='Real saved model artifact and serving inference on synthetic acceptance inputs; not an independent predictive accuracy benchmark or a Gateway end-to-end test.')
-        finally: await c.close()
-    await case('AI-07','Saved non-renewal classifier produces finite probabilities on curated scenarios',model)
+        from app.features.engagement.trained_model import current
+        model=current()
+        scenarios=[('high_activity',MemberObservation(10,15,8,5,25,90)),('declining_activity',MemberObservation(0,0,0,0,25,7)),('steady_low_activity',MemberObservation(0,1,0,0,1,30))]
+        values=[dict(scenario=name,probability=probability(model.model_artifact,vector(obs))) for name,obs in scenarios]
+        assert all(math.isfinite(x['probability']) and 0<=x['probability']<=1 for x in values)
+        return dict(modelVersion=model.model_version,algorithm='logistic_regression',source=model.source,synthetic=model.synthetic,threshold=model.threshold,predictions=values,trainingRows=model.training_rows,limitation='Shipped model file and serving inference on synthetic acceptance inputs; not an independent predictive accuracy benchmark or a Gateway end-to-end test.')
+    await case('AI-07','Shipped non-renewal classifier produces finite probabilities on curated scenarios',model)
     async def indexes():
         c=await connect('community_event_db')
         try:
