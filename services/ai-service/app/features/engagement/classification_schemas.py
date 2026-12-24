@@ -26,7 +26,7 @@ class ClassifyBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
     members: tuple[MemberSignals, ...] = Field(min_length=1, max_length=500)
-    # The association's own alert threshold; None uses the model's.
+    # The Super Admin's shared alert threshold; None uses the one suggested by training.
     threshold: float | None = Field(default=None, ge=0.05, le=0.95)
 
     @field_validator("members")
@@ -58,6 +58,21 @@ class ModelInfo(BaseModel):
     trained_at: datetime
     training_rows: int
     test_metrics: dict[str, float]
+
+
+class ModelView(BaseModel):
+    """The model as the Super Admin sees it; the coefficients stay in the service."""
+    model_config = ConfigDict(from_attributes=True)
+    model_version: str
+    source: str
+    synthetic: bool
+    trained_at: datetime
+    threshold: float
+    threshold_curve: list[dict[str, float]]
+    metrics: dict
+    parameters: dict
+    training_rows: int
+    positive_rows: int
 
 
 class ClassifyResult(BaseModel):

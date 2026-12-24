@@ -6,8 +6,6 @@ using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.Qu
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RefreshEngagementFlags;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RefreshMemberEngagement;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSettings;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementSettings;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementNarrativeJob;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Queries.GetEngagementRisks;
 using MediatR;
@@ -26,19 +24,17 @@ public sealed class InsightsPackageBehavior<TRequest, TResponse>(ICurrentActor a
             QueueEngagementNarrativeCommand r => r.TenantId, GetEngagementNarrativeJobQuery r => r.TenantId,
             RequestEngagementEvaluationCommand r => r.TenantId, RefreshEngagementFlagsCommand r => r.TenantId,
             RefreshMemberEngagementCommand r => r.TenantId,
-            GetEngagementSettingsQuery r => r.TenantId, UpdateEngagementSettingsCommand r => r.TenantId,
             QueueExportCommand r => r.TenantId, GetExportQuery r => r.TenantId, DownloadExportQuery r => r.TenantId,
             _ => null
         };
         // The Super Admin's platform-wide audit export has no association subscription.
         if (tenant is null) return await next();
         if (request is GetEngagementRisksQuery or QueueEngagementNarrativeCommand or GetEngagementNarrativeJobQuery or RequestEngagementEvaluationCommand
-            or RefreshEngagementFlagsCommand or RefreshMemberEngagementCommand or GetEngagementSettingsQuery or UpdateEngagementSettingsCommand)
+            or RefreshEngagementFlagsCommand or RefreshMemberEngagementCommand)
             InsightsAuthorization.RequireMemberSupport(actor, tenant.Value);
         else
             InsightsAuthorization.Require(actor, tenant, "INSIGHTS_EXPORT");
-        if (request is GetEngagementRisksQuery or RequestEngagementEvaluationCommand or RefreshEngagementFlagsCommand or RefreshMemberEngagementCommand
-            or GetEngagementSettingsQuery or UpdateEngagementSettingsCommand)
+        if (request is GetEngagementRisksQuery or RequestEngagementEvaluationCommand or RefreshEngagementFlagsCommand or RefreshMemberEngagementCommand)
             await policy.RequireAsync(tenant.Value, "ADVANCED_ANALYTICS", ct);
         // AI jobs queue and status use local authorization only; the durable worker rechecks both package groups.
         if (request is QueueExportCommand or GetExportQuery or DownloadExportQuery)

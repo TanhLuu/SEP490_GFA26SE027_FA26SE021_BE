@@ -10,11 +10,7 @@ using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.Ge
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiModels;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAiProviders;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetAvailableAiModels;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetEngagementModels;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.TrainEngagementModel;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.ActivateEngagementModel;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.DeleteEngagementModel;
-using BizConnect.PlatformTenant.Application.Features.AiAdministration.Commands.SetEngagementModelThreshold;
+using BizConnect.PlatformTenant.Application.Features.AiAdministration.Queries.GetEngagementModel;
 
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.AiAdministration;
@@ -56,15 +52,7 @@ public sealed class AdminAiController(IMediator mediator) : ControllerBase
     [HttpGet("tenant-usage")]
     public async Task<ActionResult<AiTenantUsagePage>> TenantUsage([FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? search = null, CancellationToken ct = default) =>
         Ok(await mediator.Send(new GetAiTenantUsageQuery(page, pageSize, search, Correlation), ct));
-    // Member non-renewal classifiers: history, training (simulated or observed outcomes), activation, alert threshold.
-    [HttpGet("engagement-models")]
-    public async Task<ActionResult<IReadOnlyList<AiEngagementModelResponse>>> EngagementModels(CancellationToken ct) => Ok(await mediator.Send(new GetEngagementModelsQuery(Correlation), ct));
-    [HttpPost("engagement-models/train"), RequestSizeLimit(2_200_000)]
-    public async Task<ActionResult<AiEngagementModelResponse>> TrainEngagementModel(AiEngagementTrainRequest body, CancellationToken ct) => Ok(await mediator.Send(new TrainEngagementModelCommand(body, Correlation), ct));
-    [HttpPost("engagement-models/{id:guid}/activate")]
-    public async Task<ActionResult<AiEngagementModelResponse>> ActivateEngagementModel(Guid id, CancellationToken ct) => Ok(await mediator.Send(new ActivateEngagementModelCommand(id, Correlation), ct));
-    [HttpDelete("engagement-models/{id:guid}")]
-    public async Task<ActionResult<AiDeletionResponse>> DeleteEngagementModel(Guid id, CancellationToken ct) => Ok(await mediator.Send(new DeleteEngagementModelCommand(id, Correlation), ct));
-    [HttpPut("engagement-models/{id:guid}/threshold")]
-    public async Task<ActionResult<AiEngagementModelResponse>> EngagementModelThreshold(Guid id, AiEngagementThresholdRequest body, CancellationToken ct) => Ok(await mediator.Send(new SetEngagementModelThresholdCommand(id, body, Correlation), ct));
+    // The member non-renewal classifier, trained offline and shipped with the AI service.
+    [HttpGet("engagement-model")]
+    public async Task<ActionResult<AiEngagementModelResponse>> EngagementModel(CancellationToken ct) => Ok(await mediator.Send(new GetEngagementModelQuery(Correlation), ct));
 }

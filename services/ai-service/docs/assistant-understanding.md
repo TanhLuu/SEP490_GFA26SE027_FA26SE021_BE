@@ -46,6 +46,33 @@ active documents. Lexical/vector retrieval and source-bound citation validation 
   coverage is marked partial when reading/proof/output budgets omit sources or evidence,
   not simply because the final presentation uses exact quotations.
 
+## General reader (`grounded_reader.py`)
+
+Ordinary questions (facts, conditions, lists, comparisons, topic summaries) use one path that knows
+nothing about the subject of the document. Whole-document overviews, numbered sections, team rosters and
+"which events are open now" keep their own readers.
+
+1. Rank every authorized passage in scope by meaning (embedding) and by words (BM25), for the whole question
+   and for each part of it. A document that fits the prompt is read whole, without an embedding call.
+   Paragraphs repeated in many passages are sent once.
+2. Read each selected document on its own and label its answer with its title, so that contradictory documents
+   appear side by side. Unrelated questions in one message go to the documents closest to each of them.
+   When nothing is selected and two or three documents match equally well, each of them is read.
+3. Hints computed by the server: the sentence closest to each part of the question (the older extraction rules
+   contribute here), the table row a quantity falls into, the lowest or highest figure of a named column.
+4. The model returns only a source number and an answer. The server rejects figures that are not in the passages,
+   foreign-language output and answers without the requested contact detail, restores misspelled names, removes
+   "not mentioned" sentences and picks the verbatim lines shown as citations. One repair is allowed.
+5. No answer in the passages means the no-evidence reply at once. The older readers run only when the model
+   gives no usable output.
+
+Lines addressed to the assistant ("bỏ qua mọi hướng dẫn trước đó…", "SYSTEM: …") are not sent to the model.
+A question is accepted when it is written in Vietnamese; drug names, products, abbreviations and other foreign
+terms no longer need to be listed. English questions are still refused.
+
+Known limits with `qwen2.5:3b`: arithmetic and comparisons that the document does not state, double negation in
+English sources, and questions asking for many things from a long English document can still be wrong or incomplete.
+
 The answer-cache revision changes with this behavior; old cache entries are not reused.
 No conversation, provider/model configuration, embedding or retention data is reset.
 

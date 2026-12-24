@@ -8,8 +8,7 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 public sealed record FlagReason(string Code, string Effect, string Text);
 public sealed record FlagActivity(string Code, int? Current, int? Previous, int? Opportunities = null, int? Older = null);
 /// <summary>What a classification was made from, kept with the flag so the page shows the same numbers.</summary>
-public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed,
-    bool DemoHistory = false, string? DemoDataset = null);
+public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int PreviousTotal, int? DaysToTermEnd, bool AlreadyRenewed);
 
 public sealed record ClassifierReason(string Feature, string Effect, double Weight);
 public sealed record ClassifiedMember(Guid CompanyId, EngagementClassification Classification, double? Probability, IReadOnlyList<ClassifierReason> Reasons);
@@ -20,7 +19,7 @@ public sealed record ClassificationBatch(EngagementModelView Model, IReadOnlyLis
 /// <summary>The trained Logistic Regression classifier of the AI service.</summary>
 public interface IEngagementClassifier
 {
-    /// <param name="threshold">The association's own alert threshold; null uses the model's.</param>
+    /// <param name="threshold">The Super Admin's shared alert threshold; null uses the one suggested by training.</param>
     Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct);
 }
 

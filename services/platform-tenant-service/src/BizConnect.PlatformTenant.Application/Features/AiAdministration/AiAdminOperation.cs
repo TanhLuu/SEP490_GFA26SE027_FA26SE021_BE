@@ -13,9 +13,5 @@ public enum AiAdminOperation
     DeleteProvider,
     DeleteModel,
     AvailableModels,
-    EngagementModels,
-    TrainEngagementModel,
-    ActivateEngagementModel,
-    SetEngagementModelThreshold,
-    DeleteEngagementModel
+    EngagementModel
 }

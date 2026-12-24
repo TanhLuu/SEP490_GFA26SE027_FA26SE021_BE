@@ -194,9 +194,14 @@ docker run -d --name ollama --gpus all -p 11434:11434 `
   -v ollama-models:/root/.ollama `
   -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_FLASH_ATTENTION=1 -e OLLAMA_KV_CACHE_TYPE=q8_0 `
   -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_NUM_PARALLEL=2 `
+  -e LLAMA_ARG_CACHE_RAM=512 `
   --restart unless-stopped ollama/ollama:latest
 docker exec ollama ollama pull qwen2.5:3b
 docker exec ollama ollama pull qwen3-embedding:0.6b
+# Card 4 GB: thu nhỏ cửa sổ của model embedding để hai model cùng nằm trong bộ nhớ, không phải nạp lại sau mỗi câu hỏi.
+# Tên và trọng số giữ nguyên, không cần lập lại chỉ mục tài liệu.
+# Bắt buộc đi cùng LLAMA_ARG_CACHE_RAM ở lệnh docker run phía trên: nếu thiếu, bộ đệm câu hỏi tăng tới 8 GB và làm treo Docker.
+docker exec ollama sh -c "printf 'FROM qwen3-embedding:0.6b\nPARAMETER num_ctx 2048\nPARAMETER num_batch 512\n' > /tmp/m && ollama create qwen3-embedding:0.6b -f /tmp/m"
 ```
 
 - Máy không có GPU NVIDIA: bỏ `--gpus all`. Model sẽ chạy bằng CPU, chậm hơn nhiều.
@@ -287,7 +292,7 @@ services/ai-service/.venv/Scripts/python.exe -m pip install -r services/ai-servi
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
 ```
 
-- scikit-learn là phụ thuộc chính (SA huấn luyện model phân loại hội viên ngay trên trang), giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
+- scikit-learn chỉ dùng khi huấn luyện lại model phân loại hội viên trên máy dev (nhóm `dev`, cài bằng `uv sync`; xem [hướng dẫn](MEMBER-RENEWAL-TRAINING.md)), không có trong bản chạy thật. Giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
 - `tests/integration/requirements.txt`: pytest và các gói chỉ dùng khi chạy test.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
@@ -307,7 +312,6 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
 |---|---|---|
 | `AI_CONTEXT_SPLITTER` | `langchain` | Chia tài liệu bằng LangChain `RecursiveCharacterTextSplitter` (mặc định `langchain`) |
 | `AI_CHAT_ENGINE` | `langchain` | Gọi model chat qua LangChain `ChatOpenAI` (mặc định `langchain`) |
-| `ENGAGEMENT_ALLOW_SYNTHETIC_MODEL` | `true` | Cho dùng model huấn luyện bằng dữ liệu mô phỏng (chỉ Development) |
 
 ---
 

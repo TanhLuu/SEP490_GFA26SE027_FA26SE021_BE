@@ -454,6 +454,9 @@ services:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
       OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH:-8192}"
       OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+      # Each new question keeps about 32 MB in the prompt cache, up to 8 GB by default. When both models stay loaded
+      # nothing empties it, and a machine with 8 GB for containers stops responding after about 200 questions.
+      LLAMA_ARG_CACHE_RAM: "${OLLAMA_PROMPT_CACHE_MB:-512}"
     volumes:
       - ollama-models:/root/.ollama
     healthcheck:

@@ -41,7 +41,7 @@ def social_act(message: str) -> str | None:
         phrase = ' '.join(_normalise(message))
         if phrase in {'ban la ai', 'tro ly la ai', 'ban ten gi'}:
             return 'IDENTITY'
-        if phrase in {'ban co the lam gi', 'ban giup duoc gi', 'ban co the giup toi nhung gi'}:
+        if phrase in {'ban co the lam gi', 'ban lam duoc gi', 'ban lam duoc nhung gi', 'ban giup duoc gi', 'ban co the giup toi nhung gi'}:
             return 'HELP'
     if not message or len(message) > _MAX_CHARS or re.search(r'\d|\?', message):
         return None

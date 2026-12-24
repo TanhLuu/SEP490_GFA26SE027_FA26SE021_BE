@@ -13,6 +13,7 @@ Matching và embedding giữ nguyên cách chọn model dùng chung; cấu hình
 
 AI Flag còn có bộ phân loại học máy tự huấn luyện (`renewal_model`: logistic regression) quyết định
 NEEDS_ATTENTION / NORMAL / INSUFFICIENT_DATA. Model chat chỉ viết nhận xét và gợi ý dựa trên kết quả đó.
+Cách huấn luyện bộ phân loại (`training/engagement`): `docs/MEMBER-RENEWAL-TRAINING.md`.
 
 ## Quy trình (AI Flag)
 

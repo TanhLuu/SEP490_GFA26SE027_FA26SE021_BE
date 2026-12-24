@@ -72,6 +72,7 @@ class ModelHttp:
         self.review_outputs = []
         self.operation_outputs = []
         self.read_outputs = []
+        self.reader_outputs = []
 
     async def handle(self, request):
         assert request.url.host == "models.integration.test", "Unexpected external model destination"
@@ -80,7 +81,10 @@ class ModelHttp:
         if request.url.path.endswith("/embeddings"):
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [1.0, .5, .25]} for i, _ in enumerate(body["input"])]})
         properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
-        if "operation" in properties:
+        if set(properties) == {"source", "answer"}:
+            # The general reader. By default its output is unusable, so each test reaches the reader it covers.
+            content = self.reader_outputs.pop(0) if self.reader_outputs else {"source": 0}
+        elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:
             original = json.loads(body["messages"][-1]["content"])["search_question"]
@@ -156,8 +160,9 @@ class AiTestHost:
                     await service.ingest_in_session(session, request)
         return identity
 
-    async def ask(self, tenant, allowed, selected=None, *, headers=None):
-        body = {"tenant_id": str(tenant), "retrieval_query": QUESTION, "user_message": QUESTION,
+    async def ask(self, tenant, allowed, selected=None, *, headers=None, question=None):
+        question = question or QUESTION
+        body = {"tenant_id": str(tenant), "retrieval_query": question, "user_message": question,
             "source_types": ["ASSOCIATION_DOCUMENT"], "association_document_ids": allowed}
         if selected is not None:
             body["document_selection_ids"] = selected

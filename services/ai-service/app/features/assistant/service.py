@@ -7,7 +7,7 @@ from app.features.advisory.schemas import AssistantRequest
 from app.features.execution.advisory_support import normalized_text, validate_request
 from app.features.execution.schemas import ExecutionResult
 from app.core.errors import ErrorCode, ExecutionError
-from app.core.vietnamese_policy import is_vietnamese_prose
+from app.core.vietnamese_policy import is_vietnamese_prose, mostly_vietnamese
 from app.features.assistant.intent_router import explicit_sensitive_lookup
 from app.features.assistant.question_focus import expand_question
 from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
@@ -53,7 +53,7 @@ class GroundedAssistantService:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         # Apply the current language policy to replays too; old saved answers
         # must not bypass it just because no new model execution was needed.
-        if result.status == "SUCCEEDED" and result.content and not is_vietnamese_prose(result.content):
+        if result.status == "SUCCEEDED" and result.content and not mostly_vietnamese(result.content):
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
         # Publish only the validated, persisted answer.
         if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:
@@ -71,7 +71,7 @@ class GroundedAssistantService:
             raise ExecutionError(ErrorCode.ASSISTANT_SENSITIVE_REQUEST)
         # A quoted role or field label in a Vietnamese question is not English prose.
         prose = re.sub(r'\b([Aa]i là|[Vv]ai trò|[Cc]hức danh|[Cc]ột)\s+[A-Z][a-z]{1,24}\b', r'\1', message)
-        if not is_vietnamese_prose(expand_question(prose)):
+        if not mostly_vietnamese(expand_question(prose)):
             raise ExecutionError(ErrorCode.ASSISTANT_VIETNAMESE_REQUIRED)
         document_type = self.settings.association_document_source_type
         if (not document_type or set(request.source_types or ()) != {document_type}

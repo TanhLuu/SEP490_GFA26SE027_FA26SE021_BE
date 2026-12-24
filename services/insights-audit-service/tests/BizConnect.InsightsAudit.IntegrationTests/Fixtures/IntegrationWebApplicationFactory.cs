@@ -8,6 +8,7 @@ using BizConnect.InsightsAudit.API.Security;
 using BizConnect.InsightsAudit.Application.Common;
 using BizConnect.InsightsAudit.Application.Features.Exports;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
+using BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding;
 using BizConnect.Contracts.Iam.V1;
 using BizConnect.Persistence;
 using Google.Protobuf;
@@ -85,7 +86,8 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
         builder.ConfigureTestServices(services =>
         {
             foreach (var d in services.Where(x => x.ServiceType == typeof(IHostedService)
-                && x.ImplementationType != typeof(OwnedDatabaseStartup<InsightsAuditDbContext>)).ToArray()) services.Remove(d);
+                && x.ImplementationType != typeof(OwnedDatabaseStartup<InsightsAuditDbContext>)
+                && x.ImplementationType != typeof(InsightsAuditSeedServiceStartup)).ToArray()) services.Remove(d);
             services.RemoveAll<IamUserAuthority>(); services.AddScoped(sp => new IamUserAuthority(new HttpClient(Iam), sp.GetRequiredService<IConfiguration>()));
             services.RemoveAll<IInsightsPackagePolicy>(); services.AddSingleton<IInsightsPackagePolicy, TestPackagePolicy>();
             services.RemoveAll<IExportFiles>(); services.AddSingleton<IExportFiles, TestFiles>();

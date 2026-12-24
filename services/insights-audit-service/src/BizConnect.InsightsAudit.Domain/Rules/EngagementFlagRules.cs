@@ -44,11 +44,7 @@ public static class EngagementFlagRules
     public static bool DataRefreshDue(DateTimeOffset? lastEvaluatedAt, DateTimeOffset now) =>
         lastEvaluatedAt is null || now - lastEvaluatedAt.Value >= DataRefreshInterval;
 
-    /// <summary>
-    /// A manual rerun is refused shortly after the previous evaluation (each run reads every member's sources),
-    /// unless the association changed its classification settings since then: the new settings apply at once.
-    /// </summary>
-    public static void EnsureCanRerun(DateTimeOffset? lastEvaluatedAt, DateTimeOffset now, DateTimeOffset? settingsChangedAt = null) =>
-        ReportingRules.Require(lastEvaluatedAt is null || now - lastEvaluatedAt.Value >= MinimumRerunInterval
-            || settingsChangedAt > lastEvaluatedAt, "ENGAGEMENT_EVALUATION_TOO_SOON", InsightsFailureKind.RateLimited);
+    /// <summary>A manual rerun is refused shortly after the previous evaluation (each run reads every member's sources).</summary>
+    public static void EnsureCanRerun(DateTimeOffset? lastEvaluatedAt, DateTimeOffset now) =>
+        ReportingRules.Require(lastEvaluatedAt is null || now - lastEvaluatedAt.Value >= MinimumRerunInterval, "ENGAGEMENT_EVALUATION_TOO_SOON", InsightsFailureKind.RateLimited);
 }

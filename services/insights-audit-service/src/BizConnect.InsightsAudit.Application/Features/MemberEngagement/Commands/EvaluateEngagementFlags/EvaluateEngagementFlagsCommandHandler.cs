@@ -8,7 +8,7 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement.Command
 
 public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy policy, IEngagementTenantMembers roster,
     IEngagementAssessmentFacts facts, IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts,
-    TimeProvider clock, IEngagementTenantSettingsStore? settings = null, EngagementEvaluationOptions? options = null)
+    TimeProvider clock, IEngagementScheduleStore settings, EngagementEvaluationOptions? options = null)
     : IRequestHandler<EvaluateEngagementFlagsCommand, EngagementEvaluationResult>
 {
     private sealed record Observed(EngagementMember Member, string? Name, MemberSignals Signals, FlagFeatures Features,
@@ -44,7 +44,7 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         if (observed.Count > 0) (start, end) = (observed[^1].WindowStart, observed[^1].WindowEnd);
         ReportingRules.Require(members.Count == 0 || observed.Count > 0, "SOURCE_UNAVAILABLE", InsightsFailureKind.Unavailable);
 
-        var threshold = (settings is null ? null : await settings.FindAsync(tenant, ct))?.Threshold is { } own ? (double)own : (double?)null;
+        var threshold = (double?)(await settings.GetAsync(ct)).Threshold;
         var classified = new Dictionary<Guid, ClassifiedMember>();
         EngagementModelView? model = null;
         var collectingOnly = false;

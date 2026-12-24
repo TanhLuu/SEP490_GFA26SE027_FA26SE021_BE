@@ -26,6 +26,7 @@ async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):
     async def ask(question, resolved, subject, indices, answer, *, invalid_rewrite=False, missing_review=False):
         ai_host.models.query_outputs = (['invalid json', 'still invalid'] if invalid_rewrite
             else [{'query': resolved, 'subject': subject, 'document_indices': indices}])
+        ai_host.models.reader_outputs = [{'source': 1, 'answer': answer}]
         ai_host.models.answer_outputs = [{'sections': [{'text': answer, 'sources': [1]}]}]
         ai_host.models.review_outputs = ([{'verdict': 'NO_EVIDENCE', 'passages': []}] if missing_review
             else [{'verdict': 'SUPPORTED', 'passages': [{'source': 1, 'quote': answer}]}])

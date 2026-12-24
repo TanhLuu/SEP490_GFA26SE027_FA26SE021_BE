@@ -30,11 +30,7 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 | 11 | `PUT` | `/internal/ai/admin/models/{model_code}` | [Tạo hoặc cập nhật model](#api-11) |
 | 13 | `GET` | `/internal/ai/admin/tenants/usage` | [Thống kê sử dụng nhiều hiệp hội](#api-13) |
 | 14 | `GET` | `/internal/ai/admin/tenants/{tenant_id}/usage` | [Hạn mức và sử dụng của một hiệp hội](#api-14) |
-| 15 | `GET` | `/internal/ai/admin/engagement-models` | [Lịch sử model phân loại](#api-15) |
-| 16 | `POST` | `/internal/ai/admin/engagement-models/train` | [Huấn luyện model phân loại](#api-16) |
-| 17 | `POST` | `/internal/ai/admin/engagement-models/{model_id}/activate` | [Kích hoạt model phân loại](#api-17) |
-| 18 | `PUT` | `/internal/ai/admin/engagement-models/{model_id}/threshold` | [Đổi ngưỡng model phân loại](#api-18) |
-| 19 | `DELETE` | `/internal/ai/admin/engagement-models/{model_id}` | [Xóa model phân loại chưa dùng](#api-19) |
+| 15 | `GET` | `/internal/ai/admin/engagement-model` | [Model phân loại đang dùng](#api-15) |
 
 <a id="api-1"></a>
 
@@ -1263,20 +1259,20 @@ Ví dụ body lỗi HTTP 401:
 
 <a id="api-15"></a>
 
-## 15. GET /internal/ai/admin/engagement-models
+## 15. GET /internal/ai/admin/engagement-model
 
 ### Overview
 
-Đọc tối đa 50 model gần nhất, gồm nguồn dữ liệu, ngưỡng và chỉ số đánh giá.
+Đọc model phân loại đi kèm ứng dụng (file `renewal_model.json`): nguồn dữ liệu, ngưỡng đề xuất và chỉ số đánh giá. Model được huấn luyện ngoài hệ thống; không có API huấn luyện, kích hoạt hay xóa.
 
 ### API Specification
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | HTTP method | `GET` |
-| Route tại service | `/internal/ai/admin/engagement-models` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-models` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-models` |
+| Route tại service | `/internal/ai/admin/engagement-model` |
+| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-model` |
+| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-model` |
 | Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
 | Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
 | Content-Type request | Không có body |
@@ -1290,7 +1286,7 @@ Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `
 ### Request sample
 
 ```http
-GET /internal/ai/admin/engagement-models HTTP/1.1
+GET /internal/ai/admin/engagement-model HTTP/1.1
 Host: localhost:5901
 Accept: application/json
 Authorization: Bearer SERVICE_JWT
@@ -1302,63 +1298,53 @@ Không có body.
 ### Response sample
 
 ```json
-[
-  {
-    "id": "33333333-3333-4333-8333-333333333333",
-    "model_version": "member-renewal-example-v1",
-    "source": "SYNTHETIC",
-    "synthetic": true,
-    "is_active": false,
-    "threshold": 0.5,
-    "trained_threshold": 0.5,
-    "threshold_source": "TRAINED",
-    "threshold_curve": [
-      {
-        "threshold": 0.5,
-        "precision": 0.75,
-        "recall": 0.66
-      }
-    ],
-    "metrics": {
-      "test": {
-        "auc": 0.8,
-        "f1": 0.7,
-        "precision": 0.75,
-        "recall": 0.66
-      }
-    },
-    "parameters": {
-      "companies": 400,
-      "observations_per_company": 5,
-      "seed": 20261108,
-      "lr_c": 1.0,
-      "target_precision": 0.6,
-      "minimum_recall": 0.5,
-      "maximum_flagged_share": 0.4
-    },
-    "training_rows": 1600,
-    "positive_rows": 500,
-    "trained_at": "2026-11-22T02:00:00Z"
-  }
-]
+{
+  "model_version": "member-renewal-example-v1",
+  "source": "SYNTHETIC",
+  "synthetic": true,
+  "threshold": 0.5,
+  "threshold_curve": [
+    {
+      "threshold": 0.5,
+      "precision": 0.75,
+      "recall": 0.66
+    }
+  ],
+  "metrics": {
+    "test": {
+      "auc": 0.8,
+      "f1": 0.7,
+      "precision": 0.75,
+      "recall": 0.66
+    }
+  },
+  "parameters": {
+    "companies": 400,
+    "observations_per_company": 5,
+    "seed": 20261108,
+    "lr_c": 1.0,
+    "target_precision": 0.6,
+    "minimum_recall": 0.5,
+    "maximum_flagged_share": 0.4
+  },
+  "training_rows": 1600,
+  "positive_rows": 500,
+  "trained_at": "2026-11-22T02:00:00Z"
+}
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
-| `[].id` | ID tài nguyên | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
-| `[].model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
-| `[].source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
-| `[].synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `[].is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `[].threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `[].trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `[].threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
-| `[].threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `[].metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `[].parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `[].training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
-| `[].positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `[].trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
+| `model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
+| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
+| `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
+| `threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
+| `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
+| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
+| `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
+| `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
+| `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 
 ### Validation
 
@@ -1374,6 +1360,7 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
+| 503 | `AI_ENGAGEMENT_MODEL_UNAVAILABLE` | File model thiếu hoặc không hợp lệ. |
 | 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
 | 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
 
@@ -1389,585 +1376,12 @@ Ví dụ body lỗi HTTP 401:
 
 ### Activity Diagram
 
-![Activity Diagram](diagrams/AdminRouter-engagement-models-activity.svg)
+![Activity Diagram](diagrams/AdminRouter-engagement-model-activity.svg)
 
-[Mermaid](diagrams/AdminRouter-engagement-models-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-engagement-models-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-engagement-models-sequence.mmd)
-
-<a id="api-16"></a>
-
-## 16. POST /internal/ai/admin/engagement-models/train
-
-### Overview
-
-Huấn luyện Logistic Regression từ dữ liệu mô phỏng hoặc CSV quan sát thực tế, đánh giá và lưu model.
-
-Huấn luyện diễn ra trong luồng nền của request và trả kết quả trực tiếp khi xong; không có mã job để polling.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `POST` |
-| Route tại service | `/internal/ai/admin/engagement-models/train` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-models/train` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-models/train` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Body huấn luyện có giới hạn tối thiểu 2 MiB + 4096 byte. `Content-Type: application/json` vẫn bắt buộc ở thao tác không có body. ID correlation/idempotency nằm ở header, không thêm vào DTO.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-POST /internal/ai/admin/engagement-models/train HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-Content-Type: application/json
-```
-
-```json
-{
-  "source": "SYNTHETIC",
-  "activate": false,
-  "parameters": {
-    "companies": 400,
-    "observations_per_company": 5,
-    "seed": 20261108,
-    "lr_c": 1.0,
-    "target_precision": 0.6,
-    "minimum_recall": 0.5,
-    "maximum_flagged_share": 0.4
-  },
-  "csv": null
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | SYNTHETIC, OBSERVED | `"SYNTHETIC"` |
-| `activate` | Kích hoạt ngay sau huấn luyện | `boolean` | Có thể bỏ qua | Mặc định `false` | `false` |
-| `parameters` | Các tham số huấn luyện | `object` | Có thể bỏ qua | Xem Validation | `Xem JSON mẫu` |
-| `parameters.companies` | Số doanh nghiệp mô phỏng | `integer` | Có thể bỏ qua | ≥ 50; ≤ 2000; Mặc định `400` | `400` |
-| `parameters.observations_per_company` | Số quan sát mỗi doanh nghiệp mô phỏng | `integer` | Có thể bỏ qua | ≥ 1; ≤ 10; Mặc định `5` | `5` |
-| `parameters.seed` | Seed tái lập dữ liệu | `integer` | Có thể bỏ qua | ≥ 1; ≤ 2147483647; Mặc định `20261108` | `20261108` |
-| `parameters.lr_c` | Tham số C của Logistic Regression | `number` | Có thể bỏ qua | ≥ 0.01; ≤ 100; Mặc định `1.0` | `1.0` |
-| `parameters.target_precision` | Precision mục tiêu | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.6` | `0.6` |
-| `parameters.minimum_recall` | Recall tối thiểu | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.5` | `0.5` |
-| `parameters.maximum_flagged_share` | Tỷ lệ cảnh báo tối đa | `number` | Có thể bỏ qua | ≥ 0.05; ≤ 0.95; Mặc định `0.4` | `0.4` |
-| `csv` | Chuỗi CSV kết quả gia hạn quan sát thực tế | `string / null` | Có thể bỏ qua; nhận null | Ký tự ≤ 2000000 | `null` |
-
-### Response sample
-
-```json
-{
-  "id": "33333333-3333-4333-8333-333333333333",
-  "model_version": "member-renewal-example-v1",
-  "source": "SYNTHETIC",
-  "synthetic": true,
-  "is_active": false,
-  "threshold": 0.5,
-  "trained_threshold": 0.5,
-  "threshold_source": "TRAINED",
-  "threshold_curve": [
-    {
-      "threshold": 0.5,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  ],
-  "metrics": {
-    "test": {
-      "auc": 0.8,
-      "f1": 0.7,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  },
-  "parameters": {
-    "companies": 400,
-    "observations_per_company": 5,
-    "seed": 20261108,
-    "lr_c": 1.0,
-    "target_precision": 0.6,
-    "minimum_recall": 0.5,
-    "maximum_flagged_share": 0.4
-  },
-  "training_rows": 1600,
-  "positive_rows": 500,
-  "trained_at": "2026-11-22T02:00:00Z"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | ID tài nguyên | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
-| `model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
-| `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
-| `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
-| `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
-
-### Validation
-
-SYNTHETIC phải bỏ csv hoặc gửi null. OBSERVED bắt buộc csv; cần đủ dữ liệu doanh nghiệp/kết quả để huấn luyện. CSV cần company_key, events_attended, community_participations, b2b_posts_published, b2b_connections_made, previous_total, days_to_term_end, non_renewal, observed_on, outcome_source. non_renewal là 0/1; observed_on định dạng YYYY-MM-DD; outcome_source=PAID_MEMBERSHIP_TERMS_V1; tối đa 50000 dòng. Body của API này được nâng giới hạn tối thiểu lên 2 MiB + 4096 byte; csv trong DTO tối đa 2000000 ký tự. activate=true thay model hoạt động hiện tại sau khi huấn luyện thành công. Dữ liệu mô phỏng dùng để thử nghiệm, cần đọc synthetic trước khi diễn giải chất lượng.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_ENGAGEMENT_INVALID_INPUT` | Snapshot, bộ đếm, CSV hoặc tham số huấn luyện không hợp lệ. |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
-| 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-train-engagement-model-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-train-engagement-model-activity.mmd)
+[Mermaid](diagrams/AdminRouter-engagement-model-activity.mmd)
 
 ### Sequence Diagram
 
-![Sequence Diagram](diagrams/AdminRouter-train-engagement-model-sequence.svg)
+![Sequence Diagram](diagrams/AdminRouter-engagement-model-sequence.svg)
 
-[Mermaid](diagrams/AdminRouter-train-engagement-model-sequence.mmd)
-
-<a id="api-17"></a>
-
-## 17. POST /internal/ai/admin/engagement-models/{model_id}/activate
-
-### Overview
-
-Kiểm tra artifact và đặt model được chọn làm model phân loại hoạt động; ngừng các model đang hoạt động khác.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `POST` |
-| Route tại service | `/internal/ai/admin/engagement-models/{model_id}/activate` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-models/{model_id}/activate` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-models/{model_id}/activate` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Giới hạn body HTTP mặc định 262144 byte (256 KiB). `Content-Type: application/json` vẫn bắt buộc ở thao tác không có body. ID correlation/idempotency nằm ở header, không thêm vào DTO.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-POST /internal/ai/admin/engagement-models/11111111-1111-4111-8111-111111111111/activate HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-Content-Type: application/json
-```
-
-Không có body.
-
-| Tham số | Nơi gửi | Kiểu | Bắt buộc | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `model_id` | path | `string (uuid)` | Có | UUID hợp lệ nếu kiểu UUID |
-
-### Response sample
-
-```json
-{
-  "id": "33333333-3333-4333-8333-333333333333",
-  "model_version": "member-renewal-example-v1",
-  "source": "SYNTHETIC",
-  "synthetic": true,
-  "is_active": true,
-  "threshold": 0.5,
-  "trained_threshold": 0.5,
-  "threshold_source": "TRAINED",
-  "threshold_curve": [
-    {
-      "threshold": 0.5,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  ],
-  "metrics": {
-    "test": {
-      "auc": 0.8,
-      "f1": 0.7,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  },
-  "parameters": {
-    "companies": 400,
-    "observations_per_company": 5,
-    "seed": 20261108,
-    "lr_c": 1.0,
-    "target_precision": 0.6,
-    "minimum_recall": 0.5,
-    "maximum_flagged_share": 0.4
-  },
-  "training_rows": 1600,
-  "positive_rows": 500,
-  "trained_at": "2026-11-22T02:00:00Z"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | ID tài nguyên | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
-| `model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
-| `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"TRAINED"` |
-| `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
-| `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
-
-### Validation
-
-Model phải tồn tại và có artifact hợp lệ. Thao tác không huấn luyện lại.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_ENGAGEMENT_INVALID_INPUT` | Snapshot, bộ đếm, CSV hoặc tham số huấn luyện không hợp lệ. |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 404 | `AI_ENGAGEMENT_MODEL_NOT_FOUND` | Không tìm thấy model huấn luyện. |
-| 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
-| 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-activate-engagement-model-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-activate-engagement-model-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-activate-engagement-model-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-activate-engagement-model-sequence.mmd)
-
-<a id="api-18"></a>
-
-## 18. PUT /internal/ai/admin/engagement-models/{model_id}/threshold
-
-### Overview
-
-Lưu ngưỡng cảnh báo thủ công hoặc phục hồi ngưỡng được đề xuất lúc huấn luyện.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `PUT` |
-| Route tại service | `/internal/ai/admin/engagement-models/{model_id}/threshold` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-models/{model_id}/threshold` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-models/{model_id}/threshold` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Giới hạn body HTTP mặc định 262144 byte (256 KiB). `Content-Type: application/json` vẫn bắt buộc ở thao tác không có body. ID correlation/idempotency nằm ở header, không thêm vào DTO.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-PUT /internal/ai/admin/engagement-models/11111111-1111-4111-8111-111111111111/threshold HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-Content-Type: application/json
-```
-
-```json
-{
-  "threshold": 0.5
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `threshold` | Ngưỡng cảnh báo | `number / null` | Có thể bỏ qua; nhận null | ≥ 0.05; ≤ 0.95 | `0.5` |
-| Tham số | Nơi gửi | Kiểu | Bắt buộc | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `model_id` | path | `string (uuid)` | Có | UUID hợp lệ nếu kiểu UUID |
-
-### Response sample
-
-```json
-{
-  "id": "33333333-3333-4333-8333-333333333333",
-  "model_version": "member-renewal-example-v1",
-  "source": "SYNTHETIC",
-  "synthetic": true,
-  "is_active": false,
-  "threshold": 0.6,
-  "trained_threshold": 0.5,
-  "threshold_source": "MANUAL",
-  "threshold_curve": [
-    {
-      "threshold": 0.5,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  ],
-  "metrics": {
-    "test": {
-      "auc": 0.8,
-      "f1": 0.7,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  },
-  "parameters": {
-    "companies": 400,
-    "observations_per_company": 5,
-    "seed": 20261108,
-    "lr_c": 1.0,
-    "target_precision": 0.6,
-    "minimum_recall": 0.5,
-    "maximum_flagged_share": 0.4
-  },
-  "training_rows": 1600,
-  "positive_rows": 500,
-  "trained_at": "2026-11-22T02:00:00Z"
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | ID tài nguyên | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
-| `model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
-| `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
-| `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `is_active` | Đang có hiệu lực | `boolean` | Bắt buộc | Xem Validation | `false` |
-| `threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.6` |
-| `trained_threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `threshold_source` | TRAINED hoặc MANUAL | `string` | Bắt buộc | Xem Validation | `"MANUAL"` |
-| `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
-| `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
-| `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
-| `positive_rows` | Số mẫu không gia hạn | `integer` | Bắt buộc | Xem Validation | `500` |
-| `trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
-
-### Validation
-
-threshold 0.05–0.95; gửi null hoặc bỏ trường để phục hồi trained_threshold, threshold_source=TRAINED.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 404 | `AI_ENGAGEMENT_MODEL_NOT_FOUND` | Không tìm thấy model huấn luyện. |
-| 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
-| 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-engagement-model-threshold-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-engagement-model-threshold-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-engagement-model-threshold-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-engagement-model-threshold-sequence.mmd)
-
-<a id="api-19"></a>
-
-## 19. DELETE /internal/ai/admin/engagement-models/{model_id}
-
-### Overview
-
-Xóa model huấn luyện khỏi lịch sử quản lý nếu nó đang không hoạt động.
-
-### API Specification
-
-| Thuộc tính | Giá trị |
-| --- | --- |
-| HTTP method | `DELETE` |
-| Route tại service | `/internal/ai/admin/engagement-models/{model_id}` |
-| URL Compose Development | `http://localhost:5901/internal/ai/admin/engagement-models/{model_id}` |
-| Địa chỉ trong mạng Compose | `http://ai-service:8080/internal/ai/admin/engagement-models/{model_id}` |
-| Gateway | API máy gọi trực tiếp private service; không có route AI công khai qua Gateway. |
-| Xác thực | Machine JWT được AI tin cậy; caller nằm trong allowlist. Thêm allowlist admin; Platform dùng khóa entitlement quản trị. |
-| Content-Type request | application/json |
-| HTTP thành công | 200 |
-| Response | application/json |
-
-Header bắt buộc: `Authorization: Bearer SERVICE_JWT`, `X-Correlation-Id`. Header correlation và idempotency chỉ chứa chữ/số hoặc `._:-`, dài 1–128 ký tự, không gửi lặp. `Idempotency-Key` bắt buộc với engagement/analyze; các API có hỗ trợ xử lý lại nên giữ nguyên key cho cùng yêu cầu.
-
-Giới hạn body HTTP mặc định 262144 byte (256 KiB). `Content-Type: application/json` vẫn bắt buộc ở thao tác không có body. ID correlation/idempotency nằm ở header, không thêm vào DTO.
-
-Response thành công echo `X-Correlation-Id`; mọi response /internal/ai có `Cache-Control: no-store`.
-
-### Request sample
-
-```http
-DELETE /internal/ai/admin/engagement-models/11111111-1111-4111-8111-111111111111 HTTP/1.1
-Host: localhost:5901
-Accept: application/json
-Authorization: Bearer SERVICE_JWT
-X-Correlation-Id: ai-example-001
-Content-Type: application/json
-```
-
-Không có body.
-
-| Tham số | Nơi gửi | Kiểu | Bắt buộc | Ràng buộc |
-| --- | --- | --- | --- | --- |
-| `model_id` | path | `string (uuid)` | Có | UUID hợp lệ nếu kiểu UUID |
-
-### Response sample
-
-```json
-{
-  "deleted": true
-}
-```
-
-| Field | Description | Data type | Null/required | Ràng buộc | Example |
-| --- | --- | --- | --- | --- | --- |
-| `deleted` | Đã xóa tài nguyên | `boolean` | Bắt buộc | Xem Validation | `true` |
-
-### Validation
-
-Không xóa model đang hoạt động. Kết quả phân loại lịch sử ở service sở hữu giữ nhãn phiên bản đã sử dụng.
-
-Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
-
-| Status code | Code / loại | Description |
-| --- | --- | --- |
-| 400 | `AI_INVALID_HEADERS` | Header thiếu, bị lặp hoặc sai định dạng. |
-| 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
-| 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
-| 403 | `AI_AUTH_ADMIN_FORBIDDEN` | Caller chưa được cấp quyền quản trị AI hoặc dùng sai khóa quản trị Platform. |
-| 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 404 | `AI_ENGAGEMENT_MODEL_NOT_FOUND` | Không tìm thấy model huấn luyện. |
-| 409 | `AI_ENGAGEMENT_MODEL_IN_USE` | Không thể xóa model đang hoạt động. |
-| 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
-| 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
-| 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |
-| 500 | `INTERNAL_ERROR` | Lỗi ngoài các nhánh đã ánh xạ; không trả chi tiết nội bộ. |
-| 503 | `AI_AUTH_CONFIGURATION_INVALID` | Chưa cấu hình đúng các khóa tin cậy. |
-
-Ví dụ body lỗi HTTP 401:
-
-```json
-{
-  "code": "AI_AUTH_REQUIRED",
-  "message": "Request could not be completed.",
-  "correlation_id": "ai-example-001"
-}
-```
-
-### Activity Diagram
-
-![Activity Diagram](diagrams/AdminRouter-delete-engagement-model-activity.svg)
-
-[Mermaid](diagrams/AdminRouter-delete-engagement-model-activity.mmd)
-
-### Sequence Diagram
-
-![Sequence Diagram](diagrams/AdminRouter-delete-engagement-model-sequence.svg)
-
-[Mermaid](diagrams/AdminRouter-delete-engagement-model-sequence.mmd)
+[Mermaid](diagrams/AdminRouter-engagement-model-sequence.mmd)

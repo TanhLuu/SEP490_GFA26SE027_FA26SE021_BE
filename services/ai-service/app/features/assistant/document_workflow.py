@@ -24,7 +24,11 @@ from app.features.assistant.assistant_progress import report_progress
 from app.features.assistant.document_evidence import (
     EvidenceQuote, QuoteSelectionValidator, DocumentAnswerValidator, answer_material, quote_selection_schema)
 from app.features.assistant.document_reading import (
-    ExactMatches, collect_document_evidence, balanced_reading_batches, read_messages, verify_hits)
+    ExactMatches, collect_document_evidence, balanced_reading_batches, document_hits, overview_request, read_messages, retrieval_request,
+    verify_hits)
+from app.features.assistant.document_sections import section_request
+from app.features.assistant.grounded_reader import read_answer
+from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
 from app.features.assistant.english_terms import english_prose
@@ -227,11 +231,60 @@ def _proof_digest(chosen):
         q.hit.content_sha256,q.quote) for q in chosen],ensure_ascii=False).encode()).hexdigest()
 
 
+_ABOUT_EACH = re.compile(r'\b(?:moi|tung|cac|nhung|hai|ba|bon|nam)(?: \w+)? (?:tai lieu|van ban|file)\b.{0,30}'
+                         r'\b(?:noi ve|noi dung|viet ve|de cap|noi gi)\b|\btom tat\b.{0,12}\b(?:moi|tung) (?:tai lieu|van ban|file)\b')
+
+
+async def answer_from_passages(grounded, command, queries, question, summary, operation, topic_question, selected):
+    """The general reader for ordinary questions. None (no usable model output) leaves it to the readers below."""
+    about_each = bool(_ABOUT_EACH.search(' '.join(words(question))))
+    # "Tóm tắt các biện pháp phòng bệnh" asks about a topic; only a summary of everything is an overview.
+    overview = (summary or operation not in {'ANSWER', 'EXPLAIN', 'COMPARE'}) and overview_request(question)
+    if (overview and not about_each
+            or current_event_question(question) or roster_request(question) or section_request(question)):
+        return None
+    settings = grounded.settings
+    base = PostgresContextRetriever(grounded.execution.database, settings).statement(
+        retrieval_request(command, 1), match_only=False).order_by(None).limit(None)
+    hits = await document_hits(grounded.execution.database, base)
+    if not hits:
+        return None
+    asked = question
+    if topic_question and queries and queries[0] != question:
+        # A follow-up ("còn mức tối đa thì sao?") needs the subject resolved from the conversation.
+        asked = f'{question}\n(Đang hỏi tiếp về: {queries[0]})'
+    found = await read_answer(grounded, command, asked, hits, whole=about_each,
+        separate=selected and len(command.association_document_ids or ()) <= settings.document_read_max_citations)
+    if found is None:
+        return None
+    sections, quotes, passages, calls, usage = found
+    if len(sections) > 1:
+        for section in sections:
+            title = section['title'].replace('“', '').replace('”', '')
+            title = title if len(title) <= 76 else title[:75].rstrip() + '…'
+            section['text'] = f'Theo “{title}”: {section["text"]}'
+    content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
+    if not citations or len(content) > min(settings.assistant_max_output_chars, settings.conversation_message_max_chars):
+        return None
+    coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
+        len({hit.document_id for hit in passages}), len(passages), len(hits), calls, False)
+    return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
+                          coverage, usage), passages
+
+
 @reuse_document_tokens
 async def read_documents(grounded, command, queries, question, summary, *, operation='ANSWER', repair=True,
-                         topic_question=None, search_hint=None, recalled=None):
+                         topic_question=None, search_hint=None, recalled=None, selected=False):
     settings, execution = grounded.settings, grounded.execution
     await report_progress('SEARCHING')
+    if not recalled:
+        try:
+            answered = await answer_from_passages(
+                grounded, command, queries, question, summary, operation, topic_question, selected)
+        except SQLAlchemyError:
+            raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None
+        if answered is not None:
+            return answered
     try:
         evidence=await collect_document_evidence(grounded,command,queries,summary,operation,question,topic_question,
                                                  recalled=recalled)
