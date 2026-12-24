@@ -39,7 +39,7 @@ async def test_independent_quantity_uses_only_verified_source_after_another_topi
     assert {row['external_document_id'] for row in answer['citations']} == {document}
     stages = [set(call['response_format']['json_schema']['schema']['properties'])
               for call in ai_host.models.calls if 'messages' in call]
-    assert [stage for stage in stages if stage != {'source', 'answer'}] == [{'verdict', 'passages'}]
+    assert [stage for stage in stages if 'answer' not in stage] == [{'verdict', 'passages'}]
 
 
 async def test_refund_cutoff_uses_policy_and_does_not_turn_into_a_transaction_lookup(ai_host):

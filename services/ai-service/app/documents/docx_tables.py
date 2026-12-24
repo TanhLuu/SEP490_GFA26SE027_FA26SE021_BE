@@ -165,15 +165,22 @@ def header_candidate(row, qualifier=False):
 _PERIOD = re.compile(r"(?:năm |year |fy)?(?:19|20)\d{2}|(?:quý|tháng|kỳ|quarter|month) \d{1,2}(?:/(?:19|20)\d{2})?", re.I)
 
 
+# "Giá đến 5 kg", "Price up to 5 kg": the figure bounds what the column holds, it is not a value of the first row.
+_BOUNDED = re.compile(r"[^\W\d_]+(?: [^\W\d_]+)* (?:đến|tới|dưới|trên|từ|quá|up to|under|over|from|above|below) \d[\d.,]*(?: [^\W\d_]+){0,3}", re.I)
+
+
 def names_columns(first, body, strong=False):
     """Tell column names from data by the table's shape, so that any subject's own headings are understood.
 
     Names are short, distinct and carry no figures, while the cells below them do.
     A two-column form ("Họ tên | …", "Ngày sinh | …") has its names on the left instead."""
     names = [" ".join(cell.split()) for cell in first]
+    bounded = {index for index, name in enumerate(names) if index and _BOUNDED.fullmatch(name)
+               and all(re.search(r"\d", row[index]) and not _BOUNDED.fullmatch(" ".join(row[index].split())) for row in body)}
     if len(names) < 2 or not body or any(
         not name or len(name) > 60 or len(name.split()) > 9 or name[-1] in ".;:?!"
-        or "@" in name or (re.search(r"\d", name) and not _PERIOD.fullmatch(name)) for name in names
+        or "@" in name or (re.search(r"\d", name) and not _PERIOD.fullmatch(name) and index not in bounded)
+        for index, name in enumerate(names)
     ) or len({fold(name) for name in names}) != len(names):
         return False
     if _PERIOD.fullmatch(names[0]) or any(_PERIOD.fullmatch(name) for name in names) and any(
