@@ -34,6 +34,11 @@ public static class ProductTitles
         (["forklift"], ["xe", "nang"]),
         (["trucking"], ["van", "chuyen"]),
         (["cont"], ["container"]),
+        (["cong", "te", "no"], ["container"]),
+        (["ba", "let"], ["pallet"]),
+        (["pa", "let"], ["pallet"]),
+        (["catalog"], ["catalogue"]),
+        (["cac", "tong"], ["carton"]),
         (["ko"], ["khong"]),
         (["khg"], ["khong"]),
     ];
@@ -85,6 +90,50 @@ public static class ProductTitles
                     && !name.StartsWith(match.Groups["part"].Value + " ", StringComparison.Ordinal)) return true;
             }
             if (ShareWord(other, match.Groups["host"].Value) && !ShareWord(otherItem, match.Groups["part"].Value)) return true;
+        }
+        return false;
+    }
+
+    // First words before an item that still name the item: packaging, counting words, cuts and forms, or the seller
+    // ("thùng bia lon", "ức thịt gà", "đại lý gạo lứt"). Any other noun there makes another product ("vỏ hạt điều",
+    // "tủ gỗ thông"). Same list as the AI Service's _OWN_FORM.
+    private static readonly Regex OwnForm = new(
+        @"^(?:bao(?: bì)?|túi|bịch|bọc|thùng|hộp|gói|chai|lon|can|bình|hũ|lọ|vỉ|khay|kiện|két|phuy|thùng phuy|xô|bành|ram|" +
+        @"cuộn|bó|lô|bộ|cặp|đôi|combo|set|tấm|ván|thanh|cây(?! giống)|phiến|miếng|khối|tảng|sợi|dây|viên|con(?! giống)|cái|chiếc|quyển|cuốn|tờ|xấp|tập|" +
+        @"trái|quả|củ|hạt(?! giống)|nhân|bông|lá|bẹ|nhánh|cành|buồng|nải|chùm|bầu|lát|khúc|khoanh|vỏ (?:lốp|xe)|" +
+        @"thịt|ức|đùi|cánh|thăn|bắp|sườn|nạm|ba chỉ|phi lê|áo|quần|nội thất|chế phẩm|vật liệu|nguyên liệu|sản phẩm|mặt hàng|hàng|dòng|" +
+        @"nguồn|đối tác|đại lý|công ty|hãng|xưởng|cơ sở|cửa hàng|tiệm|siêu thị|trung tâm|nhà|vựa|vườn|trang trại|nông trại|hợp tác xã|" +
+        @"lái|thương lái|mỏ|kho|tổng kho|đội|nhóm|nhân viên|thợ|" +
+        @"chuyên|sỉ|buôn|phân phối|sản xuất|gia công|nhập khẩu|thanh lý|xả|kinh doanh|" +
+        @"giải pháp|hệ thống|ứng dụng|bản quyền|thủ tục|tư vấn|hỗ trợ|trọn gói|lắp đặt|thi công|cho thuê|giá|giảm|siêu|mới|cao cấp|chính hãng)\b");
+
+    private static readonly Regex Wanted = new(@"\b(?:cần|tìm|mua|bán|cung cấp|dịch vụ|thuê)\b");
+    private static readonly Regex ServiceTitle = new(@"\bdịch vụ\b|^(?:cần |tìm )?thuê\b");
+
+    /// <summary>
+    /// Whether one title sells something made from, left over from or used with the other's item: the item's first two
+    /// words come after another noun ("Xà phòng mật ong" for "mật ong rừng"). Goods only, and only when that noun is
+    /// clearly Vietnamese and not a name ("Hòa Phát thép hộp"). Same rule as the AI Service's derived_mismatch.
+    /// </summary>
+    public static bool DerivedMismatch(string? first, string? second)
+    {
+        static string Label(string? text) => Regex.Replace(Regex.Replace((text ?? "").Normalize(), @"^\W+", ""), @"\s+", " ").Trim();
+        var (a, b) = (Label(first), Label(second));
+        if (ServiceTitle.IsMatch(a.ToLowerInvariant()) || ServiceTitle.IsMatch(b.ToLowerInvariant())) return false;
+        foreach (var (title, other) in new[] { (a, b), (b, a) })
+        {
+            var name = LeadingVerbs.Replace(title.ToLowerInvariant(), "");
+            var (item, words) = (Words(ItemName(other)), Words(ItemName(name)));
+            if (item.Length < 2 || words.Length == 0 || item.Contains(words[0]) || OwnForm.IsMatch(name)) continue;
+            var position = Enumerable.Range(1, Math.Max(0, words.Length - 2)).FirstOrDefault(i => words[i] == item[0] && words[i + 1] == item[1]);
+            if (position is 0 or > 3) continue;
+            var nameWords = name.Split(' ');
+            var lead = string.Join(' ', nameWords.Take(position));
+            var original = title.Split(' ').TakeLast(nameWords.Length).Take(position);
+            // A left-out class noun is still the item: "bơm chìm" and "máy bơm chìm".
+            if (lead is "máy" or "xe" or "thiết bị" || Wanted.IsMatch(lead) || !VietnameseMark.IsMatch(lead)
+                || !title.Any(char.IsLower) || original.Skip(1).Any(x => char.IsUpper(x[0]))) continue;
+            return true;
         }
         return false;
     }
