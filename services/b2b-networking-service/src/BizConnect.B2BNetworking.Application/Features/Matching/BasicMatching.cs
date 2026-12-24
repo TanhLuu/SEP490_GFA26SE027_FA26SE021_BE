@@ -123,7 +123,8 @@ public static class BasicMatching
                 || ProductTitles.Excludes(candidate.Post.Description, subject.Title)
                 || ProductTitles.Excludes(subject.Description, candidate.Post.Title)
                 || !ProductTitles.GradesAgree(subject.Title, candidate.Post.Title)
-                || ProductTitles.AccessoryMismatch(subject.Title, candidate.Post.Title)) continue;
+                || ProductTitles.AccessoryMismatch(subject.Title, candidate.Post.Title)
+                || ProductTitles.DerivedMismatch(subject.Title, candidate.Post.Title)) continue;
             if (!typo && (!ProductTitles.SharesCore(subjectName, candidate.Name)
                 || !ProductTitles.Related(subjectName, candidate.Name))) continue;
 

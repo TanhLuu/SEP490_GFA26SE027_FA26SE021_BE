@@ -81,9 +81,12 @@ class ModelHttp:
         if request.url.path.endswith("/embeddings"):
             return httpx.Response(200, json={"data": [{"index": i, "embedding": [1.0, .5, .25]} for i, _ in enumerate(body["input"])]})
         properties = body.get("response_format", {}).get("json_schema", {}).get("schema", {}).get("properties", {})
-        if set(properties) == {"source", "answer"}:
-            # The general reader. By default its output is unusable, so each test reaches the reader it covers.
+        if set(properties) in ({"source", "answer"}, {"quote", "enough", "answer"}):
+            # The general reader and its second look. By default its output is unusable, so each test reaches the reader it covers.
             content = self.reader_outputs.pop(0) if self.reader_outputs else {"source": 0}
+        elif set(properties) in ({"rule", "reason", "verdict"}, {"rule", "expression", "unit", "label"}, {"text"}, {"asked", "row", "same"}):
+            # The separate look at yes/no questions and calculations decides nothing here, so the reader answers.
+            content = {name: "" for name in properties} | ({"verdict": "KHONG_RO"} if "verdict" in properties else {})
         elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:

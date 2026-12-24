@@ -182,6 +182,11 @@ TITLE_SYNONYMS = (
     (('forklift',), ('xe', 'nang')),
     (('trucking',), ('van', 'chuyen')),
     (('cont',), ('container',)),
+    (('cong', 'te', 'no'), ('container',)),
+    (('ba', 'let'), ('pallet',)),
+    (('pa', 'let'), ('pallet',)),
+    (('catalog',), ('catalogue',)),
+    (('cac', 'tong'), ('carton',)),
     (('ko',), ('khong',)),
     (('khg',), ('khong',)),
 )
@@ -293,6 +298,47 @@ def accessory_mismatch(buy, sell):
             return True
         if _share_word(other, match['host']) and not _share_word(other_item, match['part']):
             return True
+    return False
+
+
+# First words before an item that still name the item: its packaging, counting words, cuts and forms, or who sells it
+# and how ("thùng bia lon", "ức thịt gà", "đại lý gạo lứt"). Any other noun there makes another product: "vỏ hạt điều",
+# "xà phòng mật ong", "tủ gỗ thông". Same list as B2B ProductTitles.OwnForm.
+_OWN_FORM = re.compile(
+    r'^(?:bao(?: bì)?|túi|bịch|bọc|thùng|hộp|gói|chai|lon|can|bình|hũ|lọ|vỉ|khay|kiện|két|phuy|thùng phuy|xô|bành|ram|'
+    r'cuộn|bó|lô|bộ|cặp|đôi|combo|set|tấm|ván|thanh|cây(?! giống)|phiến|miếng|khối|tảng|sợi|dây|viên|con(?! giống)|cái|chiếc|quyển|cuốn|tờ|xấp|tập|'
+    r'trái|quả|củ|hạt(?! giống)|nhân|bông|lá|bẹ|nhánh|cành|buồng|nải|chùm|bầu|lát|khúc|khoanh|vỏ (?:lốp|xe)|'
+    r'thịt|ức|đùi|cánh|thăn|bắp|sườn|nạm|ba chỉ|phi lê|áo|quần|nội thất|chế phẩm|vật liệu|nguyên liệu|sản phẩm|mặt hàng|hàng|dòng|'
+    r'nguồn|đối tác|đại lý|công ty|hãng|xưởng|cơ sở|cửa hàng|tiệm|siêu thị|trung tâm|nhà|vựa|vườn|trang trại|nông trại|hợp tác xã|'
+    r'lái|thương lái|mỏ|kho|tổng kho|đội|nhóm|nhân viên|thợ|'
+    r'chuyên|sỉ|buôn|phân phối|sản xuất|gia công|nhập khẩu|thanh lý|xả|kinh doanh|'
+    r'giải pháp|hệ thống|ứng dụng|bản quyền|thủ tục|tư vấn|hỗ trợ|trọn gói|lắp đặt|thi công|cho thuê|giá|giảm|siêu|mới|cao cấp|chính hãng)\b')
+_WANTED = re.compile(r'\b(?:cần|tìm|mua|bán|cung cấp|dịch vụ|thuê)\b')
+
+
+def derived_mismatch(buy, sell):
+    """Whether one title sells something made from, left over from or used with the other's item: the item's first two
+    words come after another noun ("Xà phòng mật ong" for "mật ong rừng"). Decided for goods only, and only when that
+    noun is clearly Vietnamese and not a name ("Casper máy lạnh", "Hòa Phát thép hộp" stay for the model)."""
+    labels = [' '.join(re.sub(r'^\W+', '', unicodedata.normalize('NFC', product_label(text))).split())
+              for text in (buy, sell)]
+    if any(re.search(r'\bdịch vụ\b|^(?:cần |tìm )?thuê\b', label.casefold()) for label in labels):
+        return False
+    for title, other in (labels, labels[::-1]):
+        name = _PREFIX.sub('', title.casefold())
+        item, words = title_words(item_name(_PREFIX.sub('', other.casefold()))), title_words(item_name(name))
+        if len(item) < 2 or words[:1] == item[:1] or not words or words[0] in item or _OWN_FORM.match(name):
+            continue
+        position = next((i for i in range(1, len(words) - 1) if words[i:i + 2] == item[:2]), None)
+        if position is None or position > 3:
+            continue
+        lead = ' '.join(name.split()[:position])
+        original = title.split()[len(title.split()) - len(name.split()):][:position]
+        # A left-out class noun is still the item: "bơm chìm" and "máy bơm chìm".
+        if (lead in ('máy', 'xe', 'thiết bị') or _WANTED.search(lead) or not _VIETNAMESE_MARK.search(lead)
+                or title.isupper() or any(word[:1].isupper() for word in original[1:])):
+            continue
+        return True
     return False
 
 
@@ -575,7 +621,7 @@ def direct_match(buy, sell):
 
 def rule_verdict(buy, sell, other_category=False):
     """Rejections decided without the model: 'equipment' (a machine for the item), 'accessory' (something made for
-    the item, "pin cho chuột"), 'category' (a post filed under
+    the item, "pin cho chuột"), 'derived' (made or left over from the item, "vỏ hạt điều"), 'category' (a post filed under
     another category of the same group must name the same item in its title, in any language or spelling) or 'title'
     (unrelated Vietnamese titles)."""
     if _CONTROL.search(buy) or _CONTROL.search(sell):
@@ -586,6 +632,8 @@ def rule_verdict(buy, sell, other_category=False):
         return 'equipment'
     if accessory_mismatch(buy, sell):
         return 'accessory'
+    if derived_mismatch(buy, sell):
+        return 'derived'
     if intent_mismatch(buy, sell):
         return 'intent'
     if other_category and not titles_share_item(buy, sell):
@@ -607,10 +655,45 @@ def confirmed_score(score):
     return score + (1 - score) * CONFIRMED_BONUS
 
 
+def _two_languages(buy, sell):
+    """One Vietnamese title and one foreign one: without Vietnamese marks and sharing at most a borrowed word such as
+    "carton". An unaccented Vietnamese title shares more."""
+    titles = sorted((product_label(text) for text in (buy, sell)),
+                    key=lambda title: bool(_VIETNAMESE_MARK.search(title.casefold())))
+    if [bool(_VIETNAMESE_MARK.search(title.casefold())) for title in titles] != [False, True]:
+        return False
+    foreign, vietnamese = (set(title_words(title)) for title in titles)
+    return len(foreign & vietnamese) <= (len(foreign) >= 3)
+
+
+def second_look(buy, sell):
+    """The title-only pair to ask again after DIFFERENT, or None. A small model may read an extra detail of one post
+    ("chân trắng", "dày 3 ly") as another product, so titles naming the same item are compared once more without
+    descriptions. Never for different codes ("SS400", "Q345") or a negated feature ("không bột", "có bột")."""
+    titles = tuple(text.split('\n', 1)[0] for text in (buy, sell))
+    if titles == (buy, sell):
+        return None  # the model has already judged exactly this
+    if _two_languages(buy, sell):
+        return titles
+    first, second = (title_words(item_name(_PREFIX.sub('', _title(text)))) for text in (buy, sell))
+    codes = [title_codes(product_label(text)) for text in (buy, sell)]
+    negated = ['không' in _title(text).split() for text in (buy, sell)]
+    if (first[:2] == second[:2] and len(set(first) & set(second)) >= 3 and negated[0] == negated[1]
+            and not (all(codes) and codes[0].isdisjoint(codes[1]))):
+        return titles
+    return None
+
+
+def second_fit(buy, sell, fit):
+    """Outcome of a second look: kept as a close match only; two languages need a clear SAME."""
+    return 'PARTIAL' if fit == 'SAME' or fit == 'PARTIAL' and not _two_languages(buy, sell) else 'DIFFERENT'
+
+
 def supported_fit(buy, sell, fit):
     # A partial verdict on a list may combine words from unrelated items.
     # Require one entry that actually names the requested item, in either direction.
-    if fit == 'PARTIAL':
+    # Titles in two languages share no word, so their entries cannot be compared.
+    if fit == 'PARTIAL' and not _two_languages(buy, sell):
         names = [_title(buy), _title(sell)]
         # A shared purpose ("chống hóa chất") is not the item. Compare
         # the heads only when both titles explicitly separate that purpose.
@@ -757,14 +840,19 @@ async def compatible_rows(database, settings, prepared, rows, *, semantic=False)
                 validator=validator, repair_invalid_output=False)
         return json.loads(usage.content)['fit']
 
+    async def judge(pair):
+        fit = await infer(pair)
+        again = second_look(*pair) if fit == 'DIFFERENT' else None
+        return second_fit(*pair, await infer(again)) if again else fit
+
     for pair, _ in pair_rows:
         if pair in decisions:
             continue
         ticket = cache_tickets.get(pair)
         if ticket is None:
-            decisions[pair] = await infer(pair)
+            decisions[pair] = await judge(pair)
         else:
-            decisions[pair] = await _cached_fit(cache, ticket, cache_seconds, lambda pair=pair: infer(pair))
+            decisions[pair] = await _cached_fit(cache, ticket, cache_seconds, lambda pair=pair: judge(pair))
     for pair, row in pair_rows:
         fit = supported_fit(*pair, decisions[pair])
         if (kept := fitted(row, fit, semantic=semantic)) is not None:

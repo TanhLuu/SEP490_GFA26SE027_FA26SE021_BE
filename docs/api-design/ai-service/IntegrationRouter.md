@@ -999,12 +999,12 @@ Content-Type: application/json
 {
   "explanation_id": "11111111-1111-4111-8111-111111111111",
   "execution_id": "11111111-1111-4111-8111-111111111111",
-  "explanation_text": "Bài của doanh nghiệp bạn cần mua bao bì giấy, phù hợp với bài chào bán của doanh nghiệp mẫu. Nên trao đổi thêm quy cách bao bì cần cung cấp.",
+  "explanation_text": "Doanh nghiệp bạn đang cần: “Mua bao bì giấy”. Doanh nghiệp mẫu đang cung cấp: “Bao bì giấy in logo”.\n\nĐiểm chung hai bên đều ghi: “giấy kraft”.\n\nNên trao đổi thêm về: “hộp 5 lớp”.",
   "explanation_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "duplicate": false,
   "recommendation_result_id": "33333333-3333-4333-8333-333333333333",
   "prompt_key": "recommendation.explanation",
-  "prompt_version": "v4"
+  "prompt_version": "v5"
 }
 ```
 
@@ -1017,7 +1017,7 @@ Content-Type: application/json
 | `duplicate` | Kết quả xử lý lại dữ liệu đã có | `boolean` | Bắt buộc | Xem Validation | `false` |
 | `recommendation_result_id` | ID một kết quả trong lần chạy | `string (uuid)` | Bắt buộc | Xem Validation | `"33333333-3333-4333-8333-333333333333"` |
 | `prompt_key` | Tên hợp đồng prompt | `string` | Bắt buộc | Xem Validation | `"recommendation.explanation"` |
-| `prompt_version` | Phiên bản prompt | `string` | Bắt buộc | Xem Validation | `"v4"` |
+| `prompt_version` | Phiên bản prompt | `string` | Bắt buộc | Xem Validation | `"v5"` |
 
 ### Validation
 

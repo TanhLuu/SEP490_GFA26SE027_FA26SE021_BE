@@ -88,7 +88,9 @@ def verbatim_query_plan(state, operation):
     payload = json.loads(state)
     message = payload['current_message']
     query = message
-    if needs_previous_context(message):
+    first = not payload.get('state', {}).get('recent_user_requests') and not payload.get('state', {}).get('grounded_reference')
+    # "đi học trễ 20 phút thì sao" opens a conversation: it names its own subject and refers to nothing earlier.
+    if needs_previous_context(message) and not (first and len(message.split()) >= 5):
         if not document_aspect_follow_up(state):
             return None
         context = payload['state']
