@@ -7,12 +7,12 @@ from app.db.session import Database
 from app.models import AiExecution, AiMatchCandidate, AiMatchUnit, AiRecommendationExplanation, AiRecommendationResult, AiRecommendationRun
 from app.prompts.registry import PROMPTS
 from app.features.advisory.schemas import ExplanationRequest, ExplanationResult
-from app.features.execution.schemas import ExecutionRequest, Message
-from app.features.execution.advisory_support import data_block, find_result, scoped_execution_key, sha, validate_request
+from app.features.execution.schemas import ExecutionRequest
+from app.features.execution.advisory_support import find_result, scoped_execution_key, sha, validate_request
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.execution.service import ExecutionService, create_execution_service
 from app.features.matching.matching_validation import normalize_match_text
-from app.features.execution.output_validation import RecommendationExplanationOutputValidator
+from app.features.matching.partner_remark import REMARK_SCHEMA, RemarkValidator, read_post, remark_messages
 from app.features.matching.service import hash_json
 from app.features.execution.feature_scope import MATCHING, scoped_feature
 
@@ -108,14 +108,11 @@ class RecommendationExplanationService:
             if existing is not None:
                 return self.response(existing, True)
         execution_key = await explanation_execution_key(self.database, request, fingerprint, prompt.key)
+        mine, theirs = read_post(subject), read_post(evidence_profile)
         try:
             command = ExecutionRequest(tenant_id=request.tenant_id, capability=prompt.key, correlation_id=request.correlation_id,
                 idempotency_key=execution_key,
-                messages=(Message(role="system", content=prompt.instruction),
-                    Message(role="user", content=data_block("SUBJECT", subject)),
-                    Message(role="user", content=data_block("CANDIDATE", {"rank": result.rank, "score": result.score,
-                        "score_kind": result.score_kind, "reason_code": result.reason_code,
-                        "display_name": candidate.display_name, "profile_text": evidence_profile, "source_version": candidate.source_version}))))
+                messages=remark_messages(prompt.instruction, mine, theirs))
         except ValidationError:
             raise ExecutionError(ErrorCode.EXPLANATION_INVALID_INPUT) from None
 
@@ -127,8 +124,8 @@ class RecommendationExplanationService:
 
         try:
             execution = await self.execution.execute(command, prompt=prompt,
-                validator=RecommendationExplanationOutputValidator(self.settings.explanation_max_output_chars, ErrorCode.EXPLANATION_INVALID_RESPONSE,
-                    evidence="\n".join((subject, evidence_profile, candidate.display_name or "", repr(result.score)))),
+                validator=RemarkValidator(mine, theirs, candidate.display_name or "Đối tác", self.settings.explanation_max_output_chars),
+                response_schema=REMARK_SCHEMA,
                 success_writer=persist, request_identity=fingerprint, repair_invalid_output=True)
         except ExecutionError as failure:
             if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:
