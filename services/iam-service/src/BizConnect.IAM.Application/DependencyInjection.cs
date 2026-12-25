@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Authentication.SessionActions>();
         services.AddScoped<Features.Authentication.SessionTokenIssuer>();
         services.AddScoped<Features.Mfa.MfaActions>();
+        services.AddScoped<Features.Mfa.MfaResetActions>();
         services.AddScoped<Features.Authorization.ScopeRules>();
         services.AddScoped<Features.Authorization.RoleActions>();
         services.AddScoped<Abstractions.IScopedAuthorizationService, Features.Authorization.ScopedAuthorizationService>();

@@ -10,7 +10,7 @@ public static class TenantBrandingImageRules
     {
         var maximum = favicon ? FaviconMaximumBytes : LogoMaximumBytes;
         if (bytes.Length is 0 || bytes.Length > maximum)
-            throw new ApplicationValidationException(favicon ? "Favicon pháº£i cÃ³ dung lÆ°á»£ng tá»« 1 byte Ä‘áº¿n 512 KB." : "Logo pháº£i cÃ³ dung lÆ°á»£ng tá»« 1 byte Ä‘áº¿n 2 MB.", "BRANDING_IMAGE_SIZE_INVALID");
+            throw new ApplicationValidationException(favicon ? "Favicon phải có dung lượng từ 1 byte đến 512 KB." : "Logo phải có dung lượng từ 1 byte đến 2 MB.", "BRANDING_IMAGE_SIZE_INVALID");
         var data = bytes.AsSpan();
         if (data.Length >= 33 && data[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) && data.Slice(12, 4).SequenceEqual("IHDR"u8) && BinaryPrimitives.ReadUInt32BigEndian(data.Slice(16, 4)) > 0 && BinaryPrimitives.ReadUInt32BigEndian(data.Slice(20, 4)) > 0)
             return "image/png";
@@ -34,6 +34,6 @@ public static class TenantBrandingImageRules
                 return "image/x-icon";
         }
 
-        throw new ApplicationValidationException(favicon ? "Favicon chá»‰ nháº­n áº£nh PNG hoáº·c ICO há»£p lá»‡. KhÃ´ng há»— trá»£ SVG." : "Logo chá»‰ nháº­n áº£nh PNG, JPEG hoáº·c WebP há»£p lá»‡. KhÃ´ng há»— trá»£ SVG.", "BRANDING_IMAGE_TYPE_INVALID");
+        throw new ApplicationValidationException(favicon ? "Favicon chỉ nhận ảnh PNG hoặc ICO hợp lệ. Không hỗ trợ SVG." : "Logo chỉ nhận ảnh PNG, JPEG hoặc WebP hợp lệ. Không hỗ trợ SVG.", "BRANDING_IMAGE_TYPE_INVALID");
     }
 }

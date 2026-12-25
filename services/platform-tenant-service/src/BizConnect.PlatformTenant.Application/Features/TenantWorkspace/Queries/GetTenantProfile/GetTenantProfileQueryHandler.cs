@@ -13,7 +13,7 @@ public sealed class GetTenantProfileQueryHandler(ITenantWorkspaceStore repositor
     {
         Guid tenantId = message.TenantId;
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.ProfileRead);
-        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
+        await operationalGate.EnsureReadableAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var profile = WorkspacePersistenceRules.Required(await repository.ReadAsync(tenantId, false, cancellationToken), tenantId).Profile ?? throw new NotFoundException($"TenantProfile for Tenant '{tenantId}' was not found.");
         return MapProfile(profile);
     }

@@ -1,5 +1,6 @@
 using BizConnect.IAM.Application.Features.Staff.Commands.ReissueTemporaryPassword;
 using BizConnect.IAM.Application.Features.Staff;
+using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.UnitTests.Common;
 using Xunit;
 
@@ -15,7 +16,8 @@ public sealed class ReissueTemporaryPasswordCommandHandlerTests
     private IamHarness H => _w.H;
 
     private Task<StaffAccountResult> Reissue(Guid account, Guid? tenant = null) =>
-        new ReissueTemporaryPasswordCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Hasher, H.Policy, H.Clock).Handle(new(account, _w.InTenant(tenant)), default);
+        new ReissueTemporaryPasswordCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Mfa,
+            new MfaResetActions(H.Accounts, H.Mfa, new FakeLookups(), H.Hasher, H.Policy, new FakeWelcomeSender()), H.Hasher, H.Policy, H.Clock).Handle(new(account, _w.InTenant(tenant)), default);
 
     [Trait("Type", "N")]
     [Fact]

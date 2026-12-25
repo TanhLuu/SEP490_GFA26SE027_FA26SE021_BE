@@ -103,7 +103,7 @@ Schema `TenantProfileResponse` (ví dụ):
 | 404 | `NotFoundException` | Tenant was not found. |
 | 409 | `ConflictException` | Inconsistent subscription state: multiple ACTIVE terms overlap at the requested time. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. |
+| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. Riêng hiệp hội tạm đình chỉ (`SUSPENDED`) vẫn đọc được. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -480,7 +480,7 @@ Schema `TenantBrandingResponse` (ví dụ):
 | 404 | `NotFoundException` | Tenant was not found. |
 | 409 | `ConflictException` | Inconsistent subscription state: multiple ACTIVE terms overlap at the requested time. |
 | 409 | `ConflictException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
-| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. |
+| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. Riêng hiệp hội tạm đình chỉ (`SUSPENDED`) vẫn đọc được. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json

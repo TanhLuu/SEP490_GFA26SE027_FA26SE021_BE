@@ -264,6 +264,7 @@ public sealed class InMemoryMfa : IMfaStore
     private readonly HashSet<(Guid, DateTimeOffset)> _steps = new();
     public Task<MfaFactor?> ActiveAsync(Guid accountId, CancellationToken ct)
         => Task.FromResult(Factors.FirstOrDefault(f => f.AccountId == accountId && f.Status == MfaFactorStatus.ACTIVE));
+    public Task<bool> EverEnrolledAsync(Guid accountId, CancellationToken ct) => Task.FromResult(Factors.Any(f => f.AccountId == accountId && f.VerifiedAt != null));
     public Task<MfaFactor?> PendingAsync(Guid accountId, Guid factorId, CancellationToken ct)
         => Task.FromResult(Factors.FirstOrDefault(f => f.AccountId == accountId && f.FactorId == factorId && f.Status == MfaFactorStatus.PENDING));
     public Task RevokePendingAsync(Guid accountId, DateTimeOffset now, CancellationToken ct)
@@ -398,8 +399,9 @@ public sealed class InMemoryAuthorizationStore : IAuthorizationStore
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct)
         => Task.FromResult(Assignments.FirstOrDefault(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE));
     public Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size,
-        CancellationToken ct, bool latestPerAccount = false)
+        CancellationToken ct, bool latestPerAccount = false, string? search = null)
     {
+        // Names and e-mails live in the account store: searching them is PostgreSQL work.
         var items = Assignments.Where(a => a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id
                 && (accountId == null || a.AccountId == accountId) && (roleId == null || a.RoleId == roleId) && (status == null || a.Status == status))
             .Select(ScopeRules.View).ToList();

@@ -35,7 +35,7 @@ Cache chỉ dùng chung cho cùng tenant, quyền xem, nội dung/phiên bản n
 - GET `/company-membership/api/companies/{companyId}/tenants/{tenantId}/membership-allowances`: bổ sung `maxQuestionChars`; allowance `aiQuestionsPerMonth` có `limit`, `used`, `remaining`, `periodEnd`.
 - GET `/company-membership/api/association/tenants/{tenantId}/ai-question-limit`: chỉ AA đúng hiệp hội; trả trần SaaS để nhập gói hội viên.
 - GET `/platform-tenant/api/admin/platform/ai/tenant-usage?page=&pageSize=&search=`: bảng thống kê của SA, mỗi dòng một hiệp hội với lượt hỏi hội viên (Company), lượt phân tích đã dùng/tối đa.
-- GET trang hạn mức AA qua API usage hiện có: số hội viên từ Company, lượt phân tích từ AI; không đọc snapshot.
+- GET `/platform-tenant/api/tenants/{tenantId}/ai-usage` (quyền `TENANT_USAGE_READ`): số đã dùng trong tháng của một hiệp hội, gồm lượt hỏi của mọi hội viên (Company) và lượt AI giải thích đã dùng/tối đa (AI). Dịch vụ nào chưa đọc được thì số của dịch vụ đó là `null`. Web AA: Tính năng & tài liệu AI, "Xem chi tiết" của từng tính năng.
 - Nội bộ Company → AI POST `/internal/ai/assistant/limits` với tenant ký xác thực → `{max_question_chars}`.
 
 | Mã | Thông báo giao diện |

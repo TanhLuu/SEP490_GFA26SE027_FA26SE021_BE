@@ -89,6 +89,8 @@ Schema `LandingSettingsView` (ví dụ):
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 403 | `ForbiddenException` | The requested tenant permission is not available. |
 | 403 | `ForbiddenException` | The authenticated account does not have access to this tenant. |
+| 403 | `ForbiddenException` | A current effective ACTIVE subscription is required for operational access. |
+| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. Riêng hiệp hội tạm đình chỉ (`SUSPENDED`) vẫn đọc được. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -274,10 +276,12 @@ Schema `LandingSettingsView` (ví dụ):
 | 400 | `DomainValidationException` | Câu giới thiệu tối đa 200 ký tự và không chứa ký tự điều khiển. |
 | 403 | `ForbiddenException` | The requested tenant permission is not available. |
 | 403 | `ForbiddenException` | The authenticated account does not have access to this tenant. |
+| 403 | `ForbiddenException` | A current effective ACTIVE subscription is required for operational access. |
 | 404 | `NotFoundException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `ConflictException` | Cài đặt trang giới thiệu vừa thay đổi. Hãy tải lại rồi thử lại. |
 | 409 | `ConflictException` | Cài đặt trang giới thiệu vừa thay đổi. Hãy tải lại rồi thử lại. |
 | 409 | `ConflictException` | Cài đặt trang giới thiệu vừa thay đổi. Hãy tải lại rồi thử lại. |
+| 409 | `ConflictException` | Tenant must be ACTIVE for operational access. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json

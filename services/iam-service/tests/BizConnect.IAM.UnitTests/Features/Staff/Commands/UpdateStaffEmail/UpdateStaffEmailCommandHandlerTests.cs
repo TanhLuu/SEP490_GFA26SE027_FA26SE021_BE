@@ -17,7 +17,7 @@ public sealed class UpdateStaffEmailCommandHandlerTests
     private IamHarness H => _w.H;
 
     private Task<StaffAccountResult> Update(Guid account, string email, Guid? tenant = null) =>
-        new UpdateStaffEmailCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Hasher, H.Policy, H.Clock).Handle(new(account,
+        new UpdateStaffEmailCommandHandler(H.Rbac, H.Accounts, H.Delegation(), _w.Staff, H.Mfa, H.Hasher, H.Policy, H.Clock).Handle(new(account,
             new UpdateStaffEmailRequest { Email = email, TargetScopeType = ScopeType.TENANT, TargetScopeId = tenant ?? _w.Tenant }), default);
 
     [Trait("Type", "N")]

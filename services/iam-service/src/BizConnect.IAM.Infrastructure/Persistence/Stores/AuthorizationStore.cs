@@ -98,7 +98,7 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         var query = db.Roles.AsNoTracking().Where(r => r.OwnerScopeType == type && r.OwnerScopeId == id);
         var count = await query.CountAsync(ct);
         var now = DateTimeOffset.UtcNow;
-        var rows = await query.OrderBy(r => r.Code).ThenBy(r => r.RoleId).Skip((page - 1) * size).Take(size)
+        var rows = await query.OrderBy(r => r.Name).ThenBy(r => r.RoleId).Skip((page - 1) * size).Take(size)
             .Select(r => new
             {
                 Role = r,
@@ -135,7 +135,7 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
     public Task<AccountRoleAssignment?> ActiveAssignmentAsync(Guid accountId, CancellationToken ct) =>
         db.AccountRoleAssignments.AsNoTracking().SingleOrDefaultAsync(a => a.AccountId == accountId && a.Status == RoleAssignmentStatus.ACTIVE, ct);
     public async Task<Page<AssignmentView>> AssignmentsAsync(Scope scope, Guid? accountId, Guid? roleId, RoleAssignmentStatus? status, int page, int size, CancellationToken ct,
-        bool latestPerAccount = false)
+        bool latestPerAccount = false, string? search = null)
     {
         var query = db.AccountRoleAssignments.AsNoTracking().Where(a => a.TargetScopeType == scope.Type && a.TargetScopeId == scope.Id);
         if (latestPerAccount)
@@ -144,6 +144,9 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         if (accountId.HasValue) query = query.Where(a => a.AccountId == accountId);
         if (roleId.HasValue) query = query.Where(a => a.RoleId == roleId);
         if (status.HasValue) query = query.Where(a => a.Status == status);
+        if (search is not null)
+            query = query.Where(a => db.Accounts.Any(x => x.AccountId == a.AccountId &&
+                (x.DisplayName.ToLower().Contains(search) || x.Email.ToLower().Contains(search))));
         var count = await query.CountAsync(ct);
         var ordered = latestPerAccount
             ? query.OrderBy(a => a.Status == RoleAssignmentStatus.ACTIVE ? 0 : 1).ThenByDescending(a => a.CreatedAt).ThenBy(a => a.AssignmentId)
@@ -151,15 +154,27 @@ public sealed class AuthorizationStore(IAMDbContext db) : IAuthorizationStore
         var rows = await ordered.Skip((page - 1) * size).Take(size).ToListAsync(ct);
         var accountIds = rows.Select(x => x.AccountId).Concat(rows.Where(x => x.RevokedByAccountId.HasValue).Select(x => x.RevokedByAccountId!.Value)).Distinct().ToArray();
         var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
-        var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => new { x.DisplayName, x.Status }, ct);
-        var roles = await db.Roles.AsNoTracking().Where(x => roleIds.Contains(x.RoleId)).ToDictionaryAsync(x => x.RoleId, x => x.Name, ct);
-        // Still on the emailed temporary password: the owner has never activated the account.
+        var names = await db.Accounts.AsNoTracking().Where(x => accountIds.Contains(x.AccountId)).ToDictionaryAsync(x => x.AccountId, x => new { x.DisplayName, x.Email, x.Status }, ct);
+        var roles = await db.Roles.AsNoTracking().Where(x => roleIds.Contains(x.RoleId)).ToDictionaryAsync(x => x.RoleId, x => new { x.Name, x.RoleType }, ct);
+        // A reset also issues a temporary password. Keep the same enrollment check as UpdateStaffEmail.
         var holders = rows.Select(x => x.AccountId).Distinct().ToArray();
-        var awaiting = await db.PasswordCredentials.AsNoTracking().Where(x => holders.Contains(x.AccountId))
-            .ToDictionaryAsync(x => x.AccountId, x => x.MustChangePassword, ct);
-        return new(rows.Select(x => ScopeRules.View(x) with { AccountName = names.GetValueOrDefault(x.AccountId)?.DisplayName,
-            RoleName = roles.GetValueOrDefault(x.RoleId), RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id)?.DisplayName : null,
-            AwaitingFirstPassword = awaiting.GetValueOrDefault(x.AccountId), AccountStatus = names.GetValueOrDefault(x.AccountId)?.Status.ToString() }).ToArray(), page, size, count);
+        var awaiting = await db.PasswordCredentials.AsNoTracking().Where(x => holders.Contains(x.AccountId) && x.MustChangePassword)
+            .Select(x => new { x.AccountId, Enrolled = db.MfaFactors.Any(f => f.AccountId == x.AccountId && f.VerifiedAt != null) })
+            .ToDictionaryAsync(x => x.AccountId, x => x.Enrolled, ct);
+        return new(rows.Select(x =>
+        {
+            var account = names.GetValueOrDefault(x.AccountId);
+            var role = roles.GetValueOrDefault(x.RoleId);
+            return ScopeRules.View(x) with
+            {
+                AccountName = account?.DisplayName, AccountEmail = account?.Email, AccountStatus = account?.Status.ToString(),
+                RoleName = role?.Name, RoleType = role?.RoleType.ToString(),
+                RevokedByAccountName = x.RevokedByAccountId is { } id ? names.GetValueOrDefault(id)?.DisplayName : null,
+                AwaitingFirstPassword = awaiting.ContainsKey(x.AccountId),
+                CanUpdateStaffEmail = x.Status == RoleAssignmentStatus.ACTIVE && account?.Status == AccountStatus.ACTIVE
+                    && awaiting.TryGetValue(x.AccountId, out var enrolled) && !enrolled
+            };
+        }).ToArray(), page, size, count);
     }
     public void Add(Role role) => db.Roles.Add(role);
     public void Add(AccountRoleAssignment assignment) => db.AccountRoleAssignments.Add(assignment);

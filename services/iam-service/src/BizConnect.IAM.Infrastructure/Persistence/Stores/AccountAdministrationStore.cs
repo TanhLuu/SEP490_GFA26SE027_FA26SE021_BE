@@ -57,7 +57,8 @@ public sealed class AccountAdministrationStore(IAMDbContext db) : IAccountAdmini
     }
     /// <summary>Current and historical administrator actions; legacy events keep their original reason and state.</summary>
     private static readonly string[] AdministrativeEvents =
-        ["AccountLocked", "AccountUnlocked", "AccountSuspended", "AccountReactivated", "AccountDeactivated", "AccountHandedOver", "AccountSessionsForceRevoked"];
+        ["AccountLocked", "AccountUnlocked", "AccountSuspended", "AccountReactivated", "AccountDeactivated", "AccountHandedOver", "AccountSessionsForceRevoked",
+         "MfaResetByAdministrator"];
     public async Task<IReadOnlyList<AccountStatusHistoryEntry>?> StatusHistoryAsync(Guid id, int limit, CancellationToken ct)
     {
         if (!await db.Accounts.AsNoTracking().AnyAsync(a => a.AccountId == id, ct)) return null;

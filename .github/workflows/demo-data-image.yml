@@ -1,6 +1,7 @@
 name: Demo Data Image
-# Publishes the private bizconnect-demo-data image from bundle.zip attached to the private
-# "demo-snapshot" release. After replacing that asset, run this workflow manually.
+# Publishes the private bizconnect-demo-data image from bundle.zip attached to the "demo-snapshot"
+# release. This repository is public and the bundle holds keys and data, so that release must stay
+# a draft; never publish it. After replacing the asset, run this workflow manually.
 # Compose changes still validate the generated config, but identical image content
 # is reused from its inputs-<sha256> tag instead of being rebuilt.
 on:
@@ -15,8 +16,6 @@ on:
       - "deploy/server.conf"
       - "deploy/demo-snapshot/**"
       - ".github/workflows/demo-data-image.yml"
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       force:
@@ -24,7 +23,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: read
+  contents: write   # a read-only token cannot see a draft release
   packages: write
 concurrency:
   group: demo-data-image

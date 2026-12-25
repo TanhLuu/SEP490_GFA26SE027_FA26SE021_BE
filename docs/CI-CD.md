@@ -19,7 +19,7 @@ bấm tay   ──┘ (chọn service / all / no_cache)     (cache chung tag bui
 | **Deploy VPS** | sau khi Build Images hoặc Backup Image đạt trên `main` | `action`: `update` / `restart` (kèm `services`, ví dụ `iam-service,notification-service`) / `status` |
 | Deployment CI | push sửa `deploy/**`, `compose*.yml`, workflow | có |
 | Backup Image | push sửa `deploy/backup/**` | có |
-| Demo Data Image | push sửa compose/demo-snapshot, release | có (`force`) |
+| Demo Data Image | push sửa compose/demo-snapshot | có (`force`) |
 | Backend Tests | không | toàn bộ unit + integration test |
 | Deploy FCM to VPS | không | bật Firebase trên VPS |
 | Cleanup Images | 14:00 Chủ nhật (giờ VN) | có (mặc định chỉ liệt kê) |

@@ -10,6 +10,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | # | Method | Route | Action | Tài liệu |
 | --- | --- | --- | --- | --- |
 | 1 | `GET` | `/api/tenants/{tenantId}/quotas` | `GetQuotas` | [Chi tiết](#1-get-apitenantstenantidquotas) |
+| 2 | `GET` | `/api/tenants/{tenantId}/ai-usage` | `GetAiUsage` | [Chi tiết](#2-get-apitenantstenantidai-usage) |
 
 ## 1. GET /api/tenants/{tenantId}/quotas
 
@@ -187,3 +188,30 @@ sequenceDiagram
 ```
 
 </details>
+
+## 2. GET /api/tenants/{tenantId}/ai-usage
+
+Action: `GetAiUsage`. Số lượt AI hiệp hội đã dùng trong tháng hiện tại (theo giờ Việt Nam), đọc trực tiếp từ dịch vụ đang đếm: câu hỏi của hội viên từ Company-Membership, lượt AI giải thích từ AI Service.
+
+Quyền: `TENANT_USAGE_READ` trong đúng hiệp hội. URL Gateway: `/platform-tenant/api/tenants/{tenantId}/ai-usage`. Không có body.
+
+Response 200 `TenantAiUsageResponse`:
+```json
+{
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "questionsUsed": 41,
+  "analysesUsed": 2,
+  "analysesLimit": 10,
+  "periodStart": "2026-10-31T17:00:00+00:00",
+  "periodEnd": "2026-11-30T17:00:00+00:00"
+}
+```
+
+- `questionsUsed` cộng của mọi hội viên; hạn mức `AI_QUESTIONS_PER_MEMBER_MONTH` tính riêng cho từng hội viên nên không trả “đã dùng/hạn mức”.
+- `analysesUsed` chỉ đếm lượt AI giải thích thành công.
+- Một dịch vụ tạm thời không đọc được, hoặc gói không có hạn mức đó, thì số tương ứng là `null`; số còn lại vẫn trả về.
+
+| Status code | Loại | Khi nào |
+| --- | --- | --- |
+| 401 | Authentication | Chưa đăng nhập. |
+| 403 | `ForbiddenException` | Không thuộc hiệp hội này hoặc chưa có quyền. |

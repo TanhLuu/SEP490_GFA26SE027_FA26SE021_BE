@@ -61,7 +61,9 @@ Mở `/` trên cổng riêng thì hiện trang của hiệp hội; địa chỉ 
 Cài đặt landing (Platform, bảng `tenant_landing_settings`, migration `TenantLandingSettings`):
 
 - AA: `GET/PUT /api/tenants/{tenantId}/landing` (quyền `TENANT_BRANDING_READ/UPDATE`), body `{ expectedVersion, tagline, showMemberCount, showPackages, showEvents, showNews, showFeaturedMembers }`;
-  `expectedVersion: null` ở lần lưu đầu. Web: trang Nhận diện thương hiệu, panel "Trang giới thiệu của hiệp hội".
+  `expectedVersion: null` ở lần lưu đầu. Web: Hiệp hội → Hồ sơ & trang giới thiệu, tab "Trang giới thiệu".
+- Như hồ sơ và nhận diện thương hiệu: đọc và lưu cần gói nền tảng đang hiệu lực (403), lưu cần hiệp hội đang hoạt động (409).
+  Hiệp hội tạm đình chỉ chỉ đọc.
 - Chưa lưu thì dùng `TenantSites:LandingDefaults` (appsettings Platform). Cờ chỉ điều khiển hiển thị; các API công khai vốn chỉ trả dữ liệu được phép công khai.
 - Doanh nghiệp đã đăng nhập mở "Đăng ký hội viên" từ cổng: hiệp hội của cổng được chọn sẵn.
 ## Giá ưu đãi gói trên trang công khai

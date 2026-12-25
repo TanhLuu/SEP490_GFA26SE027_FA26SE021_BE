@@ -12,7 +12,7 @@ public static class TemplatePolicy
         "EMAIL_VERIFICATION_EMAIL" => (["displayName", "code", "expiresAt"], ["code", "expiresAt"]),
         // Password reset sends the 6-digit code and a Web link with it filled in.
         "PASSWORD_RESET_EMAIL" => (["displayName", "code", "actionUrl", "expiresAt"], ["code", "actionUrl", "expiresAt"]),
-        "ASSOCIATION_ADMIN_WELCOME_EMAIL" or "ACCOUNT_HANDOVER_EMAIL" => (["displayName", "temporaryPassword", "actionUrl"], ["temporaryPassword", "actionUrl"]),
+        "ASSOCIATION_ADMIN_WELCOME_EMAIL" or "ACCOUNT_HANDOVER_EMAIL" or "MFA_RESET_EMAIL" => (["displayName", "temporaryPassword", "actionUrl"], ["temporaryPassword", "actionUrl"]),
         "ASSOCIATION_STAFF_WELCOME_EMAIL" => (["displayName", "temporaryPassword", "actionUrl", "roleName", "inviterDisplayName"], ["temporaryPassword", "actionUrl"]),
         // Businesses renew in the mobile app: the link is optional, kept for templates a platform admin edited earlier.
         "MEMBERSHIP_RENEWAL_REMINDER_EMAIL" => (["displayName", "actionUrl", "companyName", "expiresAt"], ["companyName", "expiresAt"]),
