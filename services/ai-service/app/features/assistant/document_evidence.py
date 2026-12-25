@@ -204,6 +204,31 @@ _MISSING_SOURCE = re.compile(
     r' (?:trong|ở) (?:các )?(?:tài liệu|nguồn)\b', re.I)
 
 
+def own_words(content, citations):
+    """The answer without what it copies from its sources: an English heading or title is the document's language, not the answer's."""
+    sources = [' '.join(citation.excerpt.split()).casefold() for citation in citations or ()]
+    if not sources:
+        return content
+
+    def copied(text):
+        text = ' '.join(text.split()).casefold().rstrip('.;')
+        return bool(text) and any(text in source for source in sources)
+    lines = []
+    for line in content.splitlines():
+        # “I. Record of Changes”: a short quotation is a name; a long one has to be in the source.
+        line = re.sub(r'“([^”\n]+)”', lambda match: '“”' if len(match[1]) <= 80 or copied(match[1]) else match[0], line)
+        line = re.sub(r'\(([^()\n]{12,})\)', lambda match: '' if copied(match[1]) else match[0], line)
+        line = re.sub(r'^\s*[-•*]\s+', '', line)
+        head, separator, value = line.partition(': ')
+        if copied(line):
+            continue
+        if separator and copied(value):
+            line = head + separator
+        lines.append(' '.join(part for part in re.split(r'(?<=[.!?])\s+(?=[A-Z])', line) if len(part.split()) < 4 or not copied(part)))
+    # An answer that is nothing but a copy still has to be in Vietnamese.
+    return '\n'.join(lines) if any(re.search(r'\w', line) for line in lines) else content
+
+
 def answer_material(value, quotes, *, label_sources=False):
     """Attach trusted document labels only after validating each factual section."""
     sections = json.loads(value)['sections']

@@ -8,6 +8,7 @@ from app.features.execution.advisory_support import normalized_text, validate_re
 from app.features.execution.schemas import ExecutionResult
 from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import is_vietnamese_prose, mostly_vietnamese
+from app.features.assistant.document_evidence import own_words
 from app.features.assistant.intent_router import explicit_sensitive_lookup
 from app.features.assistant.question_focus import expand_question
 from app.features.execution.grounded_execution import GroundedExecutionService, create_grounded_execution_service
@@ -53,7 +54,7 @@ class GroundedAssistantService:
             raise ExecutionError(ErrorCode.TIMEOUT) from None
         # Apply the current language policy to replays too; old saved answers
         # must not bypass it just because no new model execution was needed.
-        if result.status == "SUCCEEDED" and result.content and not mostly_vietnamese(result.content):
+        if result.status == "SUCCEEDED" and result.content and not mostly_vietnamese(own_words(result.content, result.citations)):
             raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
         # Publish only the validated, persisted answer.
         if on_delta is not None and result.status == "SUCCEEDED" and result.content and not result.duplicate:

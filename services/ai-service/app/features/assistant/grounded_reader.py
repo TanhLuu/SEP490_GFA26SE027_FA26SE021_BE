@@ -563,6 +563,8 @@ class ReaderValidator:
             text = f"Tài liệu chỉ có quy định sau: {above.rstrip(' .:')}. {case_wording(case)}"
         elif told and misread(case, unit, text) or meant and not text:
             text = case_wording(case)
+        text = without_own_sum(text, '\n'.join((self.question, *(p.text for p in self.passages))))
+        text = text and own_contact(self.question, text, self.passages)
         if text and (not _asked_kind(self.question, text) or another_person(self.question, text, self.passages)):
             text = ''
         if text and _YES_NO.search(' '.join(words(self.question))) and len(words(text)) < 3:
@@ -673,7 +675,7 @@ def another_person(question, text, passages):
     people = lambda text: [name.group() for name in _NAME.finditer(text) if all(word[0].isupper() for word in name.group().split())
                            and not text[name.start() - 1:name.start()].isalpha()]
     listed = {value.strip() for _, line in table_rows(passages) for label, _, value in (cell.partition(': ') for cell in line.split(' | '))
-              if (person := _person(label, value)) and named_person(question, person)}
+              if (person := person_words(label, value)) and named_person(question, person)}
     asked = listed or {name for name in people(question) if any(name in sentence for sentence in sentences)}
     details = lambda text: evidence_numbers(text) | set(re.findall(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+', text.casefold()))
     figures = details(text) - details(question)
@@ -686,6 +688,56 @@ def another_person(question, text, passages):
 
 _PERSON_ASKED = re.compile(r'^(?:(?:[ÔôBbAaCcEe]\w{1,3})\s+)?((?:[A-ZĐÀ-Ỹ][^\W\d_]+)(?:\s[A-ZĐÀ-Ỹ][^\W\d_]+)+)\s+'
                            r'(?:làm|trực|có mặt|sinh|nghỉ|bao nhiêu|mấy|nhận|lương)\b')
+
+
+_EMAIL = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
+_PHONE = re.compile(r'(?<![\w.])\+?\d(?:[ .-]?\d){7,}')
+
+
+_AMOUNT = re.compile(r'(\d+(?:[.,]\d+)*)\s*(tỷ|tỉ|triệu|nghìn|ngàn|k(?=\W|$)|đồng|đ(?=\W|$)|vnđ|vnd|usd)', re.I)
+_ASIDE = re.compile(r'\s*\((?=[^()]*\d)[^()]*\)|\s*,\s*(?:tức là|tức|tương đương(?: với)?|nghĩa là|khoảng)\s[^.;()]*(?=[.;]|$)')
+
+
+def _amounts(text):
+    """Sums of money as numbers: "58 triệu" and "58.000.000 đồng" are the same."""
+    scale = {'tỷ': 1e9, 'tỉ': 1e9, 'triệu': 1e6, 'nghìn': 1e3, 'ngàn': 1e3, 'k': 1e3}
+    found = set()
+    for figure_text, unit in _AMOUNT.findall(text):
+        whole = re.fullmatch(r'\d{1,3}(?:[.,]\d{3})+', figure_text)
+        value = float(re.sub(r'[.,]', '', figure_text) if whole else figure_text.replace(',', '.') if figure_text.count(',') + figure_text.count('.') < 2 else 0)
+        found.add(round(value * scale.get(unit.casefold(), 1), 2))
+    return found
+
+
+def without_own_sum(text, known):
+    """"Tiền cọc là 02 tháng tiền thuê (24 triệu đồng)": the aside is the model's own arithmetic, and wrong."""
+    given = _amounts(known)
+    kept = _ASIDE.sub(lambda aside: '' if _amounts(aside[0]) - given else aside[0], text)
+    return kept if re.search(r'\d', kept) else text
+
+
+def own_contact(question, text, passages):
+    """The answer with every address as the document writes it, '' when a contact is made up or belongs to somebody else.
+
+    "email Sơn" was answered with the address of the row above, and "Email của Sơn" with a letter missing.
+    """
+    read = lambda text: {found.casefold() for found in _EMAIL.findall(text)} | {re.sub(r'\D', '', found) for found in _PHONE.findall(text)}
+    source = '\n'.join(p.text for p in passages)
+    written = {found.casefold(): found for found in _EMAIL.findall(source)}
+    for given in {found for found in _EMAIL.findall(text) if found.casefold() not in written and found not in question}:
+        close = [found for key, found in written.items() if SequenceMatcher(None, key, given.casefold()).ratio() >= .9]
+        if len(close) != 1:
+            return ''
+        text = text.replace(given, close[0])
+    told = read(text) - read(question)
+    if not told:
+        return text
+    asked, split = set(spelled(question)(question)), spelled(question)
+    rows = [(person, read(line)) for _, line in table_rows(passages) for cell in line.split(' | ')
+            if (person := person_words(*cell.partition(': ')[::2]))]
+    own = [contacts for person, contacts in rows if set(split(person[-1])) <= asked]
+    others = set().union(*(contacts for _, contacts in rows)) - set().union(*own)
+    return '' if own and told & others else text
 
 
 def not_about_person(question, text, passages):
@@ -798,7 +850,7 @@ TITLE_WORDS = frozenset('ong ba anh chi co thay chu bac em ban mr ms mrs dr'.spl
 _AFTER_NAME = frozenset('khong ko k a ha nhi dung phai'.split())
 
 
-def _person(label, value):
+def person_words(label, value):
     """The words of a personal name, () for anything else."""
     name = re.findall(r'[^\W_]+', re.sub('^' + _TITLE, '', value, flags=re.I))
     return tuple(name) if 2 <= len(name) <= 6 and all(word[0].isupper() and not re.search(r'\d', word) for word in name) and (
@@ -860,7 +912,7 @@ def named_row(question, rows):
         total = 0
         for cell in line.split(' | '):
             label, separator, value = cell.partition(': ')
-            written, person = split(value), _person(label, value)
+            written, person = split(value), person_words(label, value)
             if not separator:
                 continue
             if person:

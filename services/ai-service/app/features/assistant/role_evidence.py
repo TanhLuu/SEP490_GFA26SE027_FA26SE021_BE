@@ -12,7 +12,7 @@ from app.features.assistant.table_evidence import _table_rows, fold
 
 # Names of one role in Vietnamese and English documents. The first one is shown to the member.
 _ROLES = tuple(tuple(line.split(', ')) for line in (
-    'trưởng nhóm, nhóm trưởng, người đứng đầu nhóm, người lãnh đạo nhóm, leader, team leader, group leader, project leader, team lead',
+    'trưởng nhóm, nhóm trưởng, người đứng đầu nhóm, người lãnh đạo nhóm, người quản lý nhóm, người phụ trách nhóm, người điều hành nhóm, người dẫn dắt nhóm, leader, team leader, group leader, project leader, team lead',
     'phó nhóm, nhóm phó, phó trưởng nhóm, deputy leader, vice leader, co leader',
     'thành viên, member, team member, group member',
     'người hướng dẫn, giảng viên hướng dẫn, giáo viên hướng dẫn, thầy hướng dẫn, cô hướng dẫn, thầy cô hướng dẫn, supervisor, academic supervisor, instructor',
@@ -127,10 +127,11 @@ def _people(hits):
         name = [i for i, label in enumerate(labels) if label in _NAME_LABELS]
         role = [i for i, label in enumerate(labels) if label in _ROLE_LABELS]
         # The citation is one contiguous piece of the row and never shows the contact details beside it.
-        if len(name) == len(role) == 1 and abs(name[0] - role[0]) == 1:
+        if len(name) == len(role) == 1:
             person, title = row.cells[name[0]][1].strip(), row.cells[role[0]][1].strip()
             if 0 < len(person) <= 80 and 0 < len(title) <= 80 and person != '[trống]' != title:
-                yield person, title, row, min(name[0], role[0])
+                # With other columns between the two, the cell with the name alone is cited (written as -1 - its place).
+                yield person, title, row, min(name[0], role[0]) if abs(name[0] - role[0]) == 1 else -1 - name[0]
 
 
 def _keys(title):
@@ -153,7 +154,7 @@ def _shown(title):
 
 
 def _quote(row, start):
-    return EvidenceQuote(row.hit, ' | '.join(row.parts[start:start + 2]))
+    return EvidenceQuote(row.hit, ' | '.join(row.parts[start:start + 2]) if start >= 0 else row.parts[-1 - start])
 
 
 def _absent(names, people, text):
@@ -188,6 +189,25 @@ def another_post(hits, question, answer):
     return bool(named) and all(
         not _holds(names, title) and all(isinstance(key, int) for key in _keys(title)) and text.count(f' {person} ') <= rows.count(person)
         for person, title in named)
+
+
+def right_posts(hits, answer):
+    """"Nguyễn Văn Bình, Giám đốc" for the "Supervisor" of the list: a post the model made up is replaced by the one in the row."""
+    titles = {}
+    for person, title, _, _ in _people(hits):
+        titles.setdefault(person, set()).add(title)
+    names = sorted(titles, key=len, reverse=True)
+    if not names:
+        return answer
+    posts = '|'.join(sorted((re.escape(name) for names in _ROLES for name in names if len(name) > 2), key=len, reverse=True))
+    said = re.compile(rf"(?P<name>{'|'.join(map(re.escape, names))})(?P<between>\s*(?:[,:(–-]|là)\s*(?:một )?)(?P<post>{posts})(?![^\W_])", re.I)
+
+    def corrected(match):
+        own = titles.get(match['name'], ())
+        if len(own) != 1 or _holds((fold(match['post']),), next(iter(own))):
+            return match[0]
+        return f"{match['name']}{match['between']}{_shown(next(iter(own)))}"
+    return said.sub(corrected, answer)
 
 
 def role_sections(hits, question):

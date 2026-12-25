@@ -30,6 +30,10 @@ _CONTACT_FACT = re.compile(r'\b(?:dau moi|lien he|lien lac|dia chi|dien thoai|em
 class SectionClarification(Exception):
     message = 'Có nhiều mục phù hợp. Bạn vui lòng ghi rõ số điều, chương hoặc tên tài liệu cần hỏi.'
 
+    def __init__(self, message=None):
+        self.message = message or self.message
+        super().__init__(self.message)
+
 
 @dataclass(frozen=True)
 class SectionRequest:
