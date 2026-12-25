@@ -11,7 +11,7 @@ Two independent Redis instances are configured in `deploy/docker-compose.redis.y
 
 | Instance | Purpose | Memory policy | Persistence |
 |---|---|---|---|
-| cache | Disposable DTOs, AI responses/query vectors/history/ranking | allkeys-lru | disabled |
+| cache | Disposable DTOs, AI query vectors/history/ranking | allkeys-lru | disabled |
 | control | Generation markers, distributed abuse counters, SignalR channels/metrics | noeviction | AOF every second |
 
 Logical Redis databases are not memory/eviction isolation. Do not put control keys on an
@@ -28,7 +28,6 @@ from their authorized APIs. Backplane is isolated by environment and application
 | Service | Data | Default retention |
 |---|---|---|
 | AI | query embedding batches, bound to live selected model/package | existing query-cache setting, 300 seconds |
-| AI | shared answers, verified against current source manifest and durable row revision/expiry | existing SA policy; synthesis remains capped at 600 seconds |
 | AI | recent history snapshot after ownership/lifecycle + DB message count check | 300 seconds |
 | AI | ranking payload, current candidate/unit/model manifest + exclusions | 120 seconds |
 | B2B | measurement unit read DTOs after live role checks | 120 seconds |
@@ -37,7 +36,8 @@ from their authorized APIs. Backplane is isolated by environment and application
 | Community | public event/article landing display | 30 seconds |
 | Billing | SA association revenue report DTO, after live SA authorization | 15 seconds |
 | Insights | scoped report DTO, after live permissions | 30 seconds |
-| IAM/Gateway/Notification | enabled distributed abuse counters; no RBAC/session acceptance cache | existing policy windows |
+| IAM | login-session validity (account, security stamp, idle time, device); never roles or permissions | 30 seconds |
+| IAM/Gateway/Notification | enabled distributed abuse counters | existing policy windows |
 | B2B/Notification | optional SignalR backplane | transient Pub/Sub |
 
 Web/Mobile keep existing API/SSE/SignalR behavior; neither stores Redis credentials or
@@ -62,22 +62,26 @@ Writes committed while Redis control is unreachable are counted, not lost: the f
 Redis recovers rotates the generation before reading any entry, so this instance never serves a
 pre-outage value for data it changed. Other instances keep the TTL bound described below.
 
+IAM login sessions use their own generation. Every write to an account, credential, security stamp,
+session or device replaces it before and after the commit, so logout, revocation, a password change
+or an account lock applies to the next request. If Redis misses such a write, this IAM instance
+ignores cached sessions and reads PostgreSQL until a new generation is stored. With several IAM
+instances, one that did not see the write is bounded by the 30-second TTL.
+
 If a process crashes after DB commit before invalidation, or control Redis is unavailable,
 .NET DTOs have bounded staleness up to the configured TTL. Live authorization still runs on
 every request; registration capacity/payment/check-in decisions never use these DTOs. Public
 scheduled starts/ends and time-dependent pricing may also be reflected up to that TTL later.
 Do not use display-cache DTOs for purchase price acceptance or entitlement admission.
 
-AI checks current source/model manifests, allowed document sets and authoritative shared-answer
-row expiry/revision. Redis cache is a hot payload layer, not a replacement for these guards.
+AI checks current source/model manifests and allowed document sets. Redis cache is a hot payload layer, not a replacement for these guards.
 Document purge rotates the tenant generation and removes tenant payload keys from Redis after
 removing authoritative rows. Redis cleanup failure is reported as retryable deletion failure.
 Writers check generation before/after publication. Manual cache reset is logical invalidation;
 old generation bytes expire by TTL. Durable tombstones remain in PostgreSQL. Existing PG advisory locks and
-transaction guards continue to serialize conversation turns and shared-answer creation.
+transaction guards continue to serialize conversation turns.
 
-No semantic/approximate answer sharing is added. Personal tool outputs and follow-up answers
-do not become shared public facts. Existing token budget policy remains in force on misses.
+Assistant answers are never shared or reused between members. Existing token budget policy remains in force on misses.
 Cache hits avoid the provider call, but still have authorization/DB/network cost. Redis does
 not accelerate an uncached LLM generation or guarantee reasoning accuracy.
 
@@ -117,11 +121,15 @@ Configure session affinity when required by the chosen SignalR transport/load-ba
 - `Redis:Cache:Enabled`, `Redis:Control:Enabled`: defaults false.
 - `Redis:Cache:Connection`, `Redis:Control:Connection`: never logged/returned.
 - `Redis:RateLimits:Enabled`, `Redis:SignalR:Enabled`: independently opt-in.
+- `Redis:Sessions:Enabled` (IAM only, needs control Redis), `Redis:Sessions:Seconds` (1..300, default 30).
 - `Redis:KeyPrefix` (default bizconnect), `Redis:TimeoutMilliseconds` (50..3000, default 500).
 - `Redis:AllowInsecure`: explicit protected-private-network opt-in for Production without TLS.
 - `Redis:Cache:Durations:<feature>`: 0 disables an individual read cache; max 3600 seconds.
   Features: `measurement-units`, `industries`, `document-types`, `public-landing`, `public-events`,
-  `public-plans`, `tenant-sites`, `revenue-reports`, `reports`.
+  `public-articles`, `public-plans`, `tenant-sites`, `revenue-reports`, `reports`.
+
+The demo server (`deploy/compose.server.yml`) enables sessions for IAM and read caches for Company
+Membership and Community Event only. Set those `Enabled` values to `"false"` to turn them off.
 
 Python AI:
 
@@ -129,8 +137,7 @@ Python AI:
 - `AI_REDIS_KEY_PREFIX`, `AI_REDIS_TIMEOUT_SECONDS` (default .25), `AI_REDIS_ALLOW_INSECURE`.
 - `AI_REDIS_FAILURE_COOLDOWN_SECONDS` (default 5), `AI_REDIS_MAX_VALUE_BYTES` (default 524288).
 - `AI_REDIS_HISTORY_SECONDS` (0..3600), `AI_REDIS_MATCHING_SECONDS` (0..3600).
-- Existing SA usage policy still owns answer reuse enable/retention; provider credentials,
-  connection endpoints and memory/eviction settings are deployment-owned.
+- Provider credentials, connection endpoints and memory/eviction settings are deployment-owned.
 
 ## Monitoring and failure behavior
 
@@ -150,8 +157,7 @@ cooldown ends exactly one request probes Redis; the others keep using the source
 succeeds or fails, so a long outage does not add a timeout to every request every 5 seconds. Writes
 during the cooldown do not wait for Redis. Concurrent misses of the same .NET entry share one
 source load per process (each caller receives its own copy), so a cold or unreachable cache does
-not multiply database work. AI answers are additionally serialized by PostgreSQL advisory locks and
-shared-answer rows, so the AI cache does not coalesce in process. Source/business errors are never
+not multiply database work. The AI cache does not coalesce in process. Source/business errors are never
 swallowed as cache misses. Enabled distributed rate counters fall back to per-instance windows
 (`RATE_LIMITED`, 429, Retry-After) while control is unreachable. Existing local limiters remain
 additional per-process protection. AI readiness stays 200 when DB is ready but cache is degraded;
