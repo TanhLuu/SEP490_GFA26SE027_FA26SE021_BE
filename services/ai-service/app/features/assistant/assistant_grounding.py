@@ -13,7 +13,7 @@ from collections import Counter
 from app.core.vietnamese_policy import DOCUMENT_CODE
 
 
-ANSWER_REVISION = "document-only-rag-20261223-v132"
+ANSWER_REVISION = "document-only-rag-20261225-v134"
 _FILLER = frozenset((
     "toi ban cho hay la cua ve va co khong bao nhieu khi nao theo trong duoc de cac nhung mot nay do thi ra sao "
     "giup can moi nam mau luc may the tu den nhu gi biet xin vui long noi dung thong tin cu the"

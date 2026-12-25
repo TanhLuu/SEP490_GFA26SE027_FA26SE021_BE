@@ -146,6 +146,13 @@ def match_sections(request, outline):
     return tuple(dict.fromkeys(scopes))
 
 
+def names_section(question, hits):
+    """"Điều 12", or a heading of these documents. "Điều kiện gia nhập là gì" and "còn mức phạt thì sao" name neither."""
+    lookup = section_request(question)
+    return bool(lookup and (lookup.numbered or match_sections(lookup, headings(
+        dict(document_id=hit.document_id, title=hit.title, header=hit.content.split('\n', 1)[0]) for hit in hits))))
+
+
 def numbered_outline_covers(outline, documents, numbers):
     """Only infer a missing heading when the selected files expose its outline level."""
     if not numbers or not documents:

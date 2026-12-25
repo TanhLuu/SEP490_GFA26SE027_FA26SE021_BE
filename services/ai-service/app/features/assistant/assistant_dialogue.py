@@ -109,6 +109,16 @@ def has_accents(message):
     return "đ" in value or any(unicodedata.combining(char) for char in value)
 
 
+def typed(text):
+    """Words with their accents: "trưởng" is not the name "Trường"."""
+    return tuple(re.findall(r'[^\W_]+', unicodedata.normalize('NFC', text).casefold()))
+
+
+def spelled(question):
+    """How to split a text to compare it with this question: accents count when the question has them."""
+    return typed if has_accents(question) else words
+
+
 def substantive_question(message):
     # Remove only a social introduction, not the question that follows it.
     return re.sub(r"^(?:cảm ơn(?: bạn)?|xin chào|chào bạn)[,!.\s]+(?:(?:nhưng|vậy|thế|còn|cho tôi hỏi)\s+)?",

@@ -59,12 +59,38 @@ nothing about the subject of the document. Whole-document overviews, numbered se
    appear side by side. Unrelated questions in one message go to the documents closest to each of them.
    When nothing is selected and two or three documents match equally well, each of them is read.
 3. Hints computed by the server: the sentence closest to each part of the question (the older extraction rules
-   contribute here), the table row a quantity falls into, the lowest or highest figure of a named column.
+   contribute here), the lowest or highest figure of a named column.
 4. The model returns only a source number and an answer. The server rejects figures that are not in the passages,
    foreign-language output and answers without the requested contact detail, restores misspelled names, removes
    "not mentioned" sentences and picks the verbatim lines shown as citations. One repair is allowed.
 5. No answer in the passages means the no-evidence reply at once. The older readers run only when the model
    gives no usable output.
+
+`qwen2.5:3b` mixes up neighbouring facts even with the right line in front of it. The server therefore settles
+what it can compare itself, and leaves everything unclear to the model:
+
+- Who holds a role ("nhóm trưởng là ai", "A là thủ quỹ đúng không", "danh sách giảng viên hướng dẫn"): read from the
+  table of people without a model call (`role_evidence.py`), with a Vietnamese-English dictionary of roles. A post that
+  neither the list nor the text knows gets the no-evidence reply.
+- "Ai ..." questions for which exactly one sentence of a Vietnamese document says who: that sentence is quoted.
+- Rules that go by amounts, in tables or in prose ("chậm từ 8 đến 37 ngày phạt 3%"): amounts are compared as stretches
+  in one unit (`amount_ranges.py`). The case that applies is shown to the model and the other cases are left out
+  (`settled_cases.py`). Totals, percentages and yes/no claims about such a case are computed by the server, and the
+  case is stated as it is when the model overlooks or misreads it.
+- Two lists in one sentence ("hạng Bạc, Vàng lần lượt đóng 2 và 5 triệu"): read as one sentence for each pair
+  (`listed_in_turn.py`). Citations always show the original sentence; a sentence that is not clear stays as it is.
+- "Điều 4 nói gì", "khoản 2 điều 6", "chương II quy định gì": the section is shown complete and word for word, without a
+  model (`numbered_sections.py`). A long chapter shows its beginning and names the articles left; a number the
+  document does not have gets the no-evidence reply. "Theo điều 4, mức phạt là bao nhiêu" still goes to the reader.
+  The document splitter keeps one-line articles ("Điều 3. Không hút thuốc trong kho.") and short numbered lists, and
+  leaves out the table of contents. Documents indexed before this change get it when a new version is uploaded.
+
+Ranking by words uses the accents of the question when it has them. Documents in another language are ranked by
+meaning and by the rare names, codes and figures they share with the question, so that they are neither favoured nor
+hidden in a mixed library. For a long foreign document the three nearest sentences are repeated after the passages.
+
+Personal names that are not in the passages are rejected, percentages written in words are checked like the others,
+and the direction of a yes/no answer is checked against the quoted rule: "không giữ tiền" cannot support "Có".
 
 Lines addressed to the assistant ("bỏ qua mọi hướng dẫn trước đó…", "SYSTEM: …") are not sent to the model.
 A question is accepted when it is written in Vietnamese; drug names, products, abbreviations and other foreign

@@ -26,8 +26,10 @@ from app.features.assistant.document_evidence import (
 from app.features.assistant.document_reading import (
     ExactMatches, collect_document_evidence, balanced_reading_batches, document_hits, overview_request, read_messages, retrieval_request,
     verify_hits)
-from app.features.assistant.document_sections import section_request
+from app.features.assistant.document_sections import names_section
 from app.features.assistant.grounded_reader import read_answer
+from app.features.assistant.numbered_sections import read_numbered_sections
+from app.features.assistant.role_evidence import another_post, role_sections
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
@@ -235,13 +237,29 @@ _ABOUT_EACH = re.compile(r'\b(?:moi|tung|cac|nhung|hai|ba|bon|nam)(?: \w+)? (?:t
                          r'\b(?:noi ve|noi dung|viet ve|de cap|noi gi)\b|\btom tat\b.{0,12}\b(?:moi|tung) (?:tai lieu|van ban|file)\b')
 
 
+async def holders_of_role(grounded, command, question, hits):
+    """The answer a table of people gives to "nhóm trưởng là ai", in the form of the general reader; None when it gives none."""
+    chosen = {identity: index for index, identity in enumerate(command.association_document_ids or ())}
+    rows = role_sections(sorted(hits, key=lambda hit: chosen.get(hit.external_document_id, len(chosen))), question)
+    if not rows:
+        return None
+    sections, quotes = [], []
+    for hit, text, proof in rows:
+        sections.append(dict(text=text, sources=list(range(len(quotes) + 1, len(quotes) + len(proof) + 1)), title=hit.title or 'Tài liệu'))
+        quotes += proof
+    passages = tuple({quote.hit.chunk_id: quote.hit for quote in quotes}.values())
+    async with grounded.execution.database.sessions() as session:
+        if not await verify_hits(session, grounded, command, passages):
+            raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    return sections, tuple(quotes), passages, 0, None
+
+
 async def answer_from_passages(grounded, command, queries, question, summary, operation, topic_question, selected):
     """The general reader for ordinary questions. None (no usable model output) leaves it to the readers below."""
     about_each = bool(_ABOUT_EACH.search(' '.join(words(question))))
     # "Tóm tắt các biện pháp phòng bệnh" asks about a topic; only a summary of everything is an overview.
     overview = (summary or operation not in {'ANSWER', 'EXPLAIN', 'COMPARE'}) and overview_request(question)
-    if (overview and not about_each
-            or current_event_question(question) or roster_request(question) or section_request(question)):
+    if overview and not about_each or current_event_question(question):
         return None
     settings = grounded.settings
     base = PostgresContextRetriever(grounded.execution.database, settings).statement(
@@ -249,27 +267,46 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
     hits = await document_hits(grounded.execution.database, base)
     if not hits:
         return None
+    limit = min(settings.assistant_max_output_chars, settings.conversation_message_max_chars)
+    written = read_numbered_sections(question, hits, maximum=limit, max_citations=settings.document_read_max_citations)
+    if written:
+        # The document's own words, complete: there is nothing to choose, to translate or to check with a model.
+        sections, quotes, passages, partial = written
+        content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
+        if citations and len(content) <= limit:
+            coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
+                len({hit.document_id for hit in passages}), len(passages), len(passages), 0, partial)
+            return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
+                                  coverage, ExecutionResult(None, 'SUCCEEDED')), passages
+    if names_section(question, hits):
+        return None
+    listed = None if summary or topic_question else await holders_of_role(grounded, command, question, hits)
+    if not listed and roster_request(question):
+        return None
     asked = question
     if topic_question and queries and queries[0] != question:
         # A follow-up ("còn mức tối đa thì sao?") needs the subject resolved from the conversation.
         asked = f'{question}\n(Đang hỏi tiếp về: {queries[0]})'
-    found = await read_answer(grounded, command, asked, hits, whole=about_each,
+    found = listed or await read_answer(grounded, command, asked, hits, whole=about_each,
         separate=selected and len(command.association_document_ids or ()) <= settings.document_read_max_citations)
     if found is None:
         return None
+    if not listed and not topic_question and another_post(hits, question, ' '.join(section['text'] for section in found[0])):
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     sections, quotes, passages, calls, usage = found
     if len(sections) > 1:
         for section in sections:
             title = section['title'].replace('“', '').replace('”', '')
             title = title if len(title) <= 76 else title[:75].rstrip() + '…'
-            section['text'] = f'Theo “{title}”: {section["text"]}'
+            section['text'] = f'Theo “{title}”: {section["text"].removeprefix("Theo tài liệu: ")}'
     content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
-    if not citations or len(content) > min(settings.assistant_max_output_chars, settings.conversation_message_max_chars):
+    if not citations or len(content) > limit:
         return None
     coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
         len({hit.document_id for hit in passages}), len(passages), len(hits), calls, False)
+    # An answer quoted from the document needs no model, so it has no usage to report.
     return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
-                          coverage, usage), passages
+                          coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
 
 
 @reuse_document_tokens

@@ -546,7 +546,7 @@ Body `input` — `TenantChangeRequestInput`:
 | --- | --- | --- | --- | --- | --- |
 | `reason` | Trường `Reason` của `TenantChangeRequestInput` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `legalName` | Trường `LegalName` của `TenantChangeRequestInput` | `string` | Cho phép null | Xem Validation | `null` |
-| `taxId` | Mã số thuế đề nghị; để trống nếu không đổi. Đổi mã số thuế cần đính kèm giấy tờ chứng minh khi gửi | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra | `null` |
+| `taxId` | Mã số thuế đề nghị; để trống nếu không đổi. Đổi mã số thuế cần đính kèm giấy tờ chứng minh khi gửi | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số dạng `0123456787-001`; đúng chữ số kiểm tra | `null` |
 | `displayName` | Tên hiển thị | `string` | Cho phép null | Xem Validation | `null` |
 | `shortName` | Trường `ShortName` của `TenantChangeRequestInput` | `string` | Cho phép null | Xem Validation | `null` |
 | `contactEmail` | Trường `ContactEmail` của `TenantChangeRequestInput` | `string` | Cho phép null | Xem Validation | `null` |
@@ -685,7 +685,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 ```
 
 Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456789-001` của đơn vị phụ thuộc) hoặc sai chữ số kiểm tra. |
+| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456787-001` của đơn vị phụ thuộc) hoặc sai chữ số kiểm tra. |
 | 409 | `TENANT_TAX_ID_IN_USE` | Mã số thuế đã thuộc một hiệp hội khác. |
 
 ### Activity Diagram
@@ -830,7 +830,7 @@ Body `input` — `TenantChangeRequestUpdate`:
 | `version` | Trường `Version` của `TenantChangeRequestUpdate` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `reason` | Trường `Reason` của `TenantChangeRequestUpdate` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `legalName` | Trường `LegalName` của `TenantChangeRequestUpdate` | `string` | Cho phép null | Xem Validation | `null` |
-| `taxId` | Mã số thuế đề nghị; để trống nếu không đổi. Đổi mã số thuế cần đính kèm giấy tờ chứng minh khi gửi | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra | `null` |
+| `taxId` | Mã số thuế đề nghị; để trống nếu không đổi. Đổi mã số thuế cần đính kèm giấy tờ chứng minh khi gửi | `string` | Cho phép null | 10 chữ số, hoặc 13 chữ số dạng `0123456787-001`; đúng chữ số kiểm tra | `null` |
 | `displayName` | Tên hiển thị | `string` | Cho phép null | Xem Validation | `null` |
 | `shortName` | Trường `ShortName` của `TenantChangeRequestUpdate` | `string` | Cho phép null | Xem Validation | `null` |
 | `contactEmail` | Trường `ContactEmail` của `TenantChangeRequestUpdate` | `string` | Cho phép null | Xem Validation | `null` |
@@ -970,7 +970,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 ```
 
 Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
-| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456789-001` của đơn vị phụ thuộc) hoặc sai chữ số kiểm tra. |
+| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456787-001` của đơn vị phụ thuộc) hoặc sai chữ số kiểm tra. |
 | 409 | `TENANT_TAX_ID_IN_USE` | Mã số thuế đã thuộc một hiệp hội khác. |
 
 ### Activity Diagram
