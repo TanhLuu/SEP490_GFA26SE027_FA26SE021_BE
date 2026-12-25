@@ -241,8 +241,8 @@ def portable_config(bundle,configs,cert_password,infrastructure=None):
                     'Kestrel:Endpoints:Https:Certificate:Password':cert_password,'SSL_CERT_FILE':'/run/demo-keys/files/demo-ca.pem',
                     'DevelopmentSeed:Enabled':'false','BootstrapSuperAdmin:Enabled':'false','ReferenceSeed:Enabled':'false',
                     'IntegrationRetention:Enabled':'false',
-                    'Redis:Cache:ConnectionString':f'redis-cache:6379,password={cache}',
-                    'Redis:Control:ConnectionString':f'redis-control:6379,password={control}',
+                    'Redis:Cache:Connection':f'redis-cache:6379,password={cache}',
+                    'Redis:Control:Connection':f'redis-control:6379,password={control}',
                     'Observability:Enabled':'true','Observability:MetricsEndpoint':'http://prometheus:9090/api/v1/otlp/v1/metrics',
                     'Observability:AllowDevelopmentHttp':'true'})
         for k in list(cfg):

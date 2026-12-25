@@ -6,6 +6,6 @@ Hỏi đáp hội thoại dùng model hiện có và prompt v5, kết hợp ch�
 
 `AI_ASSISTANT_TEMPERATURE=0` là mặc định cho sinh câu trả lời hỏi đáp, cả HTTP và SSE, bao gồm failover. Giá trị nằm trong khoảng 0–1; cấu hình JSON null bỏ tham số cho provider không hỗ trợ. Embedding và các capability khác không thay đổi cách lấy mẫu. Temperature thấp làm kết quả ổn định hơn, không bảo đảm kết quả đúng.
 
-Cache phụ thuộc `ANSWER_REVISION` cùng temperature, prompt, model, gói, tenant và manifest tài liệu. Khi đổi cách chọn bằng chứng hoặc quy tắc trả lời, tăng revision để tránh dùng câu trả lời cũ. Không lưu nội dung đầy đủ của đoạn nguồn vào metadata execution ngoài các trường đã có; `evidence_passages` chỉ tồn tại trong bộ nhớ xử lý.
+Câu trả lời không dùng chung giữa các hội viên và không lưu lại để dùng cho lần hỏi sau: mỗi câu hỏi đều đọc lại tài liệu. Không lưu nội dung đầy đủ của đoạn nguồn vào metadata execution ngoài các trường đã có; `evidence_passages` chỉ tồn tại trong bộ nhớ xử lý.
 
 Các kiểm tra hồi quy chính ở `tests/test_assistant_grounding.py`; dữ liệu giả lập dùng tên và số liệu khác nhau để kiểm tra giá, điều kiện, hạn nộp, gia hạn, thiếu thông tin, trạng thái thực tế và xung đột. Kiểm thử tự động theo regex không được công bố là tỷ lệ đúng ngữ nghĩa hoặc cam kết cho mọi tài liệu.

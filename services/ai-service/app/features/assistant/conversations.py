@@ -5,12 +5,12 @@ import json
 import logging
 import re
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.db.base import utc_now
@@ -21,9 +21,7 @@ from app.features.execution.schemas import ExecutionResult, Message
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.execution.output_validation import AssistantOutputValidator
 from app.features.execution.output_validation import evidence_numbers
-from app.features.assistant.assistant_cache import AssistantAnswerCache, CachedAnswer, absence_answer, source_backed_answer
-from app.features.assistant.assistant_evidence import output_token_limit, independent_question, needs_previous_context
-from app.features.assistant.assistant_dialogue import has_accents
+from app.features.assistant.assistant_evidence import output_token_limit, needs_previous_context
 from app.features.entitlement.service import require_entitlement
 from app.db.tenant_lock import lock_tenant
 from app.features.assistant.assistant_turn import (_clip, role_question,
@@ -60,6 +58,21 @@ def lock_key(identity):
     # Fixed cross-replica 64-bit key; a hash collision only serializes unrelated
     # conversations, never grants access. No Python process-randomized hash().
     return int.from_bytes(hashlib.sha256(identity.bytes).digest()[:8], "big", signed=True)
+
+
+@dataclass(frozen=True)
+class PreparedAnswer:
+    """An answer built from the evidence, ready to be written to the conversation."""
+    content: str
+    citations: tuple = ()
+    context_fingerprint: str | None = None
+    retrieved_chunk_count: int | None = 0
+
+
+async def erase_conversation(session, identity):
+    """Deletes the messages first: the foreign key keeps a conversation that still has some."""
+    await session.execute(delete(AiConversationMessage).where(AiConversationMessage.conversation_id == identity))
+    await session.execute(delete(AiConversation).where(AiConversation.id == identity))
 
 
 class ConversationService:
@@ -109,8 +122,8 @@ class ConversationService:
                 raise ExecutionError(ErrorCode.CONVERSATION_EXPIRED)
         return conversation
 
-    async def reuse(self, request, subject, message, prompt, fingerprint, cached, expected_count=0, resolution_kind='EVIDENCE', verify_source=None, coverage=None):
-        """Records a cached or evidence-only answer and both messages in one commit, without calling the model.
+    async def record(self, request, subject, message, prompt, fingerprint, answer, expected_count=0, resolution_kind='EVIDENCE', verify_source=None, coverage=None):
+        """Records an evidence-only answer and both messages in one commit, without calling the model.
 
         Returns None when another turn landed first or the idempotency key was claimed meanwhile; the caller then takes
         the normal path, which resolves both cases."""
@@ -135,23 +148,23 @@ class ConversationService:
                 session.add(AiExecution(id=identity, tenant_id=request.tenant_id, capability=prompt.key,
                     correlation_id=request.correlation_id, idempotency_key=request.idempotency_key,
                     request_fingerprint=fingerprint if request.idempotency_key is not None else None,
-                    context_fingerprint=cached.context_fingerprint, retrieved_chunk_count=cached.retrieved_chunk_count,
+                    context_fingerprint=answer.context_fingerprint, retrieved_chunk_count=answer.retrieved_chunk_count,
                     prompt_key=prompt.key, prompt_version=prompt.version, status="SUCCEEDED", started_at=now,
                     completed_at=now,
                     resolution_kind=resolution_kind))
                 await session.flush()
                 if conversation is not None:
-                    for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", cached.content)):
+                    for offset, role, value in ((1, "USER", message), (2, "ASSISTANT", answer.content)):
                         session.add(AiConversationMessage(conversation_id=conversation.id, sequence_number=expected_count + offset,
                             role=role, content=value, content_sha256=hashlib.sha256(value.encode()).hexdigest(), execution_id=identity,
-                            citations=citation_records(cached.citations,cached.content,coverage=coverage) if role == "ASSISTANT" else []))
+                            citations=citation_records(answer.citations,answer.content,coverage=coverage) if role == "ASSISTANT" else []))
                     conversation.updated_at = now
         except IntegrityError:
             return None
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
-        return ExecutionResult(identity, "SUCCEEDED", content=cached.content, retrieved_chunk_count=cached.retrieved_chunk_count,
-            history_message_count_used=0, citations=cached.citations, read_coverage=coverage)
+        return ExecutionResult(identity, "SUCCEEDED", content=answer.content, retrieved_chunk_count=answer.retrieved_chunk_count,
+            history_message_count_used=0, citations=answer.citations, read_coverage=coverage)
 
     async def create(self, tenant, subject, actor, expires_at=None):
         if self.database.sessions is None:
@@ -176,12 +189,19 @@ class ConversationService:
             raise ExecutionError(ErrorCode.PERSISTENCE_UNAVAILABLE) from None
 
     async def deactivate(self, identity, tenant, subject, actor):
+        """The member starts over: the conversation and its messages are deleted, not hidden.
+
+        One that is already gone (deleted while idle, see maintenance) is the wanted result, so it is no error. Somebody
+        else's conversation looks the same to the caller and stays untouched."""
         async with self.serialized(identity):
             async with self.database.sessions.begin() as session:
-                conversation = await self.owned(session, identity, tenant, subject, actor, usable=False, row_lock=True)
-                if conversation.is_active:
-                    conversation.is_active = False
-                    conversation.updated_at = utc_now()
+                try:
+                    await self.owned(session, identity, tenant, subject, actor, usable=False, row_lock=True)
+                except ExecutionError as error:
+                    if error.code != ErrorCode.CONVERSATION_NOT_FOUND:
+                        raise
+                    return
+                await erase_conversation(session, identity)
 
     async def answer(self, request, subject, message, grounded):
         if subject is None or request.external_actor_id is None:
@@ -221,7 +241,7 @@ class ConversationService:
                     raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_LIMIT_REACHED)
                 from app.features.assistant.conversation_history_cache import load_history
                 history = await load_history(self.database, self.settings, session, request, subject, count, True)
-            return await self._semantic_turn(request, subject, message, grounded,
+            return await self._semantic_run(request, subject, message, grounded,
                                              prompt, fingerprint, count, history)
 
     async def semantic_stateless(self, request, subject, message, grounded):
@@ -250,85 +270,18 @@ class ConversationService:
                     return ExecutionResult(old.id, old.status, duplicate=True,
                         error_code=old.error_code, no_evidence=old.resolution_kind == 'NO_EVIDENCE')
         return await self._semantic_run(request, subject, message, grounded, prompt,
-                                        fingerprint, 0, [], None, None)
+                                        fingerprint, 0, [])
 
-    async def _missing_turn(self, request, subject, message, prompt, fingerprint, count, verify_source=None):
+    async def _missing_turn(self, request, subject, message, prompt, fingerprint, count):
         notice = request.no_evidence_message if is_vietnamese_prose(request.no_evidence_message) else 'Chưa tìm thấy thông tin phù hợp trong tài liệu được phép đọc.'
         text = AssistantOutputValidator(self.settings.assistant_max_output_chars,allow_english=True).validate(notice)
-        result = await self.reuse(request, subject, message, prompt, fingerprint,
-            CachedAnswer(text, (), None, 0), expected_count=count, resolution_kind='NO_EVIDENCE', verify_source=verify_source)
+        result = await self.record(request, subject, message, prompt, fingerprint,
+            PreparedAnswer(text), expected_count=count, resolution_kind='NO_EVIDENCE')
         return replace(result, no_evidence=True) if result is not None else None
 
-    async def _semantic_turn(self, request, subject, message, grounded, prompt,
-                             fingerprint, count, history):
-        cache = AssistantAnswerCache(self.settings, self.database)
-        key = None
-        # Only a first turn can safely reuse an answer before semantic planning.
-        # Later terse requests can omit a subject without using a demonstrative.
-        if not history and independent_question(message) and cache.enabled:
-            async with self.database.sessions() as session:
-                key = await cache.fingerprint(session, request, message, prompt)
-        if key:
-            # A missing answer is never cached. Only callers already waiting on
-            # this exact first turn can share its check, not its text or execution.
-            pending = self.database.pending_document_checks
-            token = (key, message, request.retrieval_query)
-            signal = pending.get(token)
-            leader = signal is None
-            if leader:
-                signal = pending[token] = asyncio.get_running_loop().create_future()
-            try:
-                if not leader and await asyncio.shield(signal) and request.no_evidence_message:
-                    result = await self._missing_turn(request, subject, message, prompt, fingerprint, count,
-                        verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
-                    if result is not None:
-                        return result
-                # Followers can read committed answers concurrently. Only cache misses
-                # compete for the cross-worker generation lock. Revalidate before saving.
-                if not leader:
-                    reused = await self._reuse_cached(request, subject, message, prompt, fingerprint, count, cache, key)
-                    if reused is not None:
-                        return reused
-                shared_lock = UUID(bytes=hashlib.sha256(('answer:' + key).encode()).digest()[:16])
-                async with self.serialized(shared_lock, timeout=self.settings.document_workflow_timeout_seconds + 5):
-                    result = await self._semantic_run(request, subject, message, grounded, prompt,
-                                                      fingerprint, count, history, cache, key)
-                if leader:
-                    signal.set_result(result.no_evidence)
-                return result
-            finally:
-                if leader:
-                    pending.pop(token, None)
-                    if not signal.done():
-                        signal.set_result(False)
-        return await self._semantic_run(request, subject, message, grounded, prompt,
-                                        fingerprint, count, history, cache, None)
-
-    async def _reuse_cached(self, request, subject, message, prompt, fingerprint, count, cache, key):
-        cached = await cache.load(self.database, key, request.tenant_id, question=message)
-        if cached is None:
-            return None
-        result = await self.reuse(request, subject, message, prompt, fingerprint, cached,
-            expected_count=count, resolution_kind='CACHE', coverage=cached.coverage,
-            verify_source=lambda session: self._cache_still_current(cache, session, key, request, message, prompt))
-        return replace(result, history_message_count_used=0) if result is not None else None
-
     async def _semantic_run(self, request, subject, message, grounded, prompt,
-                            fingerprint, count, history, cache, key):
+                            fingerprint, count, history):
         command, history_count, _, state = planning_command(request, message, self.settings, history)
-        # Only independent questions receive a key. This cache contains
-        # document-only answers; social replies never publish here.
-        if key and not history:
-            async with self.database.sessions() as session:
-                if await cache.fingerprint(session, request, message, prompt) != key:
-                    key = None
-            if key:
-                reused = await self._reuse_cached(request, subject, message, prompt, fingerprint, count, cache, key)
-                if reused is not None:
-                    return reused
-        # A short request can omit its subject (e.g. a language switch). Do not
-        # load OR publish shared answers when this conversation has history.
-        if history: key=None
         # Keep bounded, source-backed discourse state for polite requests and
         # follow-ups. Fresh retrieval remains the only factual evidence.
         command,state=await planning_documents(grounded,request,command,state)
@@ -341,8 +294,8 @@ class ConversationService:
         about_person = await people_followup(grounded, request, message, history) if not context.get('pending_question') else None
         focused, clarification = (about_person, None) if about_person else await resolve_focus(grounded, request, expanded, history, context)
         if clarification:
-            result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
-                CachedAnswer(clarification, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')
+            result = await self.record(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
+                PreparedAnswer(clarification), expected_count=count, resolution_kind='EVIDENCE')
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(result, history_message_count_used=history_count)
@@ -475,22 +428,20 @@ class ConversationService:
             choices=document_choices(documents)
             text=('Tài liệu của lượt trước không còn trong các nguồn được phép đọc. Bạn muốn chọn tài liệu nào?\n'
                 if expired_reference else 'Bạn muốn tóm tắt tài liệu nào? Vui lòng chọn tên tài liệu:\n')+choices
-            result=await self.reuse(request,subject,message,reply_prompt('ASK_CLARIFICATION',None),fingerprint,
-                CachedAnswer(text,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
+            result=await self.record(request,subject,message,reply_prompt('ASK_CLARIFICATION',None),fingerprint,
+                PreparedAnswer(text),expected_count=count,resolution_kind='EVIDENCE')
             if result is None:raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result,planning,history_count),citations=(),retrieved_chunk_count=0)
         logging.getLogger(__name__).info('assistant_turn_planned mode=%s operation=%s documents=%s history_messages=%s',
             plan.mode,plan.operation,len(document_ids or ()),history_count)
-        if plan.mode != 'SEARCH_ASSOCIATION_DOCUMENTS':
-            key = None
         if not plan.queries:
             clarification_docs=([d for d in documents if d['document_id'] in explicit_choice]
                                 if explicit_choice else documents)
             fixed=scope_response(plan.mode,plan.social_act,documents=clarification_docs)
             if fixed is None:
                 raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
-            result=await self.reuse(request,subject,message,reply_prompt(plan.mode,plan.social_act),fingerprint,
-                CachedAnswer(fixed,(),None,0),expected_count=count,resolution_kind='EVIDENCE')
+            result=await self.record(request,subject,message,reply_prompt(plan.mode,plan.social_act),fingerprint,
+                PreparedAnswer(fixed),expected_count=count,resolution_kind='EVIDENCE')
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result,planning,history_count),retrieved_chunk_count=0,citations=())
@@ -532,8 +483,8 @@ class ConversationService:
                 topic_question=topic_question, search_hint=search_hint, recalled=recalled,
                 selected=bool(request.document_selection_ids))
         except SectionClarification as error:
-            result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
-                CachedAnswer(error.message, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')
+            result = await self.record(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
+                PreparedAnswer(error.message), expected_count=count, resolution_kind='EVIDENCE')
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return replace(turn_metadata(result, planning, history_count), citations=(), retrieved_chunk_count=0)
@@ -548,16 +499,12 @@ class ConversationService:
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return turn_metadata(result, planning, history_count)
-        result=await self.reuse(request,subject,message,prompt,fingerprint,
-            CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count),
+        result=await self.record(request,subject,message,prompt,fingerprint,
+            PreparedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count),
             expected_count=count,coverage=answer.coverage,
             verify_source=lambda session: verify_hits(session,grounded,command,source_hits))
         if result is None:
             raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
-        if cache is not None and not answer.coverage.partial:
-            await self._cache_answer(cache,key,request,message,prompt,
-                CachedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count,
-                    source_backed=source_backed_answer(answer.content,source_hits),question=message,coverage=answer.coverage))
         return replace(turn_metadata(result,answer.usage,history_count),read_coverage=answer.coverage)
 
     async def _understand(self, command, state, grounded):
@@ -599,27 +546,3 @@ class ConversationService:
             plan=fallback
             planning=ExecutionResult(invalid.execution_id,'FAILED',output_repaired=True)
         return plan, planning
-
-    async def _cache_answer(self, cache, key, request, message, prompt, answer):
-        if key is None or absence_answer(answer.content):
-            return
-        try:
-            async with self.database.sessions() as session:
-                current = await cache.fingerprint(session, request, message, prompt)
-            if current == key:
-                await cache.save(self.database, key, request.tenant_id, answer,
-                    verify=lambda session: cache.fingerprint(session, request, message, prompt))
-                if has_accents(message):
-                    # The same question typed without accents ("phi hoi vien bao nhieu") finds this answer.
-                    async with self.database.sessions() as session:
-                        alias = await cache.fingerprint(session, request, message, prompt, fold=True)
-                    if alias and alias != key:
-                        await cache.save(self.database, alias, request.tenant_id, answer, folded=True,
-                            verify=lambda session: cache.fingerprint(session, request, message, prompt, fold=True))
-        except SQLAlchemyError:
-            # Cache is optional; never turn an already committed successful turn into a failed request.
-            pass
-
-    @staticmethod
-    async def _cache_still_current(cache, session, key, request, message, prompt):
-        return await cache.fingerprint(session, request, message, prompt) == key

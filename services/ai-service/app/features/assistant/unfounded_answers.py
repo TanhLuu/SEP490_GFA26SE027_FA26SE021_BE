@@ -203,6 +203,10 @@ _SUBJECTS = tuple((re.compile(rf'\b(?:{asked})\b'), re.compile(rf'(?<!\w)(?:{wri
     ('muc luong|tien luong|luong (?:thang|bao nhieu)', r'lương|thù lao|thu nhập|phụ cấp|trợ cấp|salar|wages?\b|pay|paid|remunerat|stipend|compensat|earn'),
     ('dat coc|tien coc', r'cọc|deposit|ký quỹ|ký cược|đảm bảo|bảo đảm|advance|retainer|security'),
     ('hoan (?:tien|phi|hoc phi|hoi phi)|chinh sach hoan', r'hoàn (?!thành|toàn|cảnh|thiện|chỉnh|tất|hảo)|trả lại|lấy lại|nhận lại|bảo lưu|refund|reimburs|money back|repa|return|credit'),
+    # How long the contract runs. "Chậm quá 30 ngày thì chấm dứt" and "02 tháng tiền thuê" do not tell it.
+    ('thoi han (?:cua )?(?:thue|cho thue|hop dong|hieu luc)|hop dong (?:nay )?(?:co )?(?:thoi han|hieu luc|keo dai)|thue (?:trong )?bao lau',
+     r'thời hạn|thời gian|hiệu lực|kỳ hạn|niên hạn|kéo dài|vô hạn|(?:đến|tới) (?:hết |cuối )?(?:ngày|tháng|năm|\d)|(?:\d+|(?<!đồng )(?<!triệu )một|hai|ba|bốn|năm|sáu|mười)\)? (?:năm|tháng)(?! tiền)|(?:năm|tháng) kể từ'
+     r'|\bterms?\b|duration|period|expir|valid|effective|until|years?\b|months?\b|weeks?\b'),
 ))
 
 

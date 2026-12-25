@@ -6,9 +6,9 @@ flowchart TD
     N0 --> N1
     N2["Kiểm tra schema và phạm vi tenant nếu có"]
     N1 --> N2
-    N3["Ngừng cuộc hội thoại"]
+    N3["Xóa cuộc hội thoại"]
     N2 --> N3
-    N4["Tìm đúng chủ và cập nhật hiệu lực"]
+    N4["Tìm đúng chủ và xóa cùng tin nhắn"]
     N3 --> N4
     N5["Trả HTTP 200"]
     N4 --> N5

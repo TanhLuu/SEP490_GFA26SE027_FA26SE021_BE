@@ -24,6 +24,15 @@ x-quiet-logs: &quiet-logs
   - --Logging:LogLevel:Microsoft.AspNetCore=Warning
   - --Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command=Warning
   - --Logging:LogLevel:System.Net.Http.HttpClient=Warning
+# Services that use Redis; when it is down they read PostgreSQL. Its passwords come from the demo snapshot, which
+# names the connections Redis__*__ConnectionString while the services read Redis__*__Connection.
+x-redis: &redis
+  Redis__Control__Enabled: "true"
+  Redis__AllowInsecure: "true"   # Private Compose network only.
+x-redis-start: &redis-start |
+  export Redis__Cache__Connection="$${Redis__Cache__Connection:-$$Redis__Cache__ConnectionString}"
+  export Redis__Control__Connection="$${Redis__Control__Connection:-$$Redis__Control__ConnectionString}"
+  exec dotnet "$$0" "$$@"
 x-config: &config
   type: volume
   source: demo-config
@@ -122,11 +131,12 @@ services:
   iam-service:
     labels: *autoheal
     environment: !override
-      <<: *public-links
+      <<: [*public-links, *redis]
+      Redis__Sessions__Enabled: "true"
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
-    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.IAM.API.dll]
+    entrypoint: [bash, /run/demo-config/run, bash, -ec, *redis-start, BizConnect.IAM.API.dll]
     command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: iam-service}}
@@ -145,22 +155,25 @@ services:
   company-membership-service:
     labels: *autoheal
     environment: !override
-      <<: *public-links
+      <<: [*public-links, *redis]
+      Redis__Cache__Enabled: "true"
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-company-membership:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
-    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CompanyMembership.API.dll]
+    entrypoint: [bash, /run/demo-config/run, bash, -ec, *redis-start, BizConnect.CompanyMembership.API.dll]
     command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: company-membership-service}}
 
   community-event-service:
     labels: *autoheal
-    environment: !override {}
+    environment: !override
+      <<: *redis
+      Redis__Cache__Enabled: "true"
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-community-event:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
-    entrypoint: [bash, /run/demo-config/run, dotnet, BizConnect.CommunityEvent.API.dll]
+    entrypoint: [bash, /run/demo-config/run, bash, -ec, *redis-start, BizConnect.CommunityEvent.API.dll]
     command: *quiet-logs
     volumes:
       - {<<: *config, volume: {subpath: community-event-service}}
@@ -230,7 +243,6 @@ services:
       - AI_FLAG_CHAT_MODEL_CODE=${AI_FLAG_CHAT_MODEL_CODE:-}
       - AI_MODEL_CONTEXT_WINDOW_MAX=${OLLAMA_CONTEXT_LENGTH:-8192}
       - AI_QUESTION_MAX_CHARS=${AI_QUESTION_MAX_CHARS:-2000}
-      - AI_ANSWER_CACHE_SECONDS=${AI_ANSWER_CACHE_SECONDS:-86400}
       - uvicorn
       - app.main:create_app
       - --factory

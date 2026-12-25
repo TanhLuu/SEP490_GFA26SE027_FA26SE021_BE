@@ -17,12 +17,16 @@ public sealed record CachedSession(Guid AccountId, Guid Stamp, DateTimeOffset Id
 /// A cached entry counts only while the global generation it was cached under is current. Every write to the tables a
 /// validation reads (account, credential, security stamp, session, device) replaces the generation before and after it
 /// commits (<see cref="SessionStateInvalidation"/>), so a revocation takes effect on the next request. Redis unavailable:
-/// every request validates against PostgreSQL as before.</summary>
+/// every request validates against PostgreSQL as before, and a write it did not receive replaces the generation before
+/// any cached entry is trusted again.</summary>
 public sealed class SessionStateCache(RedisRuntime redis, IConfiguration config, ILogger<SessionStateCache> logger)
 {
     private const string Generation = "iam-session:generation";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly AsyncLocal<bool> activityOnly = new();
+    // Writes seen vs. writes covered by a generation Redis received. Starts uncovered: a previous process may have
+    // stopped between a commit and its invalidation.
+    private long writes = 1, covered;
     private readonly TimeSpan lifetime = TimeSpan.FromSeconds(Math.Clamp(config.GetValue("Redis:Sessions:Seconds", 30), 1, 300));
 
     public bool Enabled => redis.SessionsEnabled;
@@ -38,13 +42,15 @@ public sealed class SessionStateCache(RedisRuntime redis, IConfiguration config,
     public async Task<(CachedSession? Session, string? Generation)> ReadAsync(Guid session, CancellationToken ct)
     {
         if (!Enabled) return (null, null);
+        // Compared before reading, so an entry read before another request catches up is not trusted either.
+        var missed = Interlocked.Read(ref writes) != Interlocked.Read(ref covered);
         var values = await redis.StateGetAsync([Key(session), Generation], ct);
         if (values is null) return (null, null);
         var generation = values[1];
-        if (generation is null)
+        if (generation is null || missed)
         {
-            // First use, or the generation was lost: start a new one; nothing cached before it is trusted.
-            if (!await redis.StateBumpAsync(Generation, ct)) return (null, null);
+            // First use, a lost generation, or a write Redis missed: start a new one; nothing cached before it is trusted.
+            if (!await RotateAsync(ct)) return (null, null);
             return (null, (await redis.StateGetAsync([Generation], ct))?[0]);
         }
         if (values[0] is not { } raw) return (null, generation);
@@ -64,8 +70,19 @@ public sealed class SessionStateCache(RedisRuntime redis, IConfiguration config,
 
     public async Task InvalidateAsync(CancellationToken ct)
     {
-        if (Enabled && !await redis.StateBumpAsync(Generation, ct))
-            logger.LogWarning("Session cache invalidation did not reach Redis; cached sessions expire within {Seconds}s.", lifetime.TotalSeconds);
+        if (!Enabled) return;
+        Interlocked.Increment(ref writes);
+        if (!await RotateAsync(ct))
+            logger.LogWarning("Session cache invalidation did not reach Redis; cached sessions are ignored until it does.");
+    }
+
+    private async Task<bool> RotateAsync(CancellationToken ct)
+    {
+        var target = Interlocked.Read(ref writes);
+        if (!await redis.StateBumpAsync(Generation, ct)) return false;
+        long seen;
+        while ((seen = Interlocked.Read(ref covered)) < target && Interlocked.CompareExchange(ref covered, target, seen) != seen) { }
+        return true;
     }
 
     private sealed record Entry(string Generation, CachedSession Session);

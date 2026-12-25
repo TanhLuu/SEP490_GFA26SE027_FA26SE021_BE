@@ -24,9 +24,8 @@ from app.api.tenant_scope import request_tenant
 from app.api.middleware import InternalBodyLimitMiddleware
 from app.providers.capacity import ProviderCapacity
 from app.features.execution.execution_recovery import ExecutionRecovery
-from app.features.execution.maintenance import maintenance_loop
+from app.features.execution.maintenance import idle_conversation_loop, maintenance_loop
 from app.features.knowledge.embedding_reconciliation import reconciliation_loop
-from app.features.assistant.assistant_cache import answer_cache_expiry_loop
 from app.documents.models import DocumentError
 from app.core.cache.redis_cache import RedisCache
 from app.providers.local_model_readiness import LocalModelReadiness
@@ -51,7 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         embedding_task = (asyncio.create_task(reconciliation_loop(database, settings, logger), name='embedding-reconciliation')
                           if settings.embedding_reconcile_enabled and database.sessions else None)
         application.state.maintenance_task = None
-        cache_expiry_task = asyncio.create_task(answer_cache_expiry_loop(database)) if database.sessions else None
+        idle_task = (asyncio.create_task(idle_conversation_loop(database, settings, logger), name='idle-conversations')
+                     if database.sessions else None)
         try:
             try:
                 # Once per association schema when isolated; one association failing does not stop the others.
@@ -83,10 +83,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await model_task
                 except asyncio.CancelledError:
                     pass
-            if cache_expiry_task is not None:
-                cache_expiry_task.cancel()
+            if idle_task is not None:
+                idle_task.cancel()
                 try:
-                    await cache_expiry_task
+                    await idle_task
                 except asyncio.CancelledError:
                     pass
             grpc_server = getattr(application.state, "grpc_server", None)

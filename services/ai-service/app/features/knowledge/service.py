@@ -157,14 +157,8 @@ class ContextIngestionService:
                     session.add(AiContextDocument(source_id=source.id, external_document_id=external_document_id,
                         source_version=PURGED_VERSION, title=None, content_sha256=sha256(b"").hexdigest(), is_active=False))
                 source.updated_at = utc_now()
-                from app.models.shared_answer import AiSharedAnswer
-                await session.execute(delete(AiSharedAnswer).where(AiSharedAnswer.tenant_id == tenant_id))
         except SQLAlchemyError:
             raise ExecutionError(ErrorCode.CONTEXT_PERSISTENCE_UNAVAILABLE) from None
-        # Cached answers are keyed by the documents they used, so they could not be served again anyway;
-        # dropping them also frees the removed text from memory at once.
-        from app.features.assistant.assistant_cache import AssistantAnswerCache
-        AssistantAnswerCache.clear()
         from app.core.cache.redis_cache import cache_for
         cache = cache_for(self.database)
         if cache is not None:

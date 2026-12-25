@@ -11,9 +11,9 @@ from app.db.base import utc_now
 from app.db.tenancy import each_scope
 from app.models import AiContextChunk, AiContextDocument, AiMatchCandidate, AiRecommendationResult
 from app.models import AiRecommendationExplanation, AiRecommendationRun
-from app.models import AiConversation, AiConversationMessage
+from app.models import AiConversation
 from app.features.knowledge.service import PURGED_VERSION
-from app.features.assistant.conversations import lock_key
+from app.features.assistant.conversations import erase_conversation, lock_key
 from sqlalchemy import text
 from app.features.execution.execution_recovery import ExecutionRecovery
 from app.core.errors import ErrorCode, ExecutionError
@@ -24,8 +24,6 @@ class PurgeCounts:
     context_documents_deleted: int = 0
     context_chunks_deleted: int = 0
     candidates_deleted: int = 0
-    conversations_deleted: int = 0
-    conversation_messages_deleted: int = 0
     recommendation_runs_deleted: int = 0
     recommendation_results_deleted: int = 0
 
@@ -81,25 +79,25 @@ class ProjectionMaintenance:
             candidates_deleted = 0
             if candidates:
                 candidates_deleted = (await session.execute(delete(AiMatchCandidate).where(AiMatchCandidate.id.in_(candidates), ~referenced))).rowcount
-            conversations_deleted = messages_deleted = 0
-            if self.settings.conversation_purge_after_days > 0:
-                conversation_cutoff = utc_now() - timedelta(days=self.settings.conversation_purge_after_days)
-                ids = (await session.scalars(select(AiConversation.id).where(
-                    AiConversation.updated_at < conversation_cutoff,
-                    or_(AiConversation.is_active.is_(False), AiConversation.expires_at < conversation_cutoff))
-                    .order_by(AiConversation.updated_at, AiConversation.id).limit(self.BATCH_SIZE)
-                    .with_for_update(skip_locked=True))).all()
-                for identity in ids:
-                    # Nonblocking: no deadlock with an in-flight turn. The same
-                    # key guards the provider-through-persistence boundary.
-                    if not await session.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": lock_key(identity)}):
-                        continue
-                    messages_deleted += (await session.execute(delete(AiConversationMessage).where(AiConversationMessage.conversation_id == identity))).rowcount
-                    conversations_deleted += (await session.execute(delete(AiConversation).where(AiConversation.id == identity))).rowcount
         # Own transaction: a run picked up by a concurrent explanation (RESTRICT FK) only rolls back this part.
         runs_deleted, results_deleted = await self.purge_recommendation_runs()
-        return PurgeCounts(docs_deleted, chunks_deleted, candidates_deleted, conversations_deleted, messages_deleted,
-                           runs_deleted, results_deleted)
+        return PurgeCounts(docs_deleted, chunks_deleted, candidates_deleted, runs_deleted, results_deleted)
+
+    async def purge_idle_conversations(self) -> int:
+        """Chats with the assistant nobody has written in for a while. The history only serves follow-up questions and no
+        screen shows it again; an app that is closed or loses its connection cannot say that it is done."""
+        async with self.database.sessions.begin() as session:
+            ids = (await session.scalars(select(AiConversation.id).where(
+                AiConversation.updated_at < utc_now() - timedelta(minutes=self.settings.conversation_idle_minutes))
+                .order_by(AiConversation.updated_at, AiConversation.id).limit(self.BATCH_SIZE)
+                .with_for_update(skip_locked=True))).all()
+            deleted = 0
+            for identity in ids:
+                # An answer still being written holds this key until it is saved. Nonblocking, so no deadlock with it.
+                if await session.scalar(text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": lock_key(identity)}):
+                    await erase_conversation(session, identity)
+                    deleted += 1
+            return deleted
 
     async def purge_recommendation_runs(self) -> tuple[int, int]:
         """Superseded ranking runs. Each post keeps its latest successful run; runs an explanation cites are advisory
@@ -126,6 +124,22 @@ class ProjectionMaintenance:
             return runs, results
 
 
+async def idle_conversation_loop(database, settings, logger):
+    """Every minute, apart from the hourly maintenance: chats go soon after they end."""
+    purge = ProjectionMaintenance(database, settings)
+    while True:
+        await asyncio.sleep(60)
+        try:
+            deleted = sum(await each_scope(database, purge.purge_idle_conversations,
+                                           lambda tenant: logger.warning("idle_conversations_failed tenant=%s", tenant)))
+            if deleted:
+                logger.info("idle_conversations_deleted count=%d", deleted)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning("idle_conversations_failed")  # No SQL/connection/content exception.
+
+
 async def maintenance_loop(database, settings, logger):
     recovery, purge = ExecutionRecovery(database, settings), ProjectionMaintenance(database, settings)
     while True:
@@ -138,10 +152,9 @@ async def maintenance_loop(database, settings, logger):
             recovered = sum(await each_scope(database, recovery.recover_stale, failed))
             parts = await each_scope(database, purge.purge_obsolete, failed)
             counts = PurgeCounts(*(sum(getattr(part, name) for part in parts) for name in PurgeCounts.__dataclass_fields__))
-            logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d conversations=%d messages=%d "
+            logger.info("maintenance_completed recovered=%d documents=%d chunks=%d candidates=%d "
                 "recommendation_runs=%d recommendation_results=%d",
                 recovered, counts.context_documents_deleted, counts.context_chunks_deleted, counts.candidates_deleted,
-                counts.conversations_deleted, counts.conversation_messages_deleted,
                 counts.recommendation_runs_deleted, counts.recommendation_results_deleted)
         except asyncio.CancelledError:
             raise

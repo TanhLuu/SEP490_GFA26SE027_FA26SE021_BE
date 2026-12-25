@@ -16,6 +16,7 @@ services:
     environment:
       <<: *redis-runtime
       Redis__Cache__Enabled: "false"
+      Redis__Sessions__Enabled: "true"
       Redis__RateLimits__Enabled: "true"
   platform-tenant-service:
     environment:

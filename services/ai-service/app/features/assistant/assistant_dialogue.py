@@ -97,13 +97,6 @@ def canonical_question(message):
     return value
 
 
-def folded_question(message):
-    """Canonical question without Vietnamese accents ("phí hội viên" -> "phi hoi vien"); only for matching a
-    question typed without accents to an accented one, never for comparing two accented questions."""
-    value = unicodedata.normalize("NFD", canonical_question(message)).replace("đ", "d")
-    return "".join(char for char in value if not unicodedata.combining(char))
-
-
 def has_accents(message):
     value = unicodedata.normalize("NFD", message.casefold())
     return "đ" in value or any(unicodedata.combining(char) for char in value)
