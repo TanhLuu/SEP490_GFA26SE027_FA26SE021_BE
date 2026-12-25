@@ -25,8 +25,8 @@ Mỗi controller .NET hoặc router HTTP của AI có một file Markdown; gRPC 
 
 | Service | Controller / router | API HTTP | Tài liệu |
 |---|---|---|---|
-| IAM — tài khoản và phân quyền | 21 | 67 | [Mục lục](iam-service/README.md) |
-| Platform-Tenant — nền tảng và hiệp hội | 39 | 164 | [Mục lục](platform-tenant-service/README.md) |
+| IAM — tài khoản và phân quyền | 21 | 71 | [Mục lục](iam-service/README.md) |
+| Platform-Tenant — nền tảng và hiệp hội | 39 | 165 | [Mục lục](platform-tenant-service/README.md) |
 | Company-Membership — doanh nghiệp và hội viên | 34 | 154 | [Mục lục](company-membership-service/README.md) |
 | Community-Event — nội dung và sự kiện | 15 | 85 | [Mục lục](community-event-service/README.md) |
 | B2B-Networking — kết nối doanh nghiệp | 16 | 68 | [Mục lục](b2b-networking-service/README.md) |
