@@ -37,6 +37,7 @@ public sealed class MfaStore(IAMDbContext db) : IMfaStore, IMfaRequirementEvalua
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.UsedAt, now), ct) == 1;
     public Task<int> RemainingAsync(Guid factorId, DateTimeOffset now, CancellationToken ct)
         => db.MfaRecoveryCodes.CountAsync(x => x.FactorId == factorId && x.UsedAt == null && (x.ExpiresAt == null || x.ExpiresAt > now), ct);
+    public Task<bool> EverEnrolledAsync(Guid accountId, CancellationToken ct) => db.MfaFactors.AnyAsync(x => x.AccountId == accountId && x.VerifiedAt != null, ct);
     public async Task<bool> PromoteAsync(Guid accountId, Guid sessionId, DateTimeOffset now, DateTimeOffset idle, DateTimeOffset absolute, CancellationToken ct)
         // Only a pending, unexpired, refresh-less session may become authenticated; challenge replay cannot reissue a pair.
         => await db.Sessions.Where(x => x.AccountId == accountId && x.SessionId == sessionId && x.MfaVerifiedAt == null &&

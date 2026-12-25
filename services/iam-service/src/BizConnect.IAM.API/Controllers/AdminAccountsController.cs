@@ -1,6 +1,7 @@
 using BizConnect.IAM.Application.Features.Administration;
 using BizConnect.IAM.Application.Features.Administration.Commands.ChangeAccountState;
 using BizConnect.IAM.Application.Features.Administration.Commands.ForceRevokeSessions;
+using BizConnect.IAM.Application.Features.Administration.Commands.ResetAccountMfa;
 using BizConnect.IAM.Application.Features.Administration.Queries.GetAccountStatusHistory;
 using BizConnect.IAM.Application.Features.Administration.Queries.GetAdminAccount;
 using BizConnect.IAM.Application.Features.Administration.Queries.ListAdminAccounts;
@@ -32,6 +33,9 @@ public sealed class AdminAccountsController(IMediator mediator) : ControllerBase
     [HttpPost("{id:guid}/handover")]
     public Task<AccountHandoverResult> HandOver(Guid id, AccountHandoverRequest request, CancellationToken ct) =>
         mediator.Send(new BizConnect.IAM.Application.Features.Administration.Commands.HandOverAccount.HandOverAccountCommand(id, request), ct);
+    /// <summary>For a holder who lost both the authenticator app and the recovery codes: removes MFA, ends every session and emails a temporary password to the current address.</summary>
+    [HttpPost("{id:guid}/mfa/reset")]
+    public Task<MfaResetResult> ResetMfa(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ResetAccountMfaCommand(id, request), ct);
     [HttpPost("{id:guid}/sessions/revoke")]
     public Task<ForceRevokeResult> Revoke(Guid id, AdminActionRequest request, CancellationToken ct) => mediator.Send(new ForceRevokeSessionsCommand(id, request), ct);
 }

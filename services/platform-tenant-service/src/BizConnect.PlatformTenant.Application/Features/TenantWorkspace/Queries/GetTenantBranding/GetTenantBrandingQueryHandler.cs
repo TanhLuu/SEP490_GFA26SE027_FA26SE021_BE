@@ -12,7 +12,7 @@ public sealed class GetTenantBrandingQueryHandler(ITenantWorkspaceStore reposito
     {
         Guid tenantId = message.TenantId;
         accessAuthorizer.EnsureTenantAccess(tenantId, TenantPermissions.BrandingRead);
-        await operationalGate.EnsureAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
+        await operationalGate.EnsureReadableAsync(tenantId, timeProvider.GetUtcNow(), cancellationToken);
         var branding = WorkspacePersistenceRules.Required(await repository.ReadAsync(tenantId, false, cancellationToken), tenantId).Branding;
         return branding is null ? new(null, null, null, null, DateTimeOffset.MinValue) : MapBranding(branding);
     }

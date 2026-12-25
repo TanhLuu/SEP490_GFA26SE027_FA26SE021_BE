@@ -246,8 +246,8 @@ Schema `TenantBrandingImage` (ví dụ):
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 404 | `NotFoundException` | Hiá»‡p há»™i chÆ°a cÃ³ áº£nh nÃ y hoáº·c khÃ´ng cÃ²n hoáº¡t Ä‘á»™ng. |
-| 404 | `NotFoundException` | KhÃ´ng tÃ¬m tháº¥y áº£nh hiá»‡p há»™i. |
+| 404 | `NotFoundException` | Hiệp hội chưa có ảnh này hoặc không còn hoạt động. |
+| 404 | `NotFoundException` | Không tìm thấy ảnh hiệp hội. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -255,7 +255,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
   "status": 404,
   "title": "Resource not found",
   "instance": "/api/public/tenant-sites/{subdomain}/logo",
-  "detail": "Hiá»‡p há»™i chÆ°a cÃ³ áº£nh nÃ y hoáº·c khÃ´ng cÃ²n hoáº¡t Ä‘á»™ng."
+  "detail": "Hiệp hội chưa có ảnh này hoặc không còn hoạt động."
 }
 ```
 
@@ -386,8 +386,8 @@ Schema `TenantBrandingImage` (ví dụ):
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
-| 404 | `NotFoundException` | Hiá»‡p há»™i chÆ°a cÃ³ áº£nh nÃ y hoáº·c khÃ´ng cÃ²n hoáº¡t Ä‘á»™ng. |
-| 404 | `NotFoundException` | KhÃ´ng tÃ¬m tháº¥y áº£nh hiá»‡p há»™i. |
+| 404 | `NotFoundException` | Hiệp hội chưa có ảnh này hoặc không còn hoạt động. |
+| 404 | `NotFoundException` | Không tìm thấy ảnh hiệp hội. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -395,7 +395,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
   "status": 404,
   "title": "Resource not found",
   "instance": "/api/public/tenant-sites/{subdomain}/favicon",
-  "detail": "Hiá»‡p há»™i chÆ°a cÃ³ áº£nh nÃ y hoáº·c khÃ´ng cÃ²n hoáº¡t Ä‘á»™ng."
+  "detail": "Hiệp hội chưa có ảnh này hoặc không còn hoạt động."
 }
 ```
 

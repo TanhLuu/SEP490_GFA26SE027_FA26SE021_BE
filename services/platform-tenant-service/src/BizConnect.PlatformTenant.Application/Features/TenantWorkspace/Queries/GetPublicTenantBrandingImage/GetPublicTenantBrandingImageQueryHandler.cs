@@ -23,14 +23,14 @@ public sealed class GetPublicTenantBrandingImageQueryHandler(ITenantWorkspaceSto
         var type = favicon ? branding?.FaviconContentType : branding?.LogoContentType;
         var size = favicon ? branding?.FaviconSize : branding?.LogoSize;
         if (branding is null || key is null || checksum is null || type is null || size is null)
-            throw new NotFoundException("Hiá»‡p há»™i chÆ°a cÃ³ áº£nh nÃ y hoáº·c khÃ´ng cÃ²n hoáº¡t Ä‘á»™ng.");
+            throw new NotFoundException("Hiệp hội chưa có ảnh này hoặc không còn hoạt động.");
         try
         {
             return new(await storage.ReadAsync(Kind(favicon), branding.TenantId, key, checksum, size.Value, ct), type, checksum);
         }
         catch (PrivateFileException)
         {
-            throw new NotFoundException("KhÃ´ng tÃ¬m tháº¥y áº£nh hiá»‡p há»™i.");
+            throw new NotFoundException("Không tìm thấy ảnh hiệp hội.");
         }
     }
 }

@@ -3,9 +3,10 @@ using BizConnect.PlatformTenant.Domain.Rules;
 
 using BizConnect.PlatformTenant.Application.Common;
 using BizConnect.PlatformTenant.Application.Features.TenantAccess;
+using BizConnect.PlatformTenant.Application.Features.TenantOperations;
 
 namespace BizConnect.PlatformTenant.Application.Features.TenantSites.Commands.SaveTenantLanding;
-public sealed class SaveTenantLandingCommandHandler(ITenantAccessAuthorizer authorizer, TimeProvider clock, ITenantSiteWriteStore writes) : IRequestHandler<SaveTenantLandingCommand, LandingSettingsView>
+public sealed class SaveTenantLandingCommandHandler(ITenantAccessAuthorizer authorizer, TimeProvider clock, ITenantOperationalGate gate, ITenantSiteWriteStore writes) : IRequestHandler<SaveTenantLandingCommand, LandingSettingsView>
 {
     public async Task<LandingSettingsView> Handle(SaveTenantLandingCommand message, CancellationToken ct)
     {
@@ -13,6 +14,7 @@ public sealed class SaveTenantLandingCommandHandler(ITenantAccessAuthorizer auth
         var tenantId = message.TenantId;
         var request = message.Request;
         var now = clock.GetUtcNow();
+        await gate.EnsureAsync(tenantId, now, ct);
         if (await writes.TenantAsync(tenantId, ct)is null)
             throw new NotFoundException($"Tenant '{tenantId}' was not found.");
         var settings = await writes.LandingAsync(tenantId, ct);

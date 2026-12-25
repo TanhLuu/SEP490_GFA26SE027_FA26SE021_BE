@@ -531,6 +531,8 @@ Mật khẩu tạm cần 10–128 ký tự, có chữ hoa, chữ thường, ch�
 
 Operator trả thông báo tạo tài khoản hoặc tài khoản đã tồn tại. Tài khoản hiện có được giữ lại. Lần đăng nhập đầu cần đổi mật khẩu và hoàn tất MFA. Operator này cần đầy đủ cấu hình IAM như service; nếu thiếu khóa, xử lý cấu hình trước khi thử lại.
 
+Super Admin mất cả điện thoại và mã khôi phục: xem lệnh `--reset-super-admin-mfa` ở [SUPER-ADMIN-BOOTSTRAP.md](../docs/SUPER-ADMIN-BOOTSTRAP.md#7-super-admin-mất-cả-điện-thoại-và-mã-khôi-phục).
+
 ### 7.3 Hoàn tất quyền AI và kiểm tra trên giao diện
 
 Sau khi Web được triển khai/chạy và trỏ đúng Gateway:

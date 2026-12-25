@@ -23,9 +23,16 @@ if (args.Contains("--bootstrap-super-admin", StringComparer.Ordinal))
     }
 }
 var bootstrapCommand = args is ["--bootstrap-super-admin"];
+var mfaResetEmail = args is [BizConnect.IAM.API.Administration.SuperAdminMfaResetCommand.Name, var superAdminEmail] ? superAdminEmail : null;
+if (mfaResetEmail is null && args.Contains(BizConnect.IAM.API.Administration.SuperAdminMfaResetCommand.Name, StringComparer.Ordinal))
+{
+    Console.Error.WriteLine("Run --reset-super-admin-mfa with exactly one argument: the email of the Super Admin account.");
+    Environment.ExitCode = 2;
+    return;
+}
 if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system-seed"])
     throw new InvalidOperationException("Run system-seed alone; it never starts an API or workers.");
-var builder = WebApplication.CreateBuilder(bootstrapCommand ? Array.Empty<string>() : args.Where(x => x != "system-seed").ToArray());
+var builder = WebApplication.CreateBuilder(bootstrapCommand || mfaResetEmail is not null ? Array.Empty<string>() : args.Where(x => x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "iam-service");
 
@@ -122,6 +129,12 @@ if (args is ["personal-data", ..])
     using var scope = app.Services.CreateScope();
     Environment.ExitCode = await BizConnect.Protection.PersonalDataCommand.RunAsync(
         scope.ServiceProvider.GetRequiredService<BizConnect.IAM.Infrastructure.Persistence.IAMDbContext>(), args[1..], Console.Out, CancellationToken.None);
+    return;
+}
+if (mfaResetEmail is not null)
+{
+    Environment.ExitCode = await BizConnect.IAM.API.Administration.SuperAdminMfaResetCommand.RunAsync(app.Services, mfaResetEmail);
+    await app.DisposeAsync();
     return;
 }
 if (bootstrapCommand)

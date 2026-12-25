@@ -178,6 +178,37 @@ Máy mới cần kiểm tra riêng các cờ seed, không giả định có user
 Có assignment SA lịch sử nhưng không còn hợp lệ: bootstrap từ chối; cần recovery
 do operator xử lý. Không tự nâng quyền account khác hoặc ghi role/password bằng SQL.
 
+## 7. Super Admin mất cả điện thoại và mã khôi phục
+
+Không có nút trên Web cho trường hợp này. Người có quyền vào máy chủ chạy lệnh sau.
+
+Trên VPS, khi `iam-service` đang chạy:
+
+```bash
+cd ~/SEP490_GFA26SE027_FA26SE021_BE
+read -r -p 'Email Super Admin: ' SA_EMAIL
+docker compose exec iam-service bash /run/demo-config/run dotnet BizConnect.IAM.API.dll --reset-super-admin-mfa "$SA_EMAIL"
+```
+
+Trên máy local, mở PowerShell tại Backend root:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project services/iam-service/src/BizConnect.IAM.API/BizConnect.IAM.API.csproj -c Release --no-launch-profile -- --reset-super-admin-mfa (Read-Host 'Email Super Admin')
+```
+
+Lệnh gỡ MFA cũ và đăng xuất mọi thiết bị. Mật khẩu **giữ nguyên**. Lệnh được ghi vào nhật ký kiểm toán.
+Đăng nhập lại ngay bằng mật khẩu hiện tại, quét mã QR mới và lưu mã khôi phục mới.
+
+| Kết quả | Ý nghĩa |
+| --- | --- |
+| `MFA removed and every session ended...` | Thành công. |
+| `SUPER_ADMIN_NOT_FOUND` | Email không phải của Super Admin. |
+| `MFA_NOT_ENABLED` | Tài khoản chưa có MFA; cứ đăng nhập bình thường. |
+| `ACCOUNT_NOT_ELIGIBLE` | Tài khoản bị khóa hoặc chưa xác minh email. |
+
+Quên cả mật khẩu: chạy lệnh này rồi dùng "Quên mật khẩu" trên Web.
+
 ## Ghi chú triển khai
 
 - Ba SYSTEM roles vẫn là `SUPER_ADMIN`, `ASSOCIATION_ADMIN`, `BUSINESS_OWNER`.

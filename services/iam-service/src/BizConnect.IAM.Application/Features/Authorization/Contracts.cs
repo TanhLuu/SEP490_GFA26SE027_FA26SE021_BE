@@ -17,7 +17,8 @@ public sealed record AssignmentView(Guid AssignmentId, Guid AccountId, Guid Role
     Guid? TargetScopeId, string Status, DateTimeOffset EffectiveFrom, DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt, Guid? RevokedByAccountId, string? RevokeReason, string GrantSourceType, long Version,
     string? AccountName = null, string? RoleName = null, string? RevokedByAccountName = null,
-    bool? AwaitingFirstPassword = null, string? AccountStatus = null);
+    bool? AwaitingFirstPassword = null, string? AccountStatus = null, bool CanUpdateStaffEmail = false,
+    string? AccountEmail = null, string? RoleType = null);
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, int Total);
 public sealed class CreateRoleRequest
 {
@@ -80,12 +81,12 @@ public static class IamAuthorizationCatalog
         new PermissionDefinition("iam.accounts.read", "Xem tài khoản người dùng", "Xem toàn bộ tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.accounts.manage", "Quản lý tài khoản người dùng", "Khóa, mở khóa và vô hiệu hóa tài khoản trên nền tảng.", false, ScopeType.PLATFORM),
         new PermissionDefinition("iam.sessions.force_revoke", "Buộc đăng xuất", "Thu hồi phiên đăng nhập của tài khoản.", false, ScopeType.PLATFORM),
-        new PermissionDefinition("TENANT_PROFILE_READ", "Xem hồ sơ hiệp hội", "Xem thông tin giới thiệu và liên hệ của hiệp hội.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_PROFILE_UPDATE", "Cập nhật hồ sơ hiệp hội", "Sửa thông tin giới thiệu, liên hệ và trang giới thiệu.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_BRANDING_READ", "Xem nhận diện thương hiệu", "Xem logo và màu thương hiệu.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_BRANDING_UPDATE", "Cập nhật nhận diện thương hiệu", "Đổi logo, biểu tượng và màu thương hiệu.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_PROFILE_READ", "Xem hồ sơ hiệp hội", "Xem lời giới thiệu, thông tin liên hệ và thông tin đã xác minh của hiệp hội.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_PROFILE_UPDATE", "Cập nhật hồ sơ hiệp hội", "Sửa lời giới thiệu và gửi đề nghị đổi thông tin liên hệ, thông tin đã xác minh.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_READ", "Xem nhận diện thương hiệu", "Xem logo, màu thương hiệu và trang giới thiệu.", true, ScopeType.TENANT),
+        new PermissionDefinition("TENANT_BRANDING_UPDATE", "Cập nhật nhận diện thương hiệu", "Đổi logo, biểu tượng, màu thương hiệu và nội dung trang giới thiệu.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_FEATURE_READ", "Xem tính năng", "Xem các tính năng đang bật của hiệp hội.", true, ScopeType.TENANT),
-        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", "Quản lý tính năng từng hiệp hội", "SA bật hoặc tắt tính năng trong phạm vi gói của từng hiệp hội.", false, ScopeType.PLATFORM),
+        new PermissionDefinition("TENANT_FEATURE_CONFIGURE", "Quản lý tính năng từng hiệp hội", "Bật hoặc tắt tính năng trong phạm vi gói của từng hiệp hội.", false, ScopeType.PLATFORM),
         new PermissionDefinition("TENANT_QUOTA_READ", "Xem hạn mức", "Xem hạn mức của gói nền tảng.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_USAGE_READ", "Xem mức sử dụng", "Xem mức đã dùng so với hạn mức.", true, ScopeType.TENANT),
         new PermissionDefinition("TENANT_SUBSCRIPTION_READ", "Xem gói nền tảng", "Xem gói đang dùng và thời hạn.", true, ScopeType.TENANT),

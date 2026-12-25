@@ -44,6 +44,8 @@ public interface IAdministrationRoleReader
 public interface IMfaStore
 {
     Task<MfaFactor?> ActiveAsync(Guid accountId, CancellationToken ct);
+    /// <summary>The holder has completed MFA at least once, even when that factor was removed since.</summary>
+    Task<bool> EverEnrolledAsync(Guid accountId, CancellationToken ct);
     Task<MfaFactor?> PendingAsync(Guid accountId, Guid factorId, CancellationToken ct);
     Task RevokePendingAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
     Task<bool> AcceptStepAsync(Guid factorId, MfaFactorStatus status, DateTimeOffset step, DateTimeOffset now, CancellationToken ct);

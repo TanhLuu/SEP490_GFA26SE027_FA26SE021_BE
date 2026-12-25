@@ -105,6 +105,7 @@ public static class AuditLabels
         ["PasswordChanged"] = "Đổi mật khẩu", ["PasswordResetRequested"] = "Yêu cầu đặt lại mật khẩu",
         ["PasswordResetCompleted"] = "Đặt lại mật khẩu", ["MfaEnabled"] = "Bật xác thực hai lớp",
         ["MfaDisabled"] = "Tắt xác thực hai lớp", ["MfaResetCompleted"] = "Đặt lại xác thực hai lớp",
+        ["MfaResetByAdministrator"] = "Quản trị viên đặt lại xác thực hai lớp",
         ["MfaMandatoryEnrollmentCompleted"] = "Hoàn tất xác thực hai lớp bắt buộc",
         ["MfaRecoveryCodeUsed"] = "Dùng mã khôi phục xác thực hai lớp", ["MfaRecoveryCodesRegenerated"] = "Tạo lại mã khôi phục",
         ["AllSessionsRevoked"] = "Đăng xuất mọi thiết bị", ["SessionRevoked"] = "Kết thúc một phiên đăng nhập",

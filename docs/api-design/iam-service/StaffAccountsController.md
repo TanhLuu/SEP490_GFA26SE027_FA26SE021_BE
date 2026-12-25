@@ -16,6 +16,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 5 | `POST` | `/api/staff-accounts/{accountId}/temporary-password` | `Reissue` | [Chi tiết](#5-post-apistaff-accountsaccountidtemporary-password) |
 | 6 | `PUT` | `/api/staff-accounts/{accountId}/role` | `ChangeRole` | [Chi tiết](#6-put-apistaff-accountsaccountidrole) |
 | 7 | `PUT` | `/api/staff-accounts/{accountId}/email` | `UpdateEmail` | [Chi tiết](#7-put-apistaff-accountsaccountidemail) |
+| 8 | `POST` | `/api/staff-accounts/{accountId}/mfa/reset` | `ResetMfa` | [Chi tiết](#8-post-apistaff-accountsaccountidmfareset) |
 
 ## 1. POST /api/staff-accounts
 
@@ -222,7 +223,7 @@ Action: `List`.
 
 ### Overview
 
-Mục đích: One row per Staff member (newest role in the scope), current Staff first.
+Mục đích: mỗi nhân sự một dòng (vai trò mới nhất trong hiệp hội), người đang giữ vai trò đứng trước. `search` tìm theo tên hoặc email; `roleId` lọc theo vai trò mới nhất đó.
 
 ### API Specification
 
@@ -253,6 +254,8 @@ Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
 | `targetScopeType` | query | `enum (string)` | Theo kiểu dữ liệu | Giá trị: `PLATFORM`, `TENANT`, `COMPANY` |
 | `targetScopeId` | query | `string (GUID)` | Theo kiểu dữ liệu | Xem Validation |
 | `status` | query | `enum (string)` | Default: `null` | Giá trị: `ACTIVE`, `REVOKED`, `EXPIRED` |
+| `roleId` | query | `string (GUID)` | Default: `null` | Vai trò mới nhất của nhân sự |
+| `search` | query | `string` | Default: `null` | Tối đa 320 ký tự; chứa trong tên hoặc email, không phân biệt hoa thường |
 | `page` | query | `integer` | Default: `1` | Xem Validation |
 | `pageSize` | query | `integer` | Default: `20` | Xem Validation |
 
@@ -308,6 +311,8 @@ Schema `Page` (ví dụ):
 | `items[].accountName` | Trường `AccountName` của `Page` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].roleName` | Trường `RoleName` của `Page` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].revokedByAccountName` | Trường `RevokedByAccountName` của `Page` | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].accountEmail` | Email đăng nhập của nhân sự | `string` | Cho phép null | Xem Validation | `null` |
+| `items[].roleType` | `SYSTEM` (Quản trị hiệp hội) hoặc `CUSTOM` (vai trò nhân sự) | `string` | Cho phép null | Xem Validation | `null` |
 | `pageNumber` | Trường `PageNumber` của `Page` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `pageSize` | Số phần tử mỗi trang | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `total` | Trường `Total` của `Page` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -320,6 +325,7 @@ Schema `Page` (ví dụ):
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
 | 400 | `INVALID_ASSIGNMENT_SCOPE` | Thông tin yêu cầu không hợp lệ. |
+| 400 | `INVALID_ACCOUNT_FILTER` | `search` dài quá 320 ký tự. |
 | 400 | `INVALID_ASSIGNMENT_STATUS` | Thông tin yêu cầu không hợp lệ. |
 | 400 | `INVALID_PAGINATION` | Thông tin yêu cầu không hợp lệ. |
 | 403 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
@@ -679,6 +685,8 @@ Không có body theo chữ ký action; dùng path/query/header trong bảng trê
 
 ### Response sample
 
+Trong danh sách nhân sự và `assignments` của trang chi tiết, `awaitingFirstPassword` cho biết tài khoản đang dùng mật khẩu tạm, kể cả sau khi đặt lại MFA. Chỉ hiển thị “Sửa email” cho quản trị viên có quyền khi `canUpdateStaffEmail` là `true`. Nhân sự đã từng xác minh MFA vẫn có thể nhận lại mật khẩu tạm nhưng không được sửa email theo luồng kích hoạt lần đầu.
+
 Schema `StaffAccountDetail` (ví dụ):
 ```json
 {
@@ -708,7 +716,8 @@ Schema `StaffAccountDetail` (ví dụ):
       "version": 1,
       "accountName": null,
       "roleName": null,
-      "revokedByAccountName": null
+      "revokedByAccountName": null,
+      "canUpdateStaffEmail": false
     }
   ],
   "permissions": [
@@ -879,6 +888,8 @@ Action: `Reissue`.
 ### Overview
 
 Thực hiện thao tác `Reissue` của `StaffAccountsController`. Luồng được xử lý bởi `ReissueTemporaryPasswordCommand`.
+
+Nhân sự chưa từng bật MFA nhận email chào mừng. Nhân sự đang khôi phục sau khi đặt lại MFA nhận email “đặt lại xác thực hai lớp”.
 
 ### API Specification
 
@@ -1365,3 +1376,28 @@ sequenceDiagram
 ```
 
 </details>
+
+## 8. POST /api/staff-accounts/{accountId}/mfa/reset
+
+Action: `ResetMfa`. Quản trị hiệp hội đặt lại MFA cho nhân sự của chính hiệp hội mình.
+
+Quyền: là quản trị hiệp hội và có `iam.role_assignments.manage` trong hiệp hội đó. URL Gateway: `/iam/api/staff-accounts/{accountId}/mfa/reset`.
+
+Kết quả khi thành công: gỡ MFA và mã khôi phục cũ, đăng xuất mọi thiết bị, bỏ khóa tạm do đăng nhập sai, thay mật khẩu bằng mật khẩu tạm và gửi tới **email hiện có** của tài khoản. API không nhận email mới và không trả mật khẩu. Người dùng đăng nhập bằng mật khẩu tạm, đổi mật khẩu, rồi thiết lập MFA mới nếu vai trò bắt buộc. Ghi sự kiện `MfaResetByAdministrator` kèm lý do.
+
+Body `ResetStaffMfaRequest`:
+```json
+{ "targetScopeType": "TENANT", "targetScopeId": "11111111-1111-4111-8111-111111111111", "reason": "Nhân sự mất điện thoại" }
+```
+
+Response 200 `StaffAccountResult`: `accountId`, `assignmentId`, `emailSent`. `emailSent=false` thì gọi API 5 để gửi lại mật khẩu tạm.
+
+Sau khi đặt lại, API 7 (sửa email) vẫn từ chối với `STAFF_ALREADY_ACTIVATED`, vì tài khoản đã thuộc về người dùng.
+
+| Status code | Code | Khi nào |
+| --- | --- | --- |
+| 400 | `ADMIN_REASON_REQUIRED` | Thiếu lý do. |
+| 403 | `ASSOCIATION_ADMIN_REQUIRED` | Người gọi không phải quản trị của hiệp hội này. |
+| 404 | `STAFF_ACCOUNT_NOT_FOUND` | Không phải nhân sự đang hoạt động của hiệp hội. |
+| 409 | `MFA_NOT_ENABLED` | Nhân sự chưa bật MFA. |
+| 409 | `ACCOUNT_NOT_ELIGIBLE` | Tài khoản không hoạt động hoặc chưa xác minh email. |
