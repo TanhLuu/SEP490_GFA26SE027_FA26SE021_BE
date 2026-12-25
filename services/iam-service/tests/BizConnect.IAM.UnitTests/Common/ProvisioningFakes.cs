@@ -85,4 +85,6 @@ public sealed class FakeWelcomeSender : IAdministratorWelcomeSender
     }
     public Task<bool> SendAccountHandoverAsync(Guid requestId, Guid accountId, string email, string displayName, string password, CancellationToken ct) =>
         SendAdministratorWelcomeAsync(requestId, accountId, email, displayName, password, ct);
+    public Task<bool> SendMfaResetAsync(Guid requestId, Guid accountId, string email, string displayName, string password, CancellationToken ct) =>
+        SendAdministratorWelcomeAsync(requestId, accountId, email, displayName, password, ct);
 }

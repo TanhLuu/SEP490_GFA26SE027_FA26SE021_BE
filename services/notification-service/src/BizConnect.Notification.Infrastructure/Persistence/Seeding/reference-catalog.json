@@ -75,6 +75,21 @@
       ]
     },
     {
+      "topicCode": "PASSWORD_RESET",
+      "id": "63000000-0000-4000-8000-000000000016",
+      "code": "MFA_RESET_EMAIL",
+      "name": "Two-step verification reset",
+      "versions": [
+        {
+          "id": "64000000-0000-4000-8000-000000000016",
+          "number": 1,
+          "channel": "EMAIL",
+          "subject": "Xác thực hai lớp của tài khoản BizConnect đã được đặt lại",
+          "body": "<p>Xin chào {{displayName}}.</p><p>Quản trị viên đã đặt lại xác thực hai lớp cho tài khoản của bạn. Mật khẩu cũ và mã khôi phục cũ không còn dùng được, mọi thiết bị đã được đăng xuất.</p><p>Mật khẩu tạm: <strong>{{temporaryPassword}}</strong></p><p>Cách đăng nhập lại:</p><ol><li>Nếu bạn làm việc cho hiệp hội, hãy <a href=\"{{actionUrl}}\">đăng nhập trên trang web BizConnect</a>. Nếu bạn đại diện doanh nghiệp, hãy đăng nhập trong ứng dụng BizConnect. Dùng email này và mật khẩu tạm.</li><li>Đặt mật khẩu mới, rồi đăng nhập lại.</li><li>Quét mã QR bằng ứng dụng xác thực nếu được yêu cầu, và lưu các mã khôi phục mới ở nơi an toàn.</li></ol><p>Nếu bạn không yêu cầu việc này, hãy báo ngay cho quản trị viên.</p>"
+        }
+      ]
+    },
+    {
       "topicCode": "MEMBERSHIP_RENEWAL_DUE",
       "id": "63000000-0000-4000-8000-000000000010",
       "code": "MEMBERSHIP_RENEWAL_REMINDER_EMAIL",

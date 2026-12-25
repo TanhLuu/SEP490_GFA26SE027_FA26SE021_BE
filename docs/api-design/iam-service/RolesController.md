@@ -228,7 +228,7 @@ Action: `List`.
 
 ### Overview
 
-Đọc/tra cứu thao tác `List` của `RolesController`. Luồng được xử lý bởi `ListRolesQuery`.
+Đọc/tra cứu thao tác `List` của `RolesController`, xếp theo tên vai trò. Luồng được xử lý bởi `ListRolesQuery`.
 
 ### API Specification
 
@@ -1354,7 +1354,7 @@ Action: `Permissions`.
 
 ### Overview
 
-Cập nhật thao tác `Permissions` của `RolesController`. Luồng được xử lý bởi `ReplaceRolePermissionsCommand`.
+Cập nhật thao tác `Permissions` của `RolesController`. Luồng được xử lý bởi `ReplaceRolePermissionsCommand`. Vai trò đang có người giữ phải còn ít nhất một quyền; vai trò chưa có ai giữ thì được để trống.
 
 ### API Specification
 
@@ -1451,6 +1451,7 @@ Schema `RoleView` (ví dụ):
 | 404 | `RESOURCE_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 409 | `CONCURRENCY_CONFLICT` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 409 | `ROLE_PERMISSIONS_REQUIRED` | Danh sách quyền trống trong khi vai trò còn người đang giữ. |
 | 409 | `IamException` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):

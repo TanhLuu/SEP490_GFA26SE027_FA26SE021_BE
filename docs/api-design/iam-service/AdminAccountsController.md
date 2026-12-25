@@ -16,6 +16,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 5 | `POST` | `/api/admin/accounts/{id}/reactivate` | `Reactivate` | [Chi tiết](#5-post-apiadminaccountsidreactivate) |
 | 6 | `POST` | `/api/admin/accounts/{id}/handover` | `HandOver` | [Chi tiết](#6-post-apiadminaccountsidhandover) |
 | 7 | `POST` | `/api/admin/accounts/{id}/sessions/revoke` | `Revoke` | [Chi tiết](#7-post-apiadminaccountsidsessionsrevoke) |
+| 8 | `POST` | `/api/admin/accounts/{id}/mfa/reset` | `ResetMfa` | [Chi tiết](#8-post-apiadminaccountsidmfareset) |
 
 ## 1. GET /api/admin/accounts
 
@@ -1424,3 +1425,30 @@ sequenceDiagram
 ```
 
 </details>
+
+## 8. POST /api/admin/accounts/{id}/mfa/reset
+
+Action: `ResetMfa`. Dành cho quản trị hiệp hội hoặc chủ doanh nghiệp đã mất cả ứng dụng xác thực và mã khôi phục.
+
+Quyền: `iam.accounts.manage` ở phạm vi `PLATFORM`. URL Gateway: `/iam/api/admin/accounts/{id}/mfa/reset`.
+
+Kết quả khi thành công: gỡ MFA và mã khôi phục cũ, đăng xuất mọi thiết bị, bỏ khóa tạm do đăng nhập sai, thay mật khẩu bằng mật khẩu tạm và gửi tới **email hiện có** của tài khoản. API không nhận email mới và không trả mật khẩu. Người dùng đăng nhập bằng mật khẩu tạm, đổi mật khẩu, rồi thiết lập MFA mới nếu vai trò bắt buộc. Ghi sự kiện `MfaResetByAdministrator` kèm lý do.
+
+Body `AdminActionRequest`:
+```json
+{ "reason": "Đã gọi điện xác nhận, chủ tài khoản mất điện thoại", "version": 3 }
+```
+
+Response 200 `MfaResetResult`: `account` (như API 2) và `emailAccepted`. `emailAccepted=false` nghĩa là đã đặt lại nhưng chưa gửi được email; chủ tài khoản dùng "Quên mật khẩu".
+
+| Status code | Code | Khi nào |
+| --- | --- | --- |
+| 400 | `ADMIN_REASON_REQUIRED` | Thiếu lý do. |
+| 403 | `FORBIDDEN` | Không có quyền. |
+| 404 | `ACCOUNT_NOT_FOUND` | Không có tài khoản. |
+| 409 | `MFA_NOT_ENABLED` | Tài khoản chưa bật MFA. |
+| 409 | `ACCOUNT_NOT_ELIGIBLE` | Tài khoản không hoạt động hoặc chưa xác minh email. |
+| 409 | `CANNOT_CHANGE_OWN_ADMIN_STATE` | Tự đặt lại cho mình. |
+| 409 | `SUPER_ADMIN_MFA_RESET_FORBIDDEN` | Tài khoản Super Admin; dùng lệnh trên máy chủ. |
+| 409 | `STAFF_MFA_RESET_FORBIDDEN` | Nhân sự hiệp hội; quản trị hiệp hội tự đặt lại. |
+| 409 | `CONCURRENCY_CONFLICT` | Dữ liệu đã thay đổi. |

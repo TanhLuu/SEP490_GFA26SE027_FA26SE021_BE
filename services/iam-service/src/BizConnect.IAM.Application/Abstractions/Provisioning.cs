@@ -34,10 +34,11 @@ public interface IProvisioningLookups
     Task RevokeMfaFactorsAsync(Guid accountId, DateTimeOffset now, CancellationToken ct);
 }
 
-/// <summary>Delivers the temporary password of a new administrator or of an account handed to a new person; false when
+/// <summary>Delivers the temporary password of a new administrator, a handed-over account or a reset second factor; false when
 /// the provider did not accept it.</summary>
 public interface IAdministratorWelcomeSender
 {
     Task<bool> SendAdministratorWelcomeAsync(Guid requestId, Guid accountId, string email, string displayName, string password, CancellationToken ct);
     Task<bool> SendAccountHandoverAsync(Guid requestId, Guid accountId, string email, string displayName, string password, CancellationToken ct);
+    Task<bool> SendMfaResetAsync(Guid requestId, Guid accountId, string email, string displayName, string password, CancellationToken ct);
 }

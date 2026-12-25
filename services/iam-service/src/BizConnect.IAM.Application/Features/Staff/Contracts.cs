@@ -33,6 +33,13 @@ public sealed class ChangeStaffRoleRequest
     /// <summary>Version of the current role assignment.</summary>
     public long? Version { get; init; }
 }
+/// <summary>Removes a Staff member's lost second factor and sends a temporary password to their current e-mail.</summary>
+public sealed class ResetStaffMfaRequest
+{
+    public ScopeType TargetScopeType { get; init; }
+    public Guid TargetScopeId { get; init; }
+    public string Reason { get; init; } = "";
+}
 /// <summary>Corrects the e-mail of a Staff account that has never been used.</summary>
 public sealed class UpdateStaffEmailRequest
 {

@@ -25,6 +25,8 @@ public sealed class AccountHandoverRequest : VersionRequest
     public string DisplayName { get; init; } = "";
 }
 public sealed record AccountHandoverResult(AdminAccountView Account, bool EmailAccepted);
+/// <summary>EmailAccepted=false: the reset is done but the temporary password was not accepted for delivery; the holder uses "forgot password".</summary>
+public sealed record MfaResetResult(AdminAccountView Account, bool EmailAccepted);
 public sealed record ForceRevokeResult(Guid AccountId, int RevokedSessionCount, DateTimeOffset OccurredAt);
 /// <summary>Explicit first-run inputs from a secret provider; never adopts an existing account or supplies default credentials.</summary>
 public sealed class BootstrapSuperAdminOptions

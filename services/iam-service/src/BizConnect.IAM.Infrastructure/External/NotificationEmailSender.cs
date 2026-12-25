@@ -94,6 +94,10 @@ public sealed class NotificationEmailSender(HttpClient http, IOptions<Notificati
         string password, CancellationToken ct) =>
         SendTemporaryPasswordAsync("ACCOUNT_HANDOVER", requestId, accountId, email, displayName, password, ct);
 
+    public Task<bool> SendMfaResetAsync(Guid requestId, Guid accountId, string email, string displayName,
+        string password, CancellationToken ct) =>
+        SendTemporaryPasswordAsync("MFA_RESET", requestId, accountId, email, displayName, password, ct);
+
     private Task<bool> SendTemporaryPasswordAsync(string code, Guid requestId, Guid accountId, string email, string displayName,
         string password, CancellationToken ct)
     {

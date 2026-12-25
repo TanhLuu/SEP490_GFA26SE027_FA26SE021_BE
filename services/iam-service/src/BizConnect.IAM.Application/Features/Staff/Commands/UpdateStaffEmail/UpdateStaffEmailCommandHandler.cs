@@ -10,7 +10,7 @@ namespace BizConnect.IAM.Application.Features.Staff.Commands.UpdateStaffEmail;
 /// <remarks>Once the owner has set their own password the account is theirs and the administrator cannot move it. The old
 /// temporary password, sessions and security stamp are replaced, so whoever received the mistaken e-mail cannot sign in.</remarks>
 public sealed class UpdateStaffEmailCommandHandler(IAuthorizationStore transactions, IAccountLifecycleStore accounts,
-    StaffDelegationValidator delegation, StaffActions staff, IPasswordHasher passwords, PasswordPolicy policy, TimeProvider clock)
+    StaffDelegationValidator delegation, StaffActions staff, IMfaStore factors, IPasswordHasher passwords, PasswordPolicy policy, TimeProvider clock)
     : IRequestHandler<UpdateStaffEmailCommand, StaffAccountResult>
 {
     public async Task<StaffAccountResult> Handle(UpdateStaffEmailCommand command, CancellationToken ct)
@@ -31,7 +31,8 @@ public sealed class UpdateStaffEmailCommandHandler(IAuthorizationStore transacti
             var state = await accounts.SecurityAsync(accountId, cancel);
             if (account.Status != AccountStatus.ACTIVE || credential is null || state is null)
                 throw new IamException("STAFF_ACCOUNT_NOT_FOUND", ErrorKind.NotFound);
-            if (!credential.MustChangePassword) throw new IamException("STAFF_ALREADY_ACTIVATED", ErrorKind.Conflict);
+            // An MFA reset also leaves a temporary password, but that account already belongs to its holder.
+            if (!credential.MustChangePassword || await factors.EverEnrolledAsync(accountId, cancel)) throw new IamException("STAFF_ALREADY_ACTIVATED", ErrorKind.Conflict);
             if (string.Equals(account.Email, email, StringComparison.OrdinalIgnoreCase)) throw new IamException("STAFF_EMAIL_UNCHANGED", ErrorKind.Conflict);
             if (await accounts.FindByEmailAsync(email, cancel) is not null) throw new IamException("EMAIL_ALREADY_REGISTERED", ErrorKind.Conflict);
             var creator = await accounts.FindAccountAsync(staff.Actor, cancel) ?? throw new IamException("UNAUTHORIZED", ErrorKind.Unauthorized);
