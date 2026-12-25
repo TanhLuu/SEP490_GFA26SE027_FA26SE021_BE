@@ -88,7 +88,7 @@ docker compose -f compose.build.yml up -d --build
 
 **Trên server (image GHCR):**
 
-1. Vào repo BE trên GitHub → Releases → release riêng tư `demo-snapshot` → thay asset `bundle.zip` bằng file vừa xuất.
+1. Vào repo BE trên GitHub → Releases → bản nháp (Draft) `demo-snapshot` → thay asset `bundle.zip` bằng file vừa xuất → bấm **Save draft**. Không bấm **Publish release**: repo công khai, publish là ai cũng tải được.
 2. Vào Actions → **Demo Data Image** → Run workflow trên `main`. Đợi workflow hoàn tất (xanh).
 3. Server mới chưa có gì: dựng theo mục 4.1. Server đã chạy bản cũ: trong thư mục repo BE chạy
 
