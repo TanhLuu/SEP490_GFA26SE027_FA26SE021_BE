@@ -72,6 +72,39 @@ what it can compare itself, and leaves everything unclear to the model:
 - Who holds a role ("nhóm trưởng là ai", "A là thủ quỹ đúng không", "danh sách giảng viên hướng dẫn"): read from the
   table of people without a model call (`role_evidence.py`), with a Vietnamese-English dictionary of roles. A post that
   neither the list nor the text knows gets the no-evidence reply.
+- One detail of a person ("email của Sơn", "số điện thoại của nhóm trưởng"): the row is found by the name and the column by
+  its label, and the cell is copied without a model call (`person_details.py`). Several people of one name are all listed. A
+  detail or a person that the list does not have gets the no-evidence reply; for a missing student code the answer says so
+  and points to the digits in the e-mail address. When the model does answer, a contact that belongs to another person is
+  rejected and a misspelled address is restored (`own_contact`).
+- Everybody of a list ("tất cả thành viên", "nhóm có mấy người", "sđt các bạn trong nhóm", "ai không có số điện thoại", "số
+  0912… của ai"): the question is taken apart into whom, which details and which filter (`people_roster.py`), so the wording
+  does not matter. The leader counts as a member and supervisors are named as such. A word nothing explains leaves the
+  question to the reader. An empty cell is said to be empty, with the other contact of that person. A plain member the model
+  names for a task the list knows nothing about ("ai code backend") is refused (`groundless_person`).
+- Everything of a list that is not about people ("liệt kê tính năng", "nêu từng hạn chế", "có bao nhiêu …", "FE-01 đến FE-05",
+  "nhược điểm của từng hệ thống", "SA làm được những gì"): `document_lists.py` finds the list by its title or by the line that
+  introduces it, joins the passages it was cut into, takes every point and counts them; a model only translates. A title and a
+  question match on ideas in either language (tính năng / chức năng / Features). A name in capitals picks the points that
+  mention it. A long list shows the first statement of each point and says so. A word that no title explains, or two lists that
+  fit equally well, leaves the question to the reader. "Còn giới hạn thì sao", "còn AA?" go on with the same request.
+- A follow-up about people ("còn số điện thoại thì sao", "còn của Thảo?", "email của người đó"): before anything is planned,
+  the missing half (whom or which detail) is taken from the earlier turns (`people_followup.py`) and the reader gets the whole
+  question. "Người đó" with nobody to point to is asked back instead of answered with the whole list.
+- The document itself: "Report 1 có những phần nào", "phần II gồm những mục nào", "tên tiếng Anh của đề tài", "đang học theo
+  chương trình nào" are read from the headings and the labelled lines (`document_outline.py`). A title is copied, never
+  translated, and every system under a heading such as "Existing Systems" is listed.
+- A numbered or named section of an English document ("mục 3.1", "phần Project Team") is shown like a Vietnamese one and
+  translated line by line (`section_translation.py`). A line whose numbers, product names or wording do not survive the
+  translation stays in English. The final Vietnamese-only check skips what is copied from the cited source (`own_words`).
+- A post the model makes up for a person in the list ("Giám đốc" for "Supervisor") is replaced by the listed one (`right_posts`).
+- Lists a document never writes as a list (`scattered_lists.py`): all its tables with their columns, the sources cited in the
+  text ("(Source: …)", "(Nguồn: …)") and the roles of the system it describes. The answer says that there is no such section.
+- An answer the model wrote is dropped for the standard not-found reply (`unfounded_answers.py`) when it only reports a gap,
+  repeats the question, is of another kind ("mấy giờ" answered with a date, "bao nhiêu" without a figure, "ai" without anybody),
+  is about a neighbour (another row or another room), gives the place or time of something else, or lists goals, risks,
+  assumptions and the like that the document never names. A second look by the same small model was measured and rejected: it
+  refused about as many right answers as wrong ones.
 - "Ai ..." questions for which exactly one sentence of a Vietnamese document says who: that sentence is quoted.
 - Rules that go by amounts, in tables or in prose ("chậm từ 8 đến 37 ngày phạt 3%"): amounts are compared as stretches
   in one unit (`amount_ranges.py`). The case that applies is shown to the model and the other cases are left out
