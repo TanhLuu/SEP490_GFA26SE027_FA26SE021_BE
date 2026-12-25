@@ -1233,7 +1233,7 @@ Body `input` — `AssociationLegalSubmission`:
 | --- | --- | --- | --- | --- | --- |
 | `verificationId` | Mã hồ sơ đang xem (`current.verification.verificationId`) | `string (GUID)` | Bắt buộc | Phải khớp hồ sơ đang mở | `"11111111-1111-4111-8111-111111111111"` |
 | `version` | Phiên bản hồ sơ pháp lý đang mở | `integer (int64)` | Không nullable theo kiểu | Từ 1 đến 9.223372036854776E+18 | `1` |
-| `taxId` | Mã số thuế của hiệp hội, khai cùng hồ sơ pháp lý lần đầu; bỏ trống để giữ mã đã khai | `string` | Cho phép null | Bắt buộc với hồ sơ lần đầu nếu chưa khai; 10 chữ số, hoặc 13 chữ số dạng `0123456789-001`; đúng chữ số kiểm tra; không trùng hiệp hội khác. Hồ sơ xác minh lại không đổi được mã số thuế | `"0101248141"` |
+| `taxId` | Mã số thuế của hiệp hội, khai cùng hồ sơ pháp lý lần đầu; bỏ trống để giữ mã đã khai | `string` | Cho phép null | Bắt buộc với hồ sơ lần đầu nếu chưa khai; 10 chữ số, hoặc 13 chữ số dạng `0123456787-001`; đúng chữ số kiểm tra; không trùng hiệp hội khác. Hồ sơ xác minh lại không đổi được mã số thuế | `"0101248141"` |
 
 ### Response sample
 
@@ -1504,7 +1504,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
 
 Chi tiết shape/mapping lỗi chung theo middleware của service; một số nhánh bổ sung field/correlationId hoặc body validation riêng.
 | 400 | `TENANT_TAX_ID_REQUIRED` | Hồ sơ lần đầu chưa có mã số thuế của hiệp hội. |
-| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456789-001`) hoặc sai chữ số kiểm tra. |
+| 400 | `TENANT_TAX_ID_INVALID` | Mã số thuế không gồm 10 chữ số (hoặc 13 chữ số dạng `0123456787-001`) hoặc sai chữ số kiểm tra. |
 | 409 | `TENANT_TAX_ID_IN_USE` | Mã số thuế đã thuộc một hiệp hội khác. |
 | 409 | `TENANT_TAX_ID_LOCKED` | Hồ sơ xác minh lại không đổi được mã số thuế; dùng yêu cầu thay đổi thông tin hiệp hội. |
 

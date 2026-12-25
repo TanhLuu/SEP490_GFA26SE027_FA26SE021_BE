@@ -43,7 +43,7 @@ flowchart LR
 
 Hồ sơ thiếu hoặc sai giấy tờ vẫn theo quy tắc BR12: SA chọn "Yêu cầu bổ sung", không hủy. Hủy do giả mạo là ngoại lệ của BR12.
 
-Khi doanh nghiệp thật báo mã số thuế đã bị đăng ký, SA tìm đúng mã số thuế ở trang Hồ sơ đăng ký chờ duyệt. Hồ sơ đang giữ mã là hồ sơ Đã gửi, Cần bổ sung hoặc Đã duyệt. Ô tìm kiếm tìm ở mọi trạng thái, kể cả bản nháp. Mã số thuế chi nhánh gõ `0123456789-001`, `0123456789001` hay `0123456789 001` đều ra cùng kết quả.
+Khi doanh nghiệp thật báo mã số thuế đã bị đăng ký, SA tìm đúng mã số thuế ở trang Hồ sơ đăng ký chờ duyệt. Hồ sơ đang giữ mã là hồ sơ Đã gửi, Cần bổ sung hoặc Đã duyệt. Ô tìm kiếm tìm ở mọi trạng thái, kể cả bản nháp. Mã số thuế chi nhánh gõ `0123456787-001`, `0123456787001` hay `0123456787 001` đều ra cùng kết quả.
 
 ## 3. Thông báo cho người nộp
 
