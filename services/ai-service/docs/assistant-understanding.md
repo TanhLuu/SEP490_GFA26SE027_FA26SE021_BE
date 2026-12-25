@@ -91,6 +91,9 @@ what it can compare itself, and leaves everything unclear to the model:
 - A follow-up about people ("còn số điện thoại thì sao", "còn của Thảo?", "email của người đó"): before anything is planned,
   the missing half (whom or which detail) is taken from the earlier turns (`people_followup.py`) and the reader gets the whole
   question. "Người đó" with nobody to point to is asked back instead of answered with the whole list.
+- A follow-up that changes one thing ("tiếng Anh thì sao" after "tên đề tài tiếng Việt", "còn mã nhóm?", "lần cuối thì sao",
+  "còn số trang?"): the new words take the place of the words of their kind in the earlier question (`question_followup.py`).
+  With nothing of the kind before them, or in a question that stands on its own, nothing is changed.
 - The document itself: "Report 1 có những phần nào", "phần II gồm những mục nào", "tên tiếng Anh của đề tài", "đang học theo
   chương trình nào" are read from the headings and the labelled lines (`document_outline.py`). A title is copied, never
   translated, and every system under a heading such as "Existing Systems" is listed.
@@ -132,8 +135,9 @@ terms no longer need to be listed. English questions are still refused.
 Known limits with `qwen2.5:3b`: arithmetic and comparisons that the document does not state, double negation in
 English sources, and questions asking for many things from a long English document can still be wrong or incomplete.
 
-The answer-cache revision changes with this behavior; old cache entries are not reused.
-No conversation, provider/model configuration, embedding or retention data is reset.
+Answers are not cached or shared between members: every question reads the documents again. A conversation is deleted
+when the member starts a new one, or after 15 minutes without a new message (`AI_CONVERSATION_IDLE_MINUTES`).
+No provider/model configuration, embedding or retention data is reset.
 
 Validation must distinguish deterministic regression tests from live-model quality checks.
 A green API test with fake model HTTP does not establish the accuracy of a deployed model.

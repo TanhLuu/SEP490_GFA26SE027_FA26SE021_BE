@@ -20,12 +20,12 @@ Không có màn hình/API Chính sách sử dụng AI hoặc ngân sách chỉ x
 |---|---|
 | Cách trả lời | STANDARD: đủ ý, chỉ theo tài liệu, có nguồn |
 | AI_QUESTION_MAX_CHARS | 2000 ký tự |
-| AI_ANSWER_CACHE_SECONDS | 86400 giây (1 ngày) |
+| AI_CONVERSATION_IDLE_MINUTES | 15 phút không có tin nhắn mới thì xóa cuộc trò chuyện với trợ lý |
 | AI_MATCHING_REQUESTS_PER_COMPANY_MINUTE | 10 |
 | AI_CONVERSATION_HISTORY_MAX_MESSAGES | 6 tin nhắn (3 lượt hỏi–đáp) |
 | AI_ASSISTANT_HISTORY_MAX_CHARS | 2000 ký tự |
 
-Lịch sử chỉ giúp hiểu câu hỏi nối tiếp, không làm bằng chứng; câu hỏi độc lập bỏ chủ đề cũ. Giới hạn này không xóa lịch sử người dùng. Token và timeout vẫn là cấu hình máy chủ, không đưa vào gói hoặc UI SA. Cache gắn tenant, quyền, nguồn, model, prompt và fingerprint cấu hình máy chủ; đổi đầu vào thì không dùng lại câu trả lời cũ. Không dùng chung ngữ cảnh hội thoại giữa người dùng.
+Lịch sử chỉ giúp hiểu câu hỏi nối tiếp, không làm bằng chứng; câu hỏi độc lập bỏ chủ đề cũ. Token và timeout vẫn là cấu hình máy chủ, không đưa vào gói hoặc UI SA. Câu trả lời không được lưu để dùng lại. Không dùng chung ngữ cảnh hội thoại giữa người dùng.
 
 ## Kết nối và hàng đợi
 

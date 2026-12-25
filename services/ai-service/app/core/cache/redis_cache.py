@@ -33,7 +33,7 @@ class CacheTicket:
 
 
 class RedisCache:
-    FEATURES = frozenset({'answer', 'embedding', 'history', 'matching'})
+    FEATURES = frozenset({'embedding', 'history', 'matching'})
 
     def __init__(self, settings, *, cache=None, control=None):
         self.enabled = settings.redis_cache_enabled

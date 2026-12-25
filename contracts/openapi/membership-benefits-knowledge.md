@@ -63,7 +63,7 @@ Tắt một tài liệu không tắt các tài liệu khác của hiệp hội.
 
 AI nội bộ thêm `POST /internal/ai/context/documents/purge`:
 `{tenant_id,source_type,external_source_id,external_document_id}` → `{removed_versions}`.
-Chỉ nhận source type tài liệu hiệp hội; xóa mọi phiên bản của một tài liệu cùng đoạn và vector trong một giao dịch; idempotent; xóa cache câu trả lời. Không đụng tài liệu khác. Để lại một bản ghi bia mộ (không nội dung, không đoạn, INACTIVE, phiên bản `2^62`): lần tải lên cũ tới sau khi xóa bị từ chối `CONTEXT_VERSION_CONFLICT`, không thể ghi tài liệu trở lại. Xóa và ghi cùng khóa dòng nguồn nên không chen nhau.
+Chỉ nhận source type tài liệu hiệp hội; xóa mọi phiên bản của một tài liệu cùng đoạn và vector trong một giao dịch; idempotent; xóa cache của hiệp hội. Không đụng tài liệu khác. Để lại một bản ghi bia mộ (không nội dung, không đoạn, INACTIVE, phiên bản `2^62`): lần tải lên cũ tới sau khi xóa bị từ chối `CONTEXT_VERSION_CONFLICT`, không thể ghi tài liệu trở lại. Xóa và ghi cùng khóa dòng nguồn nên không chen nhau.
 
 S2S consume trả thêm `duplicate,consumptionId` (metadata phục vụ bù chính xác). Release nhận thêm consumptionId tùy chọn.
 BO/AA không gọi S2S hoặc truyền các giá trị này từ giao diện.
@@ -91,7 +91,7 @@ nguyên. Khóa cache phân biệt cấu hình máy chủ và phiên bản xử l
 - Đã bỏ owner_tool, ticket và POST /api/internal/assistant/account-context. Hợp đồng nội bộ từ chối field cũ; khi triển khai phải nâng Company (ngừng gửi tool) trước AI mới. Không bỏ xác thực, quyền đọc, entitlement/quota hoặc các API B2B/phân tích riêng.
 - Mặc định 5 tài liệu lưu/tenant, tính mọi trạng thái; 25 trang quy đổi/tệp; 10 MB/tệp; TXT/DOC/DOCX; tối đa 75.000 ký tự trích xuất. Trang quy đổi dùng 3.000 ký tự/trang, không là số trang citation. GET limits là nguồn cấu hình cho UI; thay file không chiếm thêm chỗ, xóa vĩnh viễn mới giải phóng chỗ.
 - LangChain dùng cho splitter và chat self-hosted; truy hồi hybrid vẫn do ứng dụng lọc tenant/quyền/version. Embedding/JSON schema dùng native transport. Tăng dung lượng kho không tăng context lên toàn bộ tài liệu.
-- Phiên bản prompt/memory/cache mới tách đáp án nghiệp vụ cũ; không xóa dữ liệu hoặc lịch sử chat. Tài liệu cũ giữ chunk và version, file mới/thay thế chia bằng LangChain. Chia lại tài liệu cũ bằng Thay thế từ file gốc để có sourceVersion mới.
+- Tài liệu cũ giữ chunk và version, file mới/thay thế chia bằng LangChain. Chia lại tài liệu cũ bằng Thay thế từ file gốc để có sourceVersion mới.
 - citations giữ identity/version/excerpt thật. Mobile nhóm theo sourceType/externalSourceId/externalDocumentId/sourceVersion và hiển thị mọi đoạn trích riêng biệt, không chỉ đoạn đầu; không tự dựng trang, download URL hoặc gán citation cho từng câu. Citation là các đoạn nguồn cấp cho đáp án, cần đối chiếu để xác nhận.
 - SSE chỉ phát đáp án đã kiểm tra; retry giữ idempotency theo hợp đồng hiện có. Đổi hiệp hội bắt đầu cuộc trò chuyện mới. Không có API list/detail lịch sử hoặc tải file dành cho hội viên; không lưu lịch sử plaintext trên Mobile.
 - Hạn mức, noEvidence, release và maxQuestionChars tiếp tục theo [hợp đồng theo lượt](../api/ai-usage-policy.md).
@@ -110,7 +110,7 @@ tra lại trước khi lưu câu trả lời. Không có migration hoặc tự �
 - `readCoverage?: {documentsSelected,documentsRead,chunksRead,chunksAvailable,readCalls,partial}`:
   số tài liệu trong phạm vi, số tài liệu/đoạn đã đọc và số lượt đọc; `chunksAvailable` có thể null.
   Với tra cứu, đây là số đoạn ứng viên tìm được, không phải tổng số đoạn trong toàn bộ kho.
-  `partial=true` bắt buộc thể hiện chưa bao quát toàn bộ nguồn. Cache hoặc câu trả lời không đọc nguồn có thể null.
+  `partial=true` bắt buộc thể hiện chưa bao quát toàn bộ nguồn. Câu trả lời không đọc nguồn có thể null.
 - SSE thêm `progress {stage,completed,total}` trước `done/error`:
   stage là `SEARCHING|READING|SYNTHESIZING`; số đếm là lô đọc, không phải phần trăm chính xác.
   Không hiển thị nháp/model reasoning. Client cũ có thể bỏ qua progress. `done` vẫn là kết quả chính thức.

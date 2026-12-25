@@ -142,6 +142,34 @@ def name_sections(hits, question):
     return sections or None
 
 
+# ---- the code of the project or of its group ----
+_CODE_OF = re.compile(r'\bma(?: so)?(?: cua)? (?P<what>nhom|de tai|du an|do an|luan van|khoa luan)\b|\b(?P<english>group|team|project|topic) (?:code|id)\b')
+_CODE_LABEL = {
+    'group': re.compile(r'(?:(?:capstone |project )?(?:group|team)|(?:ma(?: so)?|ten) nhom|nhom)(?: (?:name|code|id|no|number))?'),
+    'project': re.compile(r'(?:(?:capstone |graduation )?(?:project|topic|thesis) (?:code|id|no|number)|ma(?: so)? (?:de tai|du an|do an|luan van|khoa luan))')}
+_CODE_VALUE = re.compile(r'(?=\S*\d)(?=\S*[A-Za-z])[\w./-]{4,24}')
+
+
+def code_sections(hits, question):
+    """"Mã nhóm": the line "Group Name: GR26SE001". The reader took the code of the project, one line above."""
+    text = document_reference(section_text(question))
+    asked = _CODE_OF.search(text)
+    if not asked:
+        return None
+    hits, rest = scoped_hits(question, hits, text[:asked.start()] + ' ' + text[asked.end():])
+    if set(rest.split()) - _NAMING - {'cua', 'nhom', 'toi', 'chung', 'minh', 'em'}:
+        return None
+    kind = 'group' if (asked['what'] or asked['english']) in ('nhom', 'group', 'team') else 'project'
+    documents = {}
+    for hit in hits:
+        for line in hit.content.splitlines():
+            label, separator, value = re.sub(r'^[\s•*+-]+', '', line).partition(':')
+            if separator and ' | ' not in line and _CODE_LABEL[kind].fullmatch(fold(label)) and _CODE_VALUE.fullmatch(value.strip()):
+                documents.setdefault(hit.document_id, {}).setdefault(value.strip(), EvidenceQuote(hit, line.strip()))
+    what = 'nhóm' if kind == 'group' else {'du an': 'dự án', 'do an': 'đồ án', 'luan van': 'luận văn', 'khoa luan': 'khóa luận'}.get(asked['what'], 'đề tài')
+    return [(quote.hit, f'Mã {what} là {value}.', [quote]) for found in documents.values() if len(found) == 1 for value, quote in found.items()][:4] or None
+
+
 # ---- the systems a project learns from ----
 _THINGS = r'(?:chuong trinh|he thong|ung dung|app|nen tang|mo hinh|phan mem|san pham|trang web|website|web|giai phap|dich vu|doi thu(?: canh tranh)?|ben|noi)'
 _LEARNING = re.compile(r'\b(?:tham khao|hoc theo|hoc hoi|hoc tap|hoc tu|hoc|lay cam hung|lay y tuong|dua tren|dua theo|dua vao|bat chuoc|mo phong|phong theo|lam theo|ke thua'

@@ -1,4 +1,4 @@
-"""Version boundary for document-only answers, history and answer caches."""
+"""Version boundary for document-only answers and chat history."""
 from app.prompts.registry import PromptContract
 
 

@@ -150,7 +150,7 @@ async def test_short_named_section_uses_only_its_verified_text(ai_host):
     assert not ai_host.models.calls
 
 
-async def test_compact_summary_reuses_only_the_same_document_selection(ai_host, monkeypatch):
+async def test_compact_summary_reads_the_selected_document_every_time(ai_host, monkeypatch):
     tenant = await ai_host.tenant()
     a = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
     b = await ai_host.document(tenant, f'Điều 1. Hỗ trợ\n{HOURS}\nĐiều 2. Hội phí\n{FEE}', title='Quy chế khác')
@@ -168,9 +168,8 @@ async def test_compact_summary_reuses_only_the_same_document_selection(ai_host, 
 
     first = await start('Tóm tắt nội dung chính của tài liệu giúp tôi.', a)
     again = await start('Nội dung chính tài liệu', a)
-    assert read.await_count == 1
     other = await start('Nội dung chính tài liệu', b)
-    assert read.await_count == 2
+    assert read.await_count == 3  # No answer is kept for the next member.
     for result in (first, again, other):
         assert result.status_code == 200, result.text
     assert SUPPORT in first.json()['content'] == again.json()['content']
@@ -358,52 +357,6 @@ async def test_headingless_legacy_doc_does_not_answer_unmentioned_article(ai_hos
     assert response.json()['no_evidence'] is True
     assert not response.json()['citations']
     assert not answer_sources(ai_host)
-
-
-async def test_concurrent_missing_turns_share_only_the_check_and_retry_later(ai_host, monkeypatch):
-    import asyncio
-    from app.core.errors import ErrorCode, ExecutionError
-    from app.features.assistant import conversations
-
-    tenant = await ai_host.tenant()
-    document = await ai_host.document(tenant, POLICY, title='Quy chế mẫu')
-    question = 'Ai là người tài trợ cho chương trình học bổng?'
-    entered, release = asyncio.Event(), asyncio.Event()
-    calls = 0
-
-    async def missing(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        entered.set()
-        await asyncio.wait_for(release.wait(), 8)
-        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-
-    monkeypatch.setattr(conversations, 'read_documents', missing)
-    async def start(actor):
-        response = await ai_host.client.post('/internal/ai/conversations', headers=ai_host.headers(tenant),
-            json={'tenant_id': str(tenant), 'external_actor_id': actor})
-        return await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant),
-            json={'tenant_id': str(tenant), 'external_actor_id': actor, 'user_message': question,
-                  'conversation_id': response.json()['conversation_id'], 'retrieval_query': question,
-                  'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
-                  'document_selection_ids': [document], 'no_evidence_message': NO_EVIDENCE})
-
-    class Observed(dict):
-        def get(self, key, default=None):
-            if key in self:
-                release.set()
-            return super().get(key, default)
-
-    # Observe the second arrival without using a wall-clock sleep.
-    pending = Observed()
-    monkeypatch.setattr(ai_host.database, 'pending_document_checks', pending)
-    first = asyncio.create_task(start('first-reader'))
-    await asyncio.wait_for(entered.wait(), 8)
-    results = await asyncio.gather(first, start('second-reader'))
-    assert calls == 1 and not pending
-    assert all(r.status_code == 200 and r.json()['no_evidence'] and not r.json()['citations'] for r in results)
-    assert (await start('later-reader')).json()['no_evidence']
-    assert calls == 2
 
 
 async def test_clarification_uses_only_locations_even_if_deadlines_share_the_same_label(ai_host):
