@@ -25,6 +25,12 @@ WRAPPED=['postgres','rabbitmq','redis-cache','redis-control','demo-restore','iam
 SHELL_ENV={'redis-cache','redis-control'}   # Alpine images without bash read env.sh instead.
 # Set by compose.server.yml from deploy/server.conf; `run` points the public links at that domain at start-up.
 RUNTIME_KEYS={'BIZCONNECT_PUBLIC_URL','BIZCONNECT_DOMAIN'}
+# Set by compose.server.yml at start-up, so they need no new bundle.
+REDIS_KEYS={'Redis__Control__Enabled','Redis__AllowInsecure'}
+SERVER_KEYS={'rabbitmq':{'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS'},
+             'iam-service':REDIS_KEYS|{'Redis__Sessions__Enabled'},
+             'company-membership-service':REDIS_KEYS|{'Redis__Cache__Enabled'},
+             'community-event-service':REDIS_KEYS|{'Redis__Cache__Enabled'}}
 DOCKERFILE='FROM pgvector/pgvector:pg18\nCOPY snapshot /snapshot\nCOPY demo /opt/demo\nCOPY config /config\n'
 
 
@@ -68,12 +74,8 @@ def write_config(target,local,server):
         raise RuntimeError(name+' needs the bundle environment; add it to WRAPPED and compose.server.yml')
     for name in WRAPPED:
         env=local[name]
-        runtime_keys=RUNTIME_KEYS
-        if name == 'rabbitmq':
-            # The private bundle overrides the base Compose environment. These
-            # scheduler flags come from server Compose at container start-up.
-            runtime_keys=runtime_keys|{'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS'}
-        if set(server.get(name,{}))-set(env)-runtime_keys: raise RuntimeError(name+' has server-only variables')
+        flags=SERVER_KEYS.get(name,set())
+        if set(server.get(name,{}))-set(env)-RUNTIME_KEYS-flags: raise RuntimeError(name+' has server-only variables')
         folder=target/name; folder.mkdir(parents=True)
         (folder/'env').write_bytes(b''.join((k+'='+env[k]).encode()+b'\0' for k in sorted(env)))
         shutil.copyfile(HERE/'run',folder/'run')
