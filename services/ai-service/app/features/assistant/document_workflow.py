@@ -29,7 +29,7 @@ from app.features.assistant.document_reading import (
     verify_hits)
 from app.features.assistant.document_sections import names_section
 from app.features.assistant.grounded_reader import read_answer
-from app.features.assistant.document_outline import model_sections, name_sections, outline_sections
+from app.features.assistant.document_outline import code_sections, model_sections, name_sections, outline_sections
 from app.features.assistant.numbered_sections import read_numbered_sections
 from app.features.assistant.document_lists import list_sections
 from app.features.assistant.people_roster import groundless_person, owner_sections, roster_sections
@@ -288,7 +288,7 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
             return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
                                   coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
     listed = None
-    for read in (outline_sections, name_sections, model_sections) if not topic_question else ():
+    for read in (outline_sections, name_sections, code_sections, model_sections) if not topic_question else ():
         listed = listed or await people_listed(grounded, command, question, hits, read)
     if listed:
         listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))

@@ -21,7 +21,7 @@ JSON, ID, token và chỉ số dưới đây là ví dụ minh họa cấu trúc
 | 9 | `POST` | `/internal/ai/assistant/answer` | [Trả lời từ tài liệu](#api-9) |
 | 10 | `POST` | `/internal/ai/assistant/answer/stream` | [Trả lời từ tài liệu qua streaming](#api-10) |
 | 11 | `POST` | `/internal/ai/conversations` | [Tạo cuộc hội thoại](#api-11) |
-| 12 | `POST` | `/internal/ai/conversations/{conversation_id}/deactivate` | [Ngừng cuộc hội thoại](#api-12) |
+| 12 | `POST` | `/internal/ai/conversations/{conversation_id}/deactivate` | [Xóa cuộc hội thoại](#api-12) |
 | 13 | `POST` | `/internal/ai/engagement/analyze` | [Phân tích tương tác và đề xuất hỗ trợ](#api-13) |
 | 14 | `POST` | `/internal/ai/engagement/classify` | [Phân loại hội viên cần quan tâm](#api-14) |
 | 15 | `POST` | `/internal/ai/assistant/limits` | [Đọc giới hạn câu hỏi trợ lý](#api-15) |
@@ -407,7 +407,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Xóa mọi phiên bản của một tài liệu cùng các đoạn và vector liên quan. Lưu dấu xóa để upload đang chạy không khôi phục tài liệu; xóa cache câu trả lời của tenant.
+Xóa mọi phiên bản của một tài liệu cùng các đoạn và vector liên quan. Lưu dấu xóa để upload đang chạy không khôi phục tài liệu; xóa cache của tenant.
 
 ### API Specification
 
@@ -1613,7 +1613,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Đặt cuộc hội thoại thuộc tenant, caller và actor sang không hoạt động.
+Xóa cuộc hội thoại thuộc tenant, caller và actor cùng tin nhắn của nó. Cuộc hội thoại không còn (đã xóa vì 15 phút không có tin nhắn mới) vẫn trả 200, để thao tác "Cuộc trò chuyện mới" không bị kẹt; cuộc của người khác không bị xóa và cũng trả 200 nên không lộ là có tồn tại.
 
 ### API Specification
 
@@ -1685,7 +1685,6 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 401 | `AI_AUTH_INVALID_TOKEN` | Token sai chữ ký, issuer, audience, thời hạn hoặc loại token. |
 | 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
-| 404 | `AI_CONVERSATION_NOT_FOUND` | Không tìm thấy cuộc hội thoại thuộc tenant, caller và actor này. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |
 | 422 | `AI_INVALID_REQUEST` | Body, path hoặc query không đúng schema; trường lạ trong DTO bị từ chối. |

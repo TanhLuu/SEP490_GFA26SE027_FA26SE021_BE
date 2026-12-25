@@ -104,7 +104,6 @@ class Settings(BaseSettings):
     embedding_reconcile_seconds: int = Field(default=15, ge=5, le=3600, validation_alias="AI_EMBEDDING_RECONCILE_SECONDS")
     assistant_max_input_chars: int = Field(default=2000, ge=50, le=8000, validation_alias='AI_QUESTION_MAX_CHARS')
     assistant_active_turns: int = Field(default=10, ge=1, le=16, validation_alias='AI_ASSISTANT_ACTIVE_TURNS')
-    assistant_cache_seconds: int = Field(default=86400, ge=0, le=2592000, validation_alias='AI_ANSWER_CACHE_SECONDS')
     matching_requests_per_company_minute: int = Field(default=10, ge=1, le=600, validation_alias='AI_MATCHING_REQUESTS_PER_COMPANY_MINUTE')
     runtime_settings_fingerprint: str | None = Field(default=None, exclude=True)
     # Requests one association runs at once on one model server, so a single association cannot take every slot.
@@ -137,7 +136,6 @@ class Settings(BaseSettings):
     provider_reasoning_effort: Literal["none", "low", "medium", "high", "off"] = Field(
         default="none", validation_alias="AI_PROVIDER_REASONING_EFFORT")
     # v5 measured better than v6 on qwen2.5:3b (CPU); v6's longer rules are kept for evaluating stronger models.
-    assistant_cache_max_entries: int = Field(default=512, ge=1, le=100000, validation_alias="AI_ASSISTANT_CACHE_MAX_ENTRIES")
     # Query vectors reused for repeated retrieval queries (fixed engagement query, common questions); 0 disables.
     query_embedding_cache_seconds: int = Field(default=300, ge=0, le=86400, validation_alias="AI_QUERY_EMBEDDING_CACHE_SECONDS")
     query_embedding_cache_max_entries: int = Field(default=256, ge=1, le=10000, validation_alias="AI_QUERY_EMBEDDING_CACHE_MAX_ENTRIES")
@@ -191,7 +189,8 @@ class Settings(BaseSettings):
     document_workflow_timeout_seconds: int = Field(default=180, ge=30, le=600, validation_alias="AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS")
     assistant_history_max_chars: int = Field(default=2000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
     conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
-    conversation_purge_after_days: int = Field(default=0, ge=0, le=90, validation_alias="AI_CONVERSATION_PURGE_AFTER_DAYS")
+    # A chat without a new message for this long is deleted; its history only serves follow-up questions.
+    conversation_idle_minutes: int = Field(default=15, ge=5, le=1440, validation_alias="AI_CONVERSATION_IDLE_MINUTES")
     conversation_lock_timeout_seconds: float = Field(default=30, ge=0.05, le=120, allow_inf_nan=False, validation_alias="AI_CONVERSATION_LOCK_TIMEOUT_SECONDS")
 
     @model_validator(mode="after")

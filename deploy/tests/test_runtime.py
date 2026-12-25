@@ -72,6 +72,7 @@ ollama() {
             [ "$2" != "$MOCK_MODEL_FAILURE" ] || return 23
             touch "$MOCK_MODEL_STATE/$model_file"
             ;;
+        create) ;;
         *) return 2 ;;
     esac
 }

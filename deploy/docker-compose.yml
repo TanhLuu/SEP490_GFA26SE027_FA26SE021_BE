@@ -419,7 +419,6 @@ services:
       # Optional member-assessment model; other AI functions keep the shared chat model.
       AI_FLAG_CHAT_MODEL_CODE: "${AI_FLAG_CHAT_MODEL_CODE:-}"
       AI_QUESTION_MAX_CHARS: "${AI_QUESTION_MAX_CHARS:-2000}"
-      AI_ANSWER_CACHE_SECONDS: "${AI_ANSWER_CACHE_SECONDS:-86400}"
     ports:
       - "5901:8080"
       - "5900:5900"

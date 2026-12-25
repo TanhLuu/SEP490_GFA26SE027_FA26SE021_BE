@@ -11,7 +11,8 @@ depends_on = None
 
 
 def upgrade():
-    tables = ", ".join(f"'{table}'" for table in ASSOCIATION_TABLES)
+    # ai_shared_answers was one of them until it was retired (association revision c8d3f6a1e295).
+    tables = ", ".join(f"'{table}'" for table in (*ASSOCIATION_TABLES, "ai_shared_answers"))
     op.execute(f"""
         DO $$
         DECLARE name text; has_rows boolean;

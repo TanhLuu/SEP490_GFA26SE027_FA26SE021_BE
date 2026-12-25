@@ -6,7 +6,7 @@
 - AA tải mới/thay thế TXT, DOC hoặc DOCX ở mọi ngôn ngữ mà bộ trích xuất đọc được. Preview kiểm tra khả năng đọc tệp và các giới hạn trước khi Company ghi bản gốc/phiên bản.
 - HTTP 422 `AI_ASSISTANT_VIETNAMESE_REQUIRED` yêu cầu viết lại câu hỏi bằng tiếng Việt. Mã được giữ khi chuyển tiếp qua SSE và áp dụng cơ chế hoàn lượt hiện có.
 - Yêu cầu lấy trực tiếp giá trị như mật khẩu, mã xác thực, số căn cước hoặc khóa truy cập nhận HTTP 422 `AI_ASSISTANT_SENSITIVE_REQUEST` trước khi truy xuất tài liệu hoặc gọi model. Mã được giữ qua SSE và áp dụng cơ chế hoàn lượt hiện có. Câu hỏi về khái niệm và quy trình bảo mật vẫn theo phạm vi tài liệu được phép.
-- Trợ lý kiểm tra quyền, trạng thái và phiên bản nguồn khi đọc tài liệu. Câu trả lời lưu trước đây cũng phải qua kiểm tra ngôn ngữ trước khi trả về.
+- Trợ lý kiểm tra quyền, trạng thái và phiên bản nguồn khi đọc tài liệu. Câu trả lời không dùng chung giữa các hội viên. Cuộc trò chuyện bị xóa khi mở cuộc mới hoặc sau 15 phút không có tin nhắn mới.
 - Bộ kiểm tra câu hỏi và phần giải thích dùng quy tắc và danh mục thuật ngữ tại `app/core/vietnamese_policy.py`. Tên riêng được nhận theo dạng tên và ngữ cảnh. Thuật ngữ lạ có thể cần bổ sung danh mục.
 
 ## Gói và chu kỳ

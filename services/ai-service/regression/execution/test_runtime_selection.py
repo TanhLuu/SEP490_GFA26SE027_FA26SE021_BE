@@ -63,10 +63,10 @@ async def test_embedding_uses_its_own_model_and_capacity_does_not_change_vector_
     assert embedding_identity(selected) == embedding_identity(changed)
 
 
-def test_server_settings_bound_questions_cache_and_conversation_context():
+def test_server_settings_bound_questions_and_conversation_context():
     settings = pin_settings(Settings())
     assert settings.assistant_max_input_chars == 2000
-    assert settings.assistant_cache_seconds == 86400
+    assert settings.conversation_idle_minutes == 15
     assert settings.matching_requests_per_company_minute == 10
     assert settings.conversation_history_max_messages == 6
     assert settings.assistant_history_max_chars == settings.conversation_history_max_chars == 2000

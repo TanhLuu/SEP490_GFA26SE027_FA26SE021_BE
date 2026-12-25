@@ -58,13 +58,13 @@ Reader chỉ được chọn trích đoạn có thật; đầu ra hỏng không 
 Đây không phải bộ chứng minh ngữ nghĩa: model nhỏ vẫn có thể ghép nhầm quan hệ hoặc diễn giải sai.
 Client hiển thị đoạn nguồn thật theo từng đoạn trả lời để người dùng đối chiếu.
 
-`document_workflow` trả kết quả đã kiểm tra; `ConversationService.reuse` khóa nguồn,
+`document_workflow` trả kết quả đã kiểm tra; `ConversationService.record` khóa nguồn,
 kiểm tra phiên bản/quyền lại rồi ghi execution cuối và cặp tin nhắn nguyên tử.
 Các execution đọc/tổng hợp con không dùng khóa idempotency công khai và không trừ câu hỏi Company.
 Coverage lưu trong metadata JSON của citation đầu tiên, supports lưu cùng citation;
 replay giữ nguyên mà không cần migration. Không lưu raw draft vào hội thoại.
-Cache chỉ dùng cho câu hỏi độc lập theo phạm vi/quyền/model/chính sách/cấu hình hiện tại;
-không lưu câu trả lời có partial coverage. Cache hit có thể không có readCoverage.
+Không có bộ nhớ câu trả lời dùng chung: mỗi câu hỏi đều đọc lại tài liệu.
+Cuộc trò chuyện bị xóa cùng tin nhắn khi hội viên mở cuộc mới, hoặc sau 15 phút không có tin nhắn mới.
 
 SSE phát tiến độ SEARCHING/READING/SYNTHESIZING; Company chỉ gửi nội dung ở done sau
 kiểm tra quyền owner/membership và metadata tài liệu hiện tại. Timeout toàn luồng 180 giây;

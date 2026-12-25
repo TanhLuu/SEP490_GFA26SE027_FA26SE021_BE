@@ -1,6 +1,7 @@
 # Redis read caches
 
-No Web/Mobile client connects directly to Redis. No session/RBAC response is cached.
+No Web/Mobile client connects directly to Redis. IAM keeps login-session validity there for at
+most 30 seconds and drops it on every revocation; roles and permissions are never cached.
 AI caches expire by TTL and are invalidated when their sources change; there is no manual
 SA cache status or reset API.
 

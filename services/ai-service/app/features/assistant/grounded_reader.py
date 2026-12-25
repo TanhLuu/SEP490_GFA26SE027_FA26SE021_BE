@@ -563,7 +563,9 @@ class ReaderValidator:
             text = f"Tài liệu chỉ có quy định sau: {above.rstrip(' .:')}. {case_wording(case)}"
         elif told and misread(case, unit, text) or meant and not text:
             text = case_wording(case)
-        text = without_own_sum(text, '\n'.join((self.question, *(p.text for p in self.passages))))
+        evidence = '\n'.join(p.text for p in self.passages)
+        text = without_own_sum(text, f'{self.question}\n{evidence}',
+                               lambda amount: derivation(figure(f'{amount:.2f}'), self.question, text, evidence))
         text = text and own_contact(self.question, text, self.passages)
         if text and (not _asked_kind(self.question, text) or another_person(self.question, text, self.passages)):
             text = ''
@@ -587,6 +589,9 @@ class ReaderValidator:
                 if (proof and len(words(proof[0].quote)) >= 6 and not _unaccented(proof[0].quote)
                         and mostly_vietnamese(proof[0].quote)):
                     text = f'Theo tài liệu: “{proof[0].quote}”'
+            # An English sentence copied with a single "và" in it is still English: it is translated, not thrown away.
+            copied = re.sub(r'\bvà\b', 'and', text)
+            text = copied if copied != text and copied.isascii() and len(words(text)) >= 8 and not mostly_vietnamese(copied) else text
             markup = re.search(r'<\s*/?\s*[A-Za-z!][^>]*>', text)
             foreign = not mostly_vietnamese(text) and text.isascii() and len(words(text)) >= 4
             if markup or not foreign and (not mostly_vietnamese(text) or _unaccented(text)):
@@ -695,7 +700,10 @@ _PHONE = re.compile(r'(?<![\w.])\+?\d(?:[ .-]?\d){7,}')
 
 
 _AMOUNT = re.compile(r'(\d+(?:[.,]\d+)*)\s*(tỷ|tỉ|triệu|nghìn|ngàn|k(?=\W|$)|đồng|đ(?=\W|$)|vnđ|vnd|usd)', re.I)
-_ASIDE = re.compile(r'\s*\((?=[^()]*\d)[^()]*\)|\s*,\s*(?:tức là|tức|tương đương(?: với)?|nghĩa là|khoảng)\s[^.;()]*(?=[.;]|$)')
+# The aside ends at a full stop or a comma of the sentence, not at the ones inside "116.000.000".
+_ASIDE = re.compile(r'\s*\((?=[^()]*\d)[^()]*\)|(?:\s*,\s*(?:tức|tương đương|nghĩa là|khoảng)|\s+(?:tức là|tương đương))\s'
+                    r'(?:[^.,;()]|[.,](?=\d))*(?:\([^()]*\))?(?=\s*(?:[.,;]|$))')
+_COUNTED = re.compile(r'\d|\b(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(?:giờ|ngày|tuần|tháng|quý|năm|lần|kỳ|đợt)\b', re.I)
 
 
 def _amounts(text):
@@ -709,11 +717,11 @@ def _amounts(text):
     return found
 
 
-def without_own_sum(text, known):
+def without_own_sum(text, known, proven=lambda amount: False):
     """"Tiền cọc là 02 tháng tiền thuê (24 triệu đồng)": the aside is the model's own arithmetic, and wrong."""
     given = _amounts(known)
-    kept = _ASIDE.sub(lambda aside: '' if _amounts(aside[0]) - given else aside[0], text)
-    return kept if re.search(r'\d', kept) else text
+    kept = _ASIDE.sub(lambda aside: '' if any(not proven(amount) for amount in _amounts(aside[0]) - given) else aside[0], text)
+    return kept if _COUNTED.search(kept) else text
 
 
 def own_contact(question, text, passages):
