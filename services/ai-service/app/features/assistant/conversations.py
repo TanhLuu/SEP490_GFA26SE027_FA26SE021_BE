@@ -50,6 +50,7 @@ from app.features.assistant.requested_fact import requested_fact
 from app.features.assistant.bilingual_fields import field_lookup
 from app.features.assistant.compound_evidence import multipart, paired_fields
 from app.features.assistant.document_reading import verify_hits
+from app.features.assistant.people_followup import people_followup
 from app.features.assistant.question_focus import expand_question, recalled_field, resolve_focus
 from app.features.assistant.document_sections import SectionClarification, section_request
 from app.features.assistant.policy_evidence import current_event_question, policy_question
@@ -336,7 +337,9 @@ class ConversationService:
         resolved_role = role_question(message, context) if len(request.document_selection_ids or ()) == 1 else None
         documents = context.get('documents', [])
         expanded = expand_question(message)
-        focused, clarification = await resolve_focus(grounded, request, expanded, history, context)
+        # "Còn số điện thoại thì sao" after "email của Sơn": whom and what come from the conversation, not from a model's guess.
+        about_person = await people_followup(grounded, request, message, history) if not context.get('pending_question') else None
+        focused, clarification = (about_person, None) if about_person else await resolve_focus(grounded, request, expanded, history, context)
         if clarification:
             result = await self.reuse(request, subject, message, reply_prompt('ASK_CLARIFICATION', None), fingerprint,
                 CachedAnswer(clarification, (), None, 0), expected_count=count, resolution_kind='EVIDENCE')
@@ -387,7 +390,7 @@ class ConversationService:
             planning = ExecutionResult(None, 'SUCCEEDED')
         elif focused or (expanded != message and not history and (standalone_lookup(expanded) or field_question(expanded))):
             query = focused or expanded
-            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (query,), subject=query, document_scope='ALL')
+            plan = TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (query,), subject=query, document_scope='SEARCH' if about_person else 'ALL')
             planning = ExecutionResult(None, 'SUCCEEDED')
         elif expired_reference:
             plan, planning = TurnPlan('ASK_CLARIFICATION'), ExecutionResult(None, 'SUCCEEDED')
@@ -523,7 +526,7 @@ class ConversationService:
                 search_hint = await english_search_hint(grounded.execution, command, queries[-1])
                 if search_hint and search_hint not in queries:
                     queries.append(search_hint)
-            topic_question = context.get('topic_hint') if previous_documents else None
+            topic_question = context.get('topic_hint') if previous_documents and not about_person else None
             answer,source_hits=await read_documents(
                 grounded, command, queries, focused or resolved_cell or resolved_role or expanded, summary, operation=plan.operation,
                 topic_question=topic_question, search_hint=search_hint, recalled=recalled,

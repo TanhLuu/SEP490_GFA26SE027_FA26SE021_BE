@@ -35,6 +35,7 @@ _DOCUMENT_TYPES = set('quy che noi dieu le hop dong dinh the trinh luat so tay t
 _THIS_DOCUMENT = re.compile(r'\b(?:tai lieu|van ban|tep|file) nay\b')
 _REFERRING = re.compile(r'\w+\s+\w+,?\s+(?:của|này|quy định|nêu|trên|và|thì|hoặc|được|đã|có|là|nói)\b')
 _NOTICE_CHARS = 420
+_FOREIGN_CHARS = 2600  # Translated line by line: about five seconds for each thousand characters.
 _LONG_LABEL = 90
 
 
@@ -46,6 +47,7 @@ class SectionQuestion:
     point: str | None
     about: frozenset[str]
     shortened: bool = False
+    roman: bool = False  # "Phần II", not "phần 2".
 
 
 @dataclass(frozen=True)
@@ -77,7 +79,7 @@ def section_question(question):
     """The sections a question asks to see, with the words that may name a document or a heading."""
     if _other_words(question):
         return None
-    text = re.sub(r'\b(phan|chuong|muc|dieu|bai|khoan|diem) ?(?:(?:so|thu) )?(?=\d)', r'\1 ', section_text(question))
+    text = re.sub(r'\b(phan|chuong|muc|dieu|bai|khoan|diem) ?(?:(?:so|thu) )?(?=\d)', r'\1 ', document_reference(section_text(question)))
     tokens = text.split()
     places, current, rest = [], [], []
     clause = point = None
@@ -133,7 +135,36 @@ def section_question(question):
     places = [tuple(sorted(place, key=lambda item: _ORDER.index(item[0]))) for place in places]
     shortened = {'tom', 'tat'} <= set(rest) or {'giai', 'thich'} <= set(rest) or {'y', 'chinh'} <= set(rest)
     about = frozenset(rest) - (_SHORTENING if shortened else set())
-    return SectionQuestion(tuple(dict.fromkeys(places)), clause, point, about, shortened)
+    return SectionQuestion(tuple(dict.fromkeys(places)), clause, point, about, shortened,
+                           bool(re.search(r'\b(?:phan|chuong|muc) (?!i nhe\b)[ivx]+\b', text)))
+
+
+_DOCUMENT_NUMBER = re.compile(r'\b(report|bao cao|tai lieu|van ban|file|tep) (?:so )?(\d{1,3})\b')
+
+
+def document_reference(text):
+    """"Phần 2 của report 1": the 1 belongs to the name of the document, which files write as "Report1"."""
+    return ' '.join(_DOCUMENT_NUMBER.sub(lambda match: match[1].replace(' ', '') + match[2], text).split())
+
+
+def scoped_hits(question, hits, rest):
+    """The passages of the document a question names ("report 1"), and the question without that name."""
+    titles = {hit.document_id: f" {document_reference(section_text(hit.title or ''))} " for hit in hits}
+    chosen = set(titles)
+    for word in re.findall(r'\b(?:report|baocao|tailieu|vanban|file|tep)\d+\b', rest):
+        # The files of a member need not carry the number: "report 1" is then the only document there is.
+        chosen = {document for document in chosen if f' {word} ' in titles[document]} or (chosen if len(titles) == 1 else set())
+        rest = rest.replace(word, ' ')
+    for title in sorted({titles[document].strip() for document in chosen}, key=len, reverse=True):
+        if title and f' {title} ' in f' {rest} ':
+            chosen, rest = {document for document in chosen if titles[document].strip() == title}, f' {rest} '.replace(f' {title} ', ' ')
+    rest = re.sub(r'\b(?:report|tai lieu|bao cao|van ban|file|tep)\b', ' ', rest)
+    return tuple(hit for hit in hits if hit.document_id in chosen), ' '.join(rest.split())
+
+
+def caption(label):
+    """"3.2 BNI Connect" is called "BNI Connect"."""
+    return re.sub(r'^(?:(?:phần|chương|mục|điều|bài|chapter|section)\s+)?(?:\d+(?:\.\d+)*|[IVXLC]+)\s*[.):–-]?\s+', '', label, flags=re.I) or label
 
 
 def _path(hit):
@@ -157,7 +188,7 @@ def _heading(label):
     if tokens[0] in _KINDS and len(tokens) > 1 and _number(tokens[1]):
         # "Điều 4 của Luật này quy định…" refers to an article; it does not open one.
         return None if _REFERRING.match(label) else (tokens[0], _number(tokens[1]))
-    written = re.match(r'(\d+(?:\.\d+)*|[ivxlc]+)[.)]\s', label, re.I)
+    written = re.match(r'(\d+(?:\.\d+)+(?=\s)|\d+(?:\.\d+)*(?=[.)]\s)|[ivxlc]+(?=[.)]\s))', label, re.I)
     return (None, _number(written[1].casefold())) if written and _number(written[1].casefold()) else None
 
 
@@ -171,7 +202,7 @@ def _outline(hits):
     return branches
 
 
-def _named(branches, place):
+def _named(branches, place, roman=False):
     """Branches a place names. The document's own word wins; "mục 4" may also be "4. Phạt" or, when no document has
     any mục, "Điều 4"."""
     kind, number = place[-1]
@@ -188,6 +219,12 @@ def _named(branches, place):
     for rank in ranks:
         matches = [key for key, heading in found.items() if heading[0] in rank and heading[1] == number]
         if matches:
+            # A report with "I., II." above "1., 2.": its parts are the Roman ones, its sections the others.
+            large = [key for key in matches if re.match(r'[IVX]+[.)]', key[1][-1])]
+            if large and len(large) < len(matches):
+                matches = large if roman or kind in ('phan', 'chuong') else [key for key in matches if key not in large]
+            elif roman and not large and found[matches[0]][0] is None:
+                matches = []
             break
     else:
         # Only a document that numbers its sections this way can be said to lack one.
@@ -202,9 +239,11 @@ def _named(branches, place):
 
 def _scope(question, hits, about):
     """The passages of the documents a question names, and the words still unexplained."""
-    titles = {hit.document_id: section_text(hit.title or '') for hit in hits}
+    titles = {hit.document_id: document_reference(section_text(hit.title or '')) for hit in hits}
     # A title written in full decides between "Quy chế Sông Cầu" and "Quy định Sông Cầu".
-    asked = f' {section_text(question)} '
+    asked = f' {document_reference(section_text(question))} '
+    if len(titles) == 1:
+        about = about - {word for word in about if re.fullmatch(r'(?:report|baocao|tailieu|vanban|file|tep)\d*', word)} - {'bao', 'cao'}
     full = {title for title in titles.values() if title and f' {title} ' in asked}
     full = {title for title in full if not any(title != other and title in other for other in full)}
     if full:
@@ -220,7 +259,7 @@ def _find(hits, request):
     branches, about = _outline(hits), request.about
     chosen, missing = [], []
     for place in request.places:
-        keys = _named(branches, place)
+        keys = _named(branches, place, request.roman)
         if keys is None:
             return None, missing
         if about:
@@ -272,7 +311,7 @@ def _written(section):
         fresh = text[skip:]
         if fresh:
             if value and not skip:
-                split = previous and previous[-1] not in '.!?;:|' and fresh[0].islower()
+                split = previous and previous[-1] not in '.!?;:|' and fresh[0].islower() and not re.match(r'[a-zđ][.)]\s', fresh)  # "c) …" is a new line.
                 value += ' ' if split else '\n'
             spans.append((len(value), len(value) + len(fresh), hit, offset + skip))
             value += fresh
@@ -397,8 +436,8 @@ def _lead(section, request, title, whole, repeated):
     if request.point and not whole:
         name += f', điểm {request.point}'
     kind, number = request.places[0][-1]
-    written = _heading(section.label)[0]
-    if len(request.places) == 1 and written and written != kind:
+    written = (_heading(section.label) or (None,))[0]
+    if len(request.places) == 1 and number and written and written != kind:
         return f'{title or "Tài liệu"} không có {_said(kind, number)}, chỉ có {name}'
     if repeated and whole and not request.clause:
         # A one-line article is its own heading.
@@ -412,13 +451,18 @@ def _lead(section, request, title, whole, repeated):
 
 def read_numbered_sections(question, hits, *, maximum, max_citations):
     """(sections, quotes, passages, partial) for a question that asks to see numbered sections, else None."""
-    request = section_question(question)
-    if request is None or not hits:
+    if not hits:
         return None
-    several = len({hit.document_id for hit in hits}) > 1
-    hits, about = _scope(question, hits, request.about)
-    request = replace(request, about=about)
-    sections, missing = _find(hits, request)
+    request, several = section_question(question), len({hit.document_id for hit in hits}) > 1
+    if request:
+        hits, about = _scope(question, hits, request.about)
+        request = replace(request, about=about)
+        sections, missing = _find(hits, request)
+    else:
+        sections, missing = _titled(question, hits), []
+        if not sections:
+            return None
+        request = SectionQuestion(((('muc', ''),),), None, None, frozenset())
     kind, number = request.places[0][-1]
     if not sections and len(request.places) == 1 and '.' in number and not request.clause:
         # "4.2. …" is a heading in one document and a sentence of "4. …" in another.
@@ -442,15 +486,18 @@ def read_numbered_sections(question, hits, *, maximum, max_citations):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     documents = {section.hits[0].document_id for section in sections}
     texts = written or [_written(section) for section in sections]
-    if not all(_vietnamese(text.value) for text in texts):
+    foreign = [not _vietnamese(text.value) for text in texts]
+    if any(foreign) and (len(texts) > 3 or not all(_path(section.hits[0]) for section in sections)):
         return None
     ranges = [_range(text.value, request) for text in texts]
     found = [(section, text, span) for section, text, span in zip(sections, texts, ranges) if span]
     if not found:
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-    if request.shortened and sum(end - start for _, _, (start, end) in found) > _SHORT_CHARS:
+    if request.shortened and not any(foreign) and sum(end - start for _, _, (start, end) in found) > _SHORT_CHARS:
         return None
     room = maximum - _NOTICE_CHARS - 200 * len(found)
+    if any(foreign):
+        room = min(room, _FOREIGN_CHARS)
     total = sum(end - start for _, _, (start, end) in found)
     if len(documents) > 1 and _THIS_DOCUMENT.search(section_text(question)) or total > room and len(found) > max(3, len(request.places)):
         raise SectionClarification
@@ -476,7 +523,12 @@ def read_numbered_sections(question, hits, *, maximum, max_citations):
         if twins and section.above:
             lead += f' ({section.above[-1]})'
         content = f'{lead}:\n{shown}'
-        if stop < end:
+        inner = branch_lines(section) if stop < end and foreign[sections.index(section)] and not request.clause else []
+        if inner:
+            # Half of a long part in translation tells less than what it is made of.
+            partial = True
+            content = f'{lead} gồm các mục sau:\n' + '\n'.join(inner) + '\n(Phần này dài. Bạn hỏi tiếp từng mục để xem nội dung.)'
+        elif stop < end:
             partial = True
             later = [line for line in _labels(section) if text.value.find('\n' + line, stop) >= 0]
             content += '\n(Phần này dài nên trên đây chỉ là đoạn đầu.'
@@ -489,6 +541,38 @@ def read_numbered_sections(question, hits, *, maximum, max_citations):
     ordered = [row for _, row in sorted(result, key=lambda item: item[0])]
     passages = tuple({hit.chunk_id: hit for section, _, _ in found for hit in section.hits}.values())
     return ordered, tuple(quotes), passages, partial
+
+
+def branch_lines(section):
+    from app.features.assistant.document_outline import branch_outline
+    return branch_outline(list(dict.fromkeys(_path(hit) for hit in section.hits)), section.depth)
+
+
+_NAMED_PART = re.compile(r'\b(?:phan|muc|chuong|section|chapter)\b')
+_SHOWS = re.compile(r'\b(?:noi (?:ve )?(?:gi|dieu gi|cai gi)|co (?:nhung )?gi|viet (?:ve )?gi|noi dung|gom (?:nhung )?gi|tom tat|quy dinh gi|ghi gi)\b')
+
+
+def _titled(question, hits):
+    """Sections asked for by their heading: "phần Project Team có gì", "tóm tắt mục Product Background"."""
+    asked = f' {document_reference(section_text(question))} '
+    branches, found = _outline(hits), {}
+    for key in branches:
+        name = section_text(caption(key[1][-1]))
+        if name and f' {name} ' in asked:
+            rest = asked.replace(f' {name} ', ' ', 1)
+            # Without "phần" or "mục" a heading in Vietnamese may just be the subject of the question.
+            named = _NAMED_PART.search(rest) or len(name.split()) > 1 and not _vietnamese(caption(key[1][-1]))
+            if not named or not (_SHOWS.search(rest) or _NAMED_PART.search(rest)):
+                continue
+            _, rest = scoped_hits(question, hits, rest)
+            if not set(rest.split()) - _ASKING - _SHORTENING - {'phan', 'muc', 'chuong', 'section', 'chapter', 'bao', 'nhieu'}:
+                found[key] = len(name)
+    longest = max(found.values(), default=0)
+    keys = [key for key, size in found.items() if size == longest]
+    keys = [key for key in keys if not any(other != key and other[0] == key[0] and key[1][:len(other[1])] == other[1] for other in keys)]
+    if len({key[0] for key in keys}) < len(keys):
+        raise SectionClarification  # Two sections of one document carry this name.
+    return [_Section(branches[key][0].title or '', key[1][-1], key[1][:-1], tuple(branches[key]), len(key[1])) for key in keys][:3]
 
 
 def _labels(section):

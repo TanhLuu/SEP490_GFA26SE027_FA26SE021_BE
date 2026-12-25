@@ -6,6 +6,7 @@ the conversation's atomic/idempotent final execution after rechecking sources.
 """
 from dataclasses import dataclass,replace
 import asyncio
+from functools import partial as bound
 import hashlib
 import json
 import re
@@ -28,8 +29,14 @@ from app.features.assistant.document_reading import (
     verify_hits)
 from app.features.assistant.document_sections import names_section
 from app.features.assistant.grounded_reader import read_answer
+from app.features.assistant.document_outline import model_sections, name_sections, outline_sections
 from app.features.assistant.numbered_sections import read_numbered_sections
-from app.features.assistant.role_evidence import another_post, role_sections
+from app.features.assistant.document_lists import list_sections
+from app.features.assistant.people_roster import groundless_person, owner_sections, roster_sections
+from app.features.assistant.person_details import detail_sections
+from app.features.assistant.role_evidence import another_post, right_posts, role_sections
+from app.features.assistant.scattered_lists import scattered_sections
+from app.features.assistant.section_translation import sections_in_vietnamese
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
@@ -37,6 +44,7 @@ from app.features.assistant.english_terms import english_prose
 from app.features.assistant.attribute_evidence import english_focus
 from app.features.assistant.requested_fact import relevant_fact
 from app.features.assistant.location_measures import comparison, resolve
+from app.features.assistant.unfounded_answers import unfounded
 from app.features.assistant.english_fields import selected_fields, supports_requested_target
 from app.features.assistant.claim_review import CAUSE, check_claims
 from app.features.assistant.answer_verification import asks_reason, verify_answer
@@ -237,10 +245,10 @@ _ABOUT_EACH = re.compile(r'\b(?:moi|tung|cac|nhung|hai|ba|bon|nam)(?: \w+)? (?:t
                          r'\b(?:noi ve|noi dung|viet ve|de cap|noi gi)\b|\btom tat\b.{0,12}\b(?:moi|tung) (?:tai lieu|van ban|file)\b')
 
 
-async def holders_of_role(grounded, command, question, hits):
+async def people_listed(grounded, command, question, hits, read=role_sections):
     """The answer a table of people gives to "nhóm trưởng là ai", in the form of the general reader; None when it gives none."""
     chosen = {identity: index for index, identity in enumerate(command.association_document_ids or ())}
-    rows = role_sections(sorted(hits, key=lambda hit: chosen.get(hit.external_document_id, len(chosen))), question)
+    rows = read(sorted(hits, key=lambda hit: chosen.get(hit.external_document_id, len(chosen))), question)
     if not rows:
         return None
     sections, quotes = [], []
@@ -272,15 +280,34 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
     if written:
         # The document's own words, complete: there is nothing to choose, to translate or to check with a model.
         sections, quotes, passages, partial = written
+        usage = await sections_in_vietnamese(grounded, command, sections)
         content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
         if citations and len(content) <= limit:
             coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
                 len({hit.document_id for hit in passages}), len(passages), len(passages), 0, partial)
             return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
-                                  coverage, ExecutionResult(None, 'SUCCEEDED')), passages
-    if names_section(question, hits):
+                                  coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
+    listed = None
+    for read in (outline_sections, name_sections, model_sections) if not topic_question else ():
+        listed = listed or await people_listed(grounded, command, question, hits, read)
+    if listed:
+        listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+    elif names_section(question, hits):
         return None
-    listed = None if summary or topic_question else await holders_of_role(grounded, command, question, hits)
+    # A follow-up "còn số điện thoại?" is about whom the conversation was about, not about everybody.
+    for wording, alone in ((question, not topic_question), *(((queries[0], False),) if topic_question and queries else ())) if not summary else ():
+        for read in (owner_sections, bound(roster_sections, alone=alone)):
+            listed = listed or await people_listed(grounded, command, wording, hits, read)
+    # "Còn email của Thảo?" may be complete in itself; "còn của Thảo?" is what the conversation resolved it to.
+    for wording in dict.fromkeys((question, *(queries[:1] if topic_question and queries else ()))) if not summary else ():
+        listed = listed or await people_listed(grounded, command, wording, hits, detail_sections)
+    if not listed and not summary and not topic_question:
+        listed = await people_listed(grounded, command, question, hits)
+    if not listed and not summary:
+        listed = await people_listed(grounded, command, question, hits, list_sections)
+        if listed:
+            listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+        listed = listed or await people_listed(grounded, command, question, hits, scattered_sections)
     if not listed and roster_request(question):
         return None
     asked = question
@@ -291,9 +318,14 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         separate=selected and len(command.association_document_ids or ()) <= settings.document_read_max_citations)
     if found is None:
         return None
-    if not listed and not topic_question and another_post(hits, question, ' '.join(section['text'] for section in found[0])):
+    if not listed and not topic_question and any(
+            check(hits, question, ' '.join(section['text'] for section in found[0])) for check in (another_post, groundless_person)):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     sections, quotes, passages, calls, usage = found
+    if not listed and len(sections) == 1 and not topic_question and unfounded(hits, question, sections[0]['text'], quotes):
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    for section in sections if not listed else ():
+        section['text'] = right_posts(hits, section['text'])
     if len(sections) > 1:
         for section in sections:
             title = section['title'].replace('“', '').replace('”', '')
