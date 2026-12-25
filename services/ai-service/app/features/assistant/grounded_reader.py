@@ -13,18 +13,23 @@ import math
 import re
 
 from app.core.errors import ErrorCode, ExecutionError
-from app.core.vietnamese_policy import fold, mostly_vietnamese
+from app.core.vietnamese_policy import fold, mostly_vietnamese, vietnamese_word
+from app.features.assistant.amount_ranges import UNIT_WORDS, holds_amount, priced_per, range_rows, unit_pattern
+from app.features.assistant.assistant_dialogue import has_accents, spelled, typed
 from app.features.assistant.assistant_grounding import body, words
 from app.features.assistant.compound_evidence import compound_passages, subquestions
 from app.features.assistant.document_evidence import EvidenceQuote, json_object
 from app.features.assistant.document_read_budget import context_window
+from app.features.assistant.listed_in_turn import as_written, read_in_turn
 from app.features.assistant.question_reasoning import (
     CALCULATION_PROMPT, CALCULATION_SCHEMA, EXAMPLE_CHARS, SAME_PROMPT, SAME_SCHEMA, TRANSLATION_PROMPT,
-    TRANSLATION_SCHEMA, VERDICT_PROMPT, VERDICT_SCHEMA, FieldsValidator, applicable, asks_calculation, asks_verdict,
-    calculation_messages, calculation_text, checked_verdict, compute, confirmed, decided, derivation, figure,
-    invented_percent, localised, named_row_figures, quantities, reduced_price, reductions, same_messages,
+    TRANSLATION_SCHEMA, VERDICT_PROMPT, VERDICT_SCHEMA, FieldsValidator, applicable, asks_calculation, asks_verdict, beside_the_point,
+    COMMON_WORDS, calculation_messages, calculation_text, checked_verdict, compute, confirmed, decided, derivation, figure,
+    invented_percent, localised, month_numbers, named_row_figures, quantities, reduced_price, reductions, same_messages,
     sentences as split_sentences, source_sentences, stated_instead, unmet_limit, verdict_messages, verdict_word,
     without_unmet_rates)
+from app.features.assistant.settled_cases import (
+    Settled, asks_outcome, case_wording, heading, introduction, misread, only_case, settle, settled_total, settled_verdict, table_rows, without_lines)
 from app.features.execution.output_validation import evidence_numbers, reject_output
 from app.features.execution.schemas import ExecutionRequest, Message
 from app.prompts.registry import PromptContract
@@ -60,6 +65,8 @@ QUOTE_SCHEMA = {'type': 'object', 'properties': {'quote': {'type': 'string'}, 'e
                 'required': ['quote', 'enough', 'answer'], 'additionalProperties': False}
 _OUTPUT_TOKENS = 600
 _MAX_PASSAGE_CHARS = 5600
+_LANGUAGE_CHARS = 400
+_RARE = .25
 _CLOSEST_CHARS = 1700
 _MAX_QUOTES = 3
 _QUOTE_CHARS = 700
@@ -69,6 +76,7 @@ _MAX_ASPECTS = 5
 _MAX_RETRIED_PARTS = 4
 _KEY_SCORE = 1.2
 _KEY_CHARS = 320
+_NEAREST_CHARS = 280
 
 # Text addressed to the assistant instead of to the reader of the document.
 _INJECTION = re.compile(
@@ -213,11 +221,6 @@ def outdated(line, question, longest=500):
     return not set(re.findall(years, line)) & set(re.findall(years, question))
 
 
-def _heading(hit):
-    first, newline, _ = hit.content.partition('\n')
-    return first.strip('[] ') if newline and first.startswith('[') and first.endswith(']') else (hit.title or '')
-
-
 def question_codes(question):
     """Identifiers such as K4 or COVID-19. Quantities ("75kg", "24h") are not identifiers."""
     return {token for token in re.findall(r'[^\W_]+(?:-[^\W_]+)*', question)
@@ -249,18 +252,47 @@ def unknown_label(question, hits):
     return 0 < asked == unknown
 
 
-def word_order(hits, question):
-    """BM25 over the passages in scope, ignoring accents."""
-    counts = [Counter(words(hit.content)) for hit in hits]
+def other_language(text):
+    """Written in another language than the questions, which are always Vietnamese."""
+    found = re.findall(r'[^\W\d_]+', text)
+    return sum(not vietnamese_word(word) for word in found) > .35 * len(found)
+
+
+def other_documents(hits):
+    """The documents in scope written in another language than the questions."""
+    found = {}
+    for hit in hits:
+        found.setdefault(hit.external_document_id, []).append(other_language(body(hit.content)[:_LANGUAGE_CHARS]))
+    return {identity for identity, passages in found.items() if sum(passages) > len(passages) / 2}
+
+
+def shared_words(question):
+    """Names, codes and figures: what a Vietnamese question can share with a document in another language."""
+    found = re.findall(r'[^\W_]+', question)
+    chosen = {word for index, word in enumerate(found) if re.search(r'\d', word) or re.search(r'[A-ZĐ]', word[1:]) or not vietnamese_word(word)
+              or word[0].isupper() and (index or found[1:] and found[1][0].isupper())}
+    return {form for word in chosen for form in (*typed(word), *words(word))}
+
+
+def word_order(hits, question, foreign=frozenset()):
+    """BM25 over the passages in scope. foreign: the documents in another language.
+
+    Those are compared by names, codes and figures only: their "so", "can" and "AI" are not the Vietnamese "số", "cần"
+    and "ai". And only by rare ones: "metformin" tells no passage from another in a text about metformin.
+    """
+    split = spelled(question)
+    asked = set(split(question))
+    counts = [Counter(split(hit.content)) for hit in hits]
     lengths = [sum(count.values()) for count in counts]
     average = max(1, sum(lengths) / max(1, len(lengths)))
     present = Counter(word for count in counts for word in count)
+    shared = {word for word in asked & shared_words(question) if present[word] <= _RARE * len(hits)} if foreign else set()
 
     def score(index):
         count = counts[index]
         return sum(math.log(1 + (len(hits) - present[word] + .5) / (present[word] + .5))
                    * count[word] * 2.2 / (count[word] + 1.2 * (.25 + .75 * lengths[index] / average))
-                   for word in set(words(question)) if word in count)
+                   for word in (shared if hits[index].external_document_id in foreign else asked) if word in count)
     scores = [score(index) for index in range(len(hits))]
     return sorted((i for i in range(len(hits)) if scores[i] > 0), key=lambda i: (-scores[i], i))
 
@@ -269,8 +301,24 @@ def fuse(hits, *orders):
     scores = Counter()
     for order in orders:
         for rank, index in enumerate(order):
-            scores[index] += 1 / (10 + rank)
+            if index is not None:
+                scores[index] += 1 / (10 + rank)
     return [hits[index] for index in sorted(scores, key=lambda index: (-scores[index], index))]
+
+
+def best_first(hits, question, meaning, foreign=frozenset()):
+    """The order by meaning and the order by words together. foreign: the documents in another language."""
+    spelling = word_order(hits, question, foreign)
+    orders = [meaning, spelling]
+    if not has_accents(question):
+        # The embedding model hardly understands Vietnamese typed without accents; the words still match.
+        orders.append(spelling)
+    if foreign and any(hit.external_document_id not in foreign for hit in hits):
+        # A passage in another language seldom shares a word with the question. In a mixed library its place by meaning
+        # then counts for both, or every Vietnamese passage with some common word would come before it.
+        placed = set(spelling)
+        orders.append([index if hits[index].external_document_id in foreign and index not in placed else None for index in meaning])
+    return fuse(hits, *orders)
 
 
 def aspects(question):
@@ -278,6 +326,13 @@ def aspects(question):
     parts = [part.strip() for part in re.split(r'[?;:,.](?=\s|$)|\s(?:và|cùng|đồng thời|còn(?! (?:nhận|lại|phải|được|bao nhiêu|mấy|nợ|thiếu|dư|giữ)))\s', question)]
     parts = [part for part in parts if len(words(part)) >= 2]
     return parts[:_MAX_ASPECTS] if len(parts) > 1 else []
+
+
+def searched_aspects(question):
+    """The parts worth a search of their own. "Được bao nhiêu năm vậy" names nothing: alone it fetches passages about anything."""
+    split = spelled(question)
+    empty = {form for word in (*_QUESTION_WORDS, *UNIT_WORDS, *_ASKING_WORDS) for form in split(word)}
+    return [part for part in aspects(question) if set(split(part)) - empty]
 
 
 def part_sentences(question, passages, hits):
@@ -376,10 +431,10 @@ def pack(hits, budget, question='', *, fill=False):
                  for part in (in_force(line, question) if question else [line])
                  if len(part) < _REPEATED_CHARS or part not in seen]
         seen.update(lines)
-        text = '\n'.join(lines)
+        text = '\n'.join(piece for line in lines for piece in read_in_turn(line))
         if not text:
             continue
-        cost = len(text) + len(_heading(hit)) + 8
+        cost = len(text) + len(heading(hit)) + 8
         if chosen and size + cost > budget:
             if fill:
                 continue  # A long table must not keep the shorter passages after it out of a small prompt.
@@ -425,8 +480,7 @@ def reading_notes(question, passages):
     terms = [f'{term} = {meaning}' for term, meaning in _GLOSSARY.items() if re.search(rf'\b{term}\b', text)][:_MAX_TERMS]
     notes = '\n\nThuật ngữ: ' + '; '.join(terms) if terms else ''
     # The verdict is inverted when an English rule is read, not a Vietnamese one; there the note only invites a guess.
-    foreign = sum(fold(word) == word for word in re.findall(r'[^\W\d_]+', text)) > .9 * len(re.findall(r'[^\W\d_]+', text))
-    if foreign and _YES_NO.search(' '.join(words(question))):
+    if other_language(text) and _YES_NO.search(' '.join(words(question))):
         notes += ('\n\nLưu ý: điều nêu trong câu hỏi là tình huống của người hỏi. '
                   'Hãy đối chiếu với quy định trong nguồn rồi kết luận có hoặc không.')
     return notes
@@ -487,6 +541,7 @@ def _unaccented(text):
 class ReaderValidator:
     passages: tuple
     question: str
+    settled: Settled | None = None
     failure_code = ErrorCode.ASSISTANT_INVALID_RESPONSE
     repair_instruction = ('Viết answer hoàn toàn bằng tiếng Việt có dấu. Chỉ dùng con số có sẵn trong nguồn, '
                           'không tự tính toán.')
@@ -496,6 +551,18 @@ class ReaderValidator:
         if set(data) != {'source', 'answer'} or type(data['source']) is not int or not isinstance(data['answer'], str):
             reject_output(self.failure_code, 'READER_SHAPE')
         text = listed_rows(supported_answer(data['answer']), data['source'], self.passages)
+        if not any('phần trăm' in p.text for p in self.passages):
+            text = re.sub(r'(\d)\s*phần trăm\b', r'\1%', text)  # The checks compare shares as the document writes them.
+        case, unit, above = len(searched_aspects(self.question.split('\n')[0])) < 2 and only_case(self.question, self.settled) or ('', '', '')
+        told = bool(evidence_numbers(case) & (evidence_numbers(text) - evidence_numbers(self.question)))
+        # The server knows the case and the model only words it, so the case is stated when the model overlooks it.
+        meant = case and asks_outcome(self.question, f'{above} {case}') and not new_subject(self.question, f'{above} {case}')
+        fresh = told and new_subject(self.question, ' '.join(f'{heading(p.hit)} {p.text}' for p in self.passages))
+        if fresh and (misread(case, unit, text) or fresh & set(spelled(self.question)(text))):
+            # "Mượn sách quá hạn 9 ngày thì phạt 1%": say what the rule is about, and nothing about books.
+            text = f"Tài liệu chỉ có quy định sau: {above.rstrip(' .:')}. {case_wording(case)}"
+        elif told and misread(case, unit, text) or meant and not text:
+            text = case_wording(case)
         if text and (not _asked_kind(self.question, text) or another_person(self.question, text, self.passages)):
             text = ''
         if text and _YES_NO.search(' '.join(words(self.question))) and len(words(text)) < 3:
@@ -523,10 +590,12 @@ class ReaderValidator:
             if markup or not foreign and (not mostly_vietnamese(text) or _unaccented(text)):
                 reject_output(self.failure_code, 'READER_LANGUAGE')
             source = '\n'.join(p.text for p in self.passages)
+            if (told or meant) and (invented_percent(self.question, text, source) or evidence_numbers(text) - evidence_numbers(f'{self.question} {source}')):
+                text = case_wording(case)
             if invented_percent(self.question, text, source):
                 reject_output(self.failure_code, 'NUMBER_NOT_IN_EVIDENCE')
-            supplied = '\n'.join((self.question, *(f'{_heading(p.hit)}\n{p.text}' for p in self.passages)))
-            missing = evidence_numbers(re.sub(r'(?m)^\s*\d+[.)]\s+', '', text)) - evidence_numbers(supplied)
+            supplied = '\n'.join((self.question, *(f'{heading(p.hit)}\n{p.text}' for p in self.passages)))
+            missing = evidence_numbers(re.sub(r'(?m)^\s*\d+[.)]\s+', '', text)) - evidence_numbers(supplied) - month_numbers(supplied)
             if missing:
                 steps = [value is not None and derivation(value, self.question, text, source) for value in map(figure, sorted(missing))]
                 if any(step is None or step is False for step in steps):
@@ -534,10 +603,34 @@ class ReaderValidator:
                 if any(steps) and '=' not in text:
                     text = f"{text.rstrip(' .')} (cách tính: {'; '.join(step for step in steps if step)})."
             text = source_names(text, supplied)
+            if invented_names(text, supplied):
+                reject_output(self.failure_code, 'NAME_NOT_IN_EVIDENCE')
             if foreign:
                 # Asked again, the model answers in English again; the caller has the answer translated instead.
                 return json.dumps(dict(source=data['source'], answer='', foreign=text), ensure_ascii=False)
         return json.dumps(dict(source=data['source'], answer=text), ensure_ascii=False)
+
+
+def invented_names(answer, supplied):
+    """Names in the answer that neither the passages nor the question contain ("Trường Đại học Vĩ Dụng").
+
+    A name may be translated from a source in another language, so there only the names of people count.
+    """
+    known, foreign, found = f" {' '.join(words(supplied))} ", other_language(supplied), []
+    for sentence in re.split(r'(?<=[.!?:;])\s+|\n', answer):
+        for index, phrase in enumerate(re.findall(r'[^\W_]+(?: [^\W_]+)*', sentence)):
+            run = []
+            for place, word in enumerate((*phrase.split(), '')):
+                if word[:1].isupper() and word.isalpha():
+                    run.append(word)
+                    continue
+                person = len(run) >= 3 and fold(run[0].casefold()) in _SURNAMES
+                if not index and place == len(run) and not person:
+                    run = run[1:]  # The first word of a sentence has a capital anyway.
+                if len(run) >= 2 and (person or not foreign) and f" {' '.join(words(' '.join(run)))} " not in known:
+                    found.append(' '.join(run))
+                run = []
+    return found
 
 
 def unknown_kind(question, label, known):
@@ -558,6 +651,8 @@ def words_of(hits):
 
 _QUESTION_WORDS = {'bao', 'nhiêu', 'mấy', 'hết', 'tốn', 'mất', 'tiền', 'giá', 'là', 'thì', 'cho', 'hỏi', 'vậy', 'không', 'được', 'cần',
                    'phải', 'trả', 'một', 'lâu', 'của', 'và', 'có', 'ở', 'với', 'tôi', 'mình', 'em', 'anh', 'chị', 'bạn'}
+_ASKING_WORDS = frozenset(('gì', 'nào', 'đâu', 'ai', 'sao', 'đó', 'này', 'thế', 'mỗi', 'khi', 'những', 'các', 'bị',
+                           'tối', 'đa', 'thiểu', 'tổng', 'cộng'))
 
 
 def listed_rows(text, source, passages):
@@ -577,11 +672,14 @@ def another_person(question, text, passages):
     # _NAME also matches accented small letters; a person needs a capital in every word.
     people = lambda text: [name.group() for name in _NAME.finditer(text) if all(word[0].isupper() for word in name.group().split())
                            and not text[name.start() - 1:name.start()].isalpha()]
-    asked = {name for name in people(question) if any(name in sentence for sentence in sentences)}
-    figures = evidence_numbers(text) - evidence_numbers(question)
+    listed = {value.strip() for _, line in table_rows(passages) for label, _, value in (cell.partition(': ') for cell in line.split(' | '))
+              if (person := _person(label, value)) and named_person(question, person)}
+    asked = listed or {name for name in people(question) if any(name in sentence for sentence in sentences)}
+    details = lambda text: evidence_numbers(text) | set(re.findall(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+', text.casefold()))
+    figures = details(text) - details(question)
     if len(asked) != 1 or not figures:
         return False
-    holding = [sentence for sentence in sentences if figures <= evidence_numbers(sentence)]
+    holding = [sentence for sentence in sentences if figures <= details(sentence)]
     name = next(iter(asked))
     return bool(holding) and all(name not in sentence and people(sentence) for sentence in holding)
 
@@ -619,7 +717,7 @@ def quoted_source(quote, passages):
     copied = set(words(quote))
     if len(copied) < 3:
         return 0
-    best = max(((len(copied & set(words(f'{index} {_heading(passage.hit)} {passage.text}'))) / len(copied), -index)
+    best = max(((len(copied & set(words(f'{index} {heading(passage.hit)} {passage.text}'))) / len(copied), -index)
                 for index, passage in enumerate(passages, 1)), default=(0, 0))
     return -best[1] if best[0] >= .85 else 0
 
@@ -658,12 +756,13 @@ def proof_quotes(answer, source, question, passages):
     rows = []
     for index, passage in enumerate(passages, 1):
         for line in _lines(passage):
-            if not line or line not in passage.hit.content:
+            original = line and as_written(line, passage.hit.content)
+            if not original:
                 continue
             present, numbers = set(words(line)), evidence_numbers(line) & figures
             shared = len(present & wanted) / math.sqrt(len(present) + 4)
             rows.append((3 * len(numbers) + shared + .4 * len(present & asked) / math.sqrt(len(present) + 4)
-                         + (1.5 if index == source else 0), numbers, present & wanted, EvidenceQuote(passage.hit, line)))
+                         + (1.5 if index == source else 0), numbers, present & wanted, EvidenceQuote(passage.hit, original)))
     if not rows:
         return ()
     best = max(rows, key=lambda row: row[0])
@@ -676,18 +775,7 @@ def proof_quotes(answer, source, question, passages):
             break
         chosen.append(row[3])
         open_figures, open_words = open_figures - row[1], open_words - row[2]
-    return tuple(chosen)
-
-
-def _rows(passages):
-    return [(index, line.strip()) for index, passage in enumerate(passages, 1)
-            for line in passage.text.splitlines() if ' | ' in line and ': ' in line]
-
-
-# The question is Vietnamese; the rule may be in English.
-_UNITS = {'ngay': '(?:ngay|days?)', 'gio': '(?:gio|hours?)', 'phut': '(?:phut|minutes?)', 'thang': '(?:thang|months?)',
-          'nam': '(?:nam|years?)', 'tuan': '(?:tuan|weeks?)', 'met': '(?:met|m|metres?|meters?)', 'lan': '(?:lan|times?)',
-          'do': '(?:do|degrees?)', 'lit': '(?:lit|litres?|liters?)'}
+    return tuple({(quote.hit.chunk_id, quote.quote): quote for quote in chosen}.values())
 
 
 def range_sentence(question, passages):
@@ -697,46 +785,94 @@ def range_sentence(question, passages):
     sentences = [(index, sentence.strip()) for index, passage in enumerate(passages, 1) for line in passage.text.splitlines()
                  if ' | ' not in line and len(line) <= 1200
                  for sentence in re.split(r'(?<=[.!?])\s+', line) if len(sentence) <= _KEY_CHARS]
-    return range_row(question, sentences)
+    found = list(range_rows(question, sentences, lambda row: row[1])[0])
+    return found[0] if len(found) == 1 else None
 
 
-def range_row(question, rows):
-    """The only row whose range ("60 to 90 kg", "từ 10 đến dưới 50 tỷ") contains a quantity of the question."""
-    number = r'(\d+(?:[.,]\d+)*)'
-    value = lambda raw: float(next(iter(evidence_numbers(raw)), 'nan')) if evidence_numbers(raw) else math.nan
-    quantities = [(value(raw), _UNITS.get(unit, re.escape(unit)))
-                  for raw, unit in re.findall(number + r'\s*([a-z%]+)', fold(question))]
-    matching = []
-    for row in rows:
-        for cell in fold(row[1]).split(' | '):
-            for amount, unit in quantities:
-                if not re.search(rf'\d\s*{unit}(?![a-z])', cell):
-                    continue
-                between = re.search(rf'{number}(?:\s*{unit})?\s*(?:to|den|and|-|–)\s*(duoi |below |under )?{number}\s*{unit}', cell)
-                if between:
-                    low, high = sorted((value(between[1]), value(between[3])))  # "Between 90 and 30 days before".
-                    inside = low <= amount < high or (amount == high and not between[2])
-                else:
-                    bound = re.search(rf'\b(duoi|below|under|less than|den|up to|toi da|tren|above|over|more than|tu)\s+{number}\s*{unit}(?![a-z])', cell)
-                    if not bound:
-                        continue
-                    limit, side = value(bound[2]), bound[1]
-                    inside = (amount < limit if side in {'duoi', 'below', 'under', 'less than'} else
-                              amount <= limit if side in {'den', 'up to', 'toi da'} else
-                              amount >= limit if side == 'tu' else amount > limit)
-                if inside:
-                    matching.append(row)
-    unique = list(dict.fromkeys(matching))
-    return unique[0] if len(unique) == 1 else None
+_SURNAMES = frozenset('nguyen tran le pham hoang huynh phan vu vo dang bui do ho ngo duong ly luu dinh mai trinh doan ha cao chu ta tang '
+                      'quach lam luong thai to ton vuong truong dao kieu lai lu mac nghiem phung quan tieu tong trieu tu ung vi au bach '
+                      'chau chung dam diep giang han hua khuc khuong nham nhu tham than thach tien tuong uong van vien'.split())
+_PERSON_LABEL = re.compile(r'\b(?:ho ten|ho va ten|full name|name|nguoi|dai dien|lien he|phu trach|giao vien|giang vien|truong \w+)\b')
+_TITLE = r'(?:ông|bà|anh|chị|cô|thầy|chú|bác|em|bạn|Mr|Ms|Mrs|Dr)\.?\s+'
+TITLE_WORDS = frozenset('ong ba anh chi co thay chu bac em ban mr ms mrs dr'.split())
+_AFTER_NAME = frozenset('khong ko k a ha nhi dung phai'.split())
+
+
+def _person(label, value):
+    """The words of a personal name, () for anything else."""
+    name = re.findall(r'[^\W_]+', re.sub('^' + _TITLE, '', value, flags=re.I))
+    return tuple(name) if 2 <= len(name) <= 6 and all(word[0].isupper() and not re.search(r'\d', word) for word in name) and (
+        fold(name[0].casefold()) in _SURNAMES or _PERSON_LABEL.search(' '.join(words(label)))) else ()
+
+
+def _run(name, asked):
+    """(length, start in the question) of the longest piece of the name written in the question."""
+    return max(((size, start) for size in range(1, len(name) + 1) for i in range(len(name) - size + 1)
+                for start in range(len(asked) - size + 1) if tuple(asked[start:start + size]) == tuple(name[i:i + size])), default=(0, 0))
+
+
+def named_person(question, name):
+    """Where the question writes this person's name: (first word, word after it). None when it does not.
+
+    Loose words are no name: "trong tài liệu" is not Trọng Tài, nor "nhóm trưởng" Trường Sơn.
+    """
+    found = re.findall(r'[^\W_]+', question)
+    capital = [word[:1].isupper() for word in found]
+    split = spelled(question)
+    asked, own = [' '.join(split(word)) for word in found], [' '.join(split(word)) for word in name]
+    size, start = _run(own, asked)
+    if size == len(own) or size >= 3 or size == 2 and all(capital[start:start + 2]):
+        return start, start + size
+    # "Anh Sơn", "nhóm trưởng là Sơn à": the given name of a person, not the "Hội" of "Phí tham gia Hội chợ".
+    folded = [' '.join(words(word)) for word in found] + ['k']
+    for i, word in enumerate(asked):
+        if i and word == own[-1] and capital[i] and (folded[i - 1] in TITLE_WORDS or folded[i - 1] == 'la' and folded[i + 1] in _AFTER_NAME):
+            return i, i + 1
+    # "Lưu Tiên Anh" for "Lưu Tiến Anh": the whole name with a slip in its accents.
+    size, start = _run([' '.join(words(word)) for word in name], [' '.join(words(word)) for word in found])
+    return (start, start + size) if size == len(name) >= 3 and all(capital[start:start + size]) else None
+
+
+def _same_measure(figure, said, before, value):
+    """"Trễ 20 ngày" is not the row of "20 triệu đồng": the figure must follow the same word ("phòng 302") or have the same unit."""
+    for index, word in enumerate(said):
+        unit = fold(said[index + 1]) if index + 1 < len(said) else ''
+        if word == figure and (index and (said[index - 1], word) in before
+                               or unit and re.search(rf'\b{unit_pattern(unit)}\b', fold(value))):
+            return True
+    return False
 
 
 def named_row(question, rows):
-    """The row naming what is asked ("Máy chiếu Đại Bàng"), only when no other row comes close."""
-    present = [set(words(line)) for _, line in rows]
+    """The row whose name or key the question writes out ("Máy chiếu Đại Bàng"), only when no other row comes close.
+
+    The small model follows this pointer even when it is wrong, so a row that merely shares a word is not pointed at.
+    """
+    split = spelled(question)
+    present = [set(split(line)) for _, line in rows]
     counts = Counter(word for row in present for word in row)
-    asked = set(words(question))
-    scores = sorted(((sum(math.log(len(rows) / counts[word]) for word in asked & row), -i)
-                     for i, row in enumerate(present)), reverse=True)
+    weight = lambda chosen: sum(math.log(len(rows) / counts[word]) for word in chosen)
+    said = split(question)
+    asked = set(said)
+    common = {form for word in _QUESTION_WORDS for form in split(word)}  # "Chiết khấu: không" names nothing.
+
+    def score(line):
+        total = 0
+        for cell in line.split(' | '):
+            label, separator, value = cell.partition(': ')
+            written, person = split(value), _person(label, value)
+            if not separator:
+                continue
+            if person:
+                total += weight(set(written)) if named_person(question, person) else 0
+                continue
+            own = set(written) - common
+            before = {*zip(written, written[1:]), *((last, word) for last in split(label)[-1:] for word in written)}
+            found, whole = weight({word for word in own & asked if not word.isdigit() or _same_measure(word, said, before, value)}), weight(own)
+            if whole and found >= (.99 if len(own) <= 3 else .55) * whole:
+                total += found
+        return total
+    scores = sorted(((score(line), -i) for i, (_, line) in enumerate(rows)), reverse=True)
     best, second = scores[0], scores[1]
     return rows[-best[1]] if best[0] >= math.log(len(rows)) * .99 and best[0] >= 1.8 * second[0] else None
 
@@ -821,13 +957,81 @@ async def _nearest_sentences(grounded, command, question, texts):
     return [pool[i] for i in sorted(order)]
 
 
+def coded_line(question, passages):
+    """"LI-3 quy định gì": the line that defines this very code. The model tends to read out the one next to it."""
+    codes = question_codes(question)
+    if len(codes) != 1:
+        return None
+    code = rf'(?<![\w-]){re.escape(next(iter(codes)))}(?![\w-])'
+    lines = list(dict.fromkeys(line.strip() for p in passages for line in p.text.splitlines() if re.search(code, line, re.I)))
+    defined = [line for line in lines if re.match(rf'\W*{code}', line, re.I)] or lines
+    return defined[0] if len(defined) == 1 and len(defined[0]) <= _QUOTE_CHARS else None
+
+
+_ASKS_SOMETHING = re.compile(r'\b(?:bao nhieu|may|gi|nao|dau|sao|bao lau|bao gio|the nao)\b')
+_ASKS_WHO = re.compile(r'(?<!\w)[Aa]i(?!\w)')  # "AI" is not "ai".
+_ASKS_ELSE = re.compile(r'\b(?:gì|(?<!người )nào|đâu|mấy|bao nhiêu|bao lâu|bao giờ|vì sao|tại sao|thế nào)\b', re.I)
+_ASKS_ELSE_PLAIN = re.compile(r'\b(?:gi|(?<!nguoi )nao|o dau|may|bao nhieu|bao lau|bao gio|khi nao|vi sao|tai sao|the nao)\b', re.I)
+_WHERE_TOLD = re.compile(r'\b(?:trên|tren|trong|của|cua|ở) (?:hệ thống|he thong|ứng dụng|ung dung|nền tảng|nen tang|phần mềm|phan mem'
+                         r'|app|web|tài liệu|tai lieu|văn bản|van ban|file)\b', re.I)
+_WHO_WORDS = frozenset('ai là được có những người nào vậy thế cho hỏi biết theo tài liệu này thì do bởi'.split())
+
+
+def telling_clause(question, hits, foreign=frozenset()):
+    """"Ai kích hoạt mô hình": (the clause that says so, its passage), when no other in the whole document comes close.
+
+    Where one sentence names several people and their tasks, the small model takes the neighbour of the right one.
+    """
+    asks_else = _ASKS_ELSE if has_accents(question) else _ASKS_ELSE_PLAIN
+    hits = [hit for hit in hits if hit.external_document_id not in foreign]
+    if not hits or len(_ASKS_WHO.findall(question)) != 1 or asks_else.search(question) or asks_verdict(question):
+        return None
+    holding = {}
+    for passage in pack(hits, sum(len(hit.content) + len(heading(hit)) + 8 for hit in hits) + 1, question):
+        for line in passage.text.splitlines():
+            for part in [line] if ' | ' in line else re.split(r'(?<=[.!?;])\s+', line):
+                if len(typed(part)) >= 3 and len(part) <= _QUOTE_CHARS:
+                    holding.setdefault(part.strip(), passage)
+    clauses, split = list(holding), spelled(question)
+    present = [split(clause) for clause in clauses]
+    counts = Counter(word for words_ in present for word in set(words_))
+    asked = [word for word in split(_WHERE_TOLD.sub('', question)) if word not in _WHO_WORDS]
+    literal = [clause for clause, own in zip(clauses, present) if _run(own, asked)[0] == len(asked)] if len(asked) >= 3 else []
+    if len(literal) == 1:
+        return literal[0], holding[literal[0]]
+    # A word the document never uses ("cà phê") weighs against every clause.
+    weight = {word: math.log(1 + len(clauses) / max(1, counts[word])) for word in asked}
+    if sum(bool(counts[word]) for word in weight) < 2 or len(clauses) < 2:
+        return None
+
+    def score(own):
+        shared = sum(weight[word] for word in weight if word in own) / sum(weight.values())
+        return shared + .5 * _run(own, asked)[0] / len(asked)
+    best, second = sorted(((score(own), -i) for i, own in enumerate(present)), reverse=True)[:2]
+    return (clauses[-best[1]], holding[clauses[-best[1]]]) if best[0] >= .8 and second[0] <= .87 * best[0] else None
+
+
+# Names a question may give to what the tables of an association call otherwise.
+_SAME_THING = ('công ty doanh nghiệp đơn vị cơ sở hội viên thành nhân sự lao động người tiền phạt nộp đóng trả trễ chậm muộn quá hạn hết tốn mất phí giá vốn mức tổng cộng '
+               'số tiếng nợ thiếu nay bao nhiêu mấy sao thế nào hoàn lại nhận hủy báo trước sau hơn chưa đến tới dưới trên khoảng tầm vượt xử lý làm đạt phần trăm triệu tỷ đồng nghìn').split()
+
+
+def new_subject(question, text):
+    """The words of the question that the text never uses: "mượn sách" beside a table about late fees."""
+    split = spelled(question)
+    plain = {form for word in (*_QUESTION_WORDS, *_ASKING_WORDS, *COMMON_WORDS, *UNIT_WORDS, *_SAME_THING) for form in split(word)}
+    return {word for word in split(question) if word.isalpha() and len(word) > 1} - plain - set(split(text))
+
+
 async def table_focus(grounded, command, question, passages):
     """Small models mix up adjacent table rows. Point at the row in question when it is unambiguous.
 
-    Returns the hint and the rows to leave out of the prompt: when a range or the meaning settles the row,
-    a pointer alone does not keep the model from copying a figure of the row next to it.
+    Returns the hint and the rows to leave out of the prompt, for the one row that the meaning settles.
     """
-    rows = _rows(passages)
+    coded = coded_line(question, passages)
+    if coded:
+        return f'\n\nDòng trong nguồn mang đúng mã được hỏi: {coded}', ()
+    rows = table_rows(passages)
     if not 2 <= len(rows) <= 60:
         rule = range_sentence(question, passages)
         return (f'\n\nCâu trong nguồn ứng với trường hợp được hỏi (đoạn [{rule[0]}]): {rule[1]}', ()) if rule else ('', ())
@@ -840,8 +1044,7 @@ async def table_focus(grounded, command, question, passages):
     if extreme:
         # Comparing figures is arithmetic, so the server does it and the model only words the result.
         return f'\n\nĐã so sánh các dòng của bảng, dòng thỏa điều kiện cao nhất hoặc thấp nhất được hỏi là: {extreme[1][:_KEY_CHARS]}', ()
-    settled = range_row(question, rows)
-    row = settled or named_row(question, rows)
+    row, settled = named_row(question, rows), False
     if row is None:
         row = settled = await _foreign_row(grounded, command, question, rows)
     if row is None or len(row[1]) > _KEY_CHARS:
@@ -991,25 +1194,37 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
         if budget < 400:
             raise ExecutionError(ErrorCode.CONVERSATION_MESSAGE_TOO_LARGE)
         async def ranked(text, rows=rows, identities=identities):
-            return fuse(rows, (await _semantic_order(grounded, command, text, rows, identities, vectors))[0],
-                        word_order(rows, text))
+            return best_first(rows, text, (await _semantic_order(grounded, command, text, rows, identities, vectors))[0], foreign)
 
-        passages = pack(rows, budget, question)
-        if len(passages) < sum(bool(safe_text(hit.content)) for hit in rows) and sum(len(hit.content) for hit in rows) > budget:
+        foreign = other_documents(rows)
+        told, holding = not whole and '\n' not in asked and telling_clause(asked, rows, foreign) or ('', None)
+        passages = (holding,) if told else pack(rows, budget, question)
+        partial = not told and len(passages) < sum(bool(safe_text(hit.content)) for hit in rows) and sum(len(hit.content) for hit in rows) > budget
+        if partial:
             if not whole:
-                await _embed_together(grounded, command, [asked, *aspects(asked)], vectors)
-            passages = pack(spread(rows, budget) if whole else lead_with_aspects(
-                await ranked(asked), [await ranked(part) for part in aspects(asked)]), budget, question)
+                await _embed_together(grounded, command, [asked, *searched_aspects(asked)], vectors)
+            order = spread(rows, budget) if whole else lead_with_aspects(
+                await ranked(asked), [await ranked(part) for part in searched_aspects(asked)])
+            passages = pack(order, budget, question)
         if not passages:
             continue
         async with execution.database.sessions() as session:
             if not await verify_hits(session, grounded, command, tuple({p.hit.chunk_id: p.hit for p in passages}.values())):
                 raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
-        hint, hidden = await table_focus(grounded, command, asked, passages)
-        shown = ['\n'.join(line for line in p.text.splitlines() if line.strip() not in hidden) for p in passages]
-        sources = '\n\n'.join(f'[{i}] {_heading(p.hit)}\n{text}' for i, (p, text) in enumerate(zip(passages, shown), 1))
+        whole_passages, focus = passages, None if coded_line(asked, passages) else settle(asked, passages)
+        hint, hidden = (focus.hint, focus.hidden) if focus else await table_focus(grounded, command, asked, passages)
+        # The checks and the citation use what the model read, never a case it did not see.
+        passages = focus.passages if focus else tuple(without_lines(p, hidden) for p in passages)
+        if told and not hint:
+            hint = f'\n\nCâu trong nguồn nói đúng việc được hỏi: {told}'
+        if partial and not hint and not whole and '\n' not in asked and passages[0].hit.external_document_id in foreign:
+            # Among many English passages the model overlooks even the sentence that says exactly what is asked. Table rows
+            # differ only in their figures: which row is meant is for table_focus to say, not for the embedding.
+            nearest = await _nearest_sentences(grounded, command, asked, [re.sub(r'(?m)^.* \| .*$', '', p.text) for p in passages])
+            hint = ''.join(['\n\nCác câu trong nguồn gần với câu hỏi nhất:', *('\n- ' + text[:_NEAREST_CHARS] for _, text in nearest)]) if nearest else ''
+        sources = '\n\n'.join(f'[{i}] {heading(p.hit)}\n{p.text}' for i, p in enumerate(passages, 1))
         sentences = [sentence for sentence in key_sentences(asked, passages, rows)
-                     if sentence not in hidden and not outdated(sentence, asked)]
+                     if not any(case in sentence for case in hidden) and not outdated(sentence, asked)]
         while sentences and sum(map(len, sentences)) > _HINT_CHARS - len(hint):
             sentences.pop()
         if sentences:
@@ -1039,19 +1254,39 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
         async def in_vietnamese(text):
             turned = await consult(TRANSLATION_PROMPT, TRANSLATION_SCHEMA, (
                 Message(role='system', content=TRANSLATION_PROMPT.instruction), Message(role='user', content=text)))
-            if not turned or not mostly_vietnamese(turned['text']) or not evidence_numbers(turned['text']) <= evidence_numbers(text):
+            if (not turned or not mostly_vietnamese(turned['text'])
+                    or not evidence_numbers(turned['text']) <= evidence_numbers(text) | month_numbers(text)):
                 return None
             return supported_answer(turned['text'].strip())
 
         async def reasoned():
             """(answer, quotes) for a yes/no question or a calculation; None leaves it to the general reader."""
-            if whole or not expected or '\n' in asked or not (asks_verdict(asked) or asks_calculation(asked) and len(aspects(asked)) < 2):
+            if whole or not expected or '\n' in asked:
+                return None
+            if focus and not new_subject(asked, ' '.join(f'{heading(hit)} {hit.content}' for hit in rows)):
+                reckoned = settled_verdict(asked, focus) if asks_verdict(asked) else settled_total(asked, focus) if (
+                    asks_calculation(asked) and sum(bool(_ASKS_SOMETHING.search(fold(part))) for part in aspects(asked) or [asked]) < 2) else None
+                if reckoned:
+                    read.extend(quote.hit for quote in reckoned[1])
+                    return reckoned
+            if not (asks_verdict(asked) or asks_calculation(asked) and len(aspects(asked)) < 2):
                 return None
             near = pack(await ranked(asked), _CLOSEST_CHARS, question, fill=True)
-            texts = [applicable(asked, p.text) for p in near]
+            # The passages with the settled cases come first, without the other cases.
+            holding = {whole_passages[index - 1].hit.chunk_id: whole_passages[index - 1] for index, _ in focus.rows} if focus else {}
+            near = (*holding.values(), *(p for p in near if p.hit.chunk_id not in holding))
+            closer = settle(asked, near)
+            near = closer.passages if closer else near
+            texts, picking = [applicable(asked, p.text) for p in near], set()
             if not asks_verdict(asked):
                 texts = [without_unmet_rates(asked, text) for text in texts]
-            request = 'NGUỒN:\n' + '\n\n'.join(f'[{i}] {_heading(p.hit)}\n{text}'
+                # "Vốn 169 tỷ" says which row applies; the fee of that row is neither multiplied nor divided by it.
+                picking = {amount for (index, line), amounts in (closer.rows if closer else {}).items() for amount, unit in amounts
+                           if not priced_per(unit, introduction(near[index - 1], line) + ' ' + line)}
+                if closer and len(picking) == len(quantities(asked)):
+                    return None
+                picking -= {float(number) for _, line in (closer.rows if closer else ()) for number in evidence_numbers(line) if number.replace('.', '', 1).isdigit()}
+            request = 'NGUỒN:\n' + '\n\n'.join(f'[{i}] {heading(p.hit)}\n{text}'
                                               for i, (p, text) in enumerate(zip(near, texts), 1))
             reduced = [] if asks_verdict(asked) else reductions(asked, texts)
             if reduced:
@@ -1073,6 +1308,8 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                         + f'\n\nCÂU HỎI: {asked}'))
                     if decided(data):
                         rule = source_sentences(data['rule'], texts) or stated_instead(asked, data['reason'], texts)
+                        if data['verdict'] == 'CO' and beside_the_point(asked, ' '.join(sentence for _, sentence in rule), texts):
+                            rule = ()
                     if rule:
                         break
                 units = {unit for _, unit in quantities(asked)}
@@ -1084,8 +1321,8 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                         f"NGUỒN:\n[1] {near[0].hit.title or 'Tài liệu'}\n{turned}\n\nCÂU HỎI: {asked}"))
                     if decided(data) and source_sentences(data['rule'], [turned]):
                         rule = tuple(same_unit)
-                found = [EvidenceQuote(near[index - 1].hit, sentence) for index, sentence in rule
-                         if sentence in near[index - 1].hit.content]
+                found = [EvidenceQuote(near[index - 1].hit, original) for index, sentence in rule
+                         if (original := as_written(sentence, near[index - 1].hit.content))]
                 if not found or len(found) != len(rule):
                     return None
                 stated = ' '.join(sentence for _, sentence in rule)
@@ -1093,7 +1330,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                 if ' | ' in stated:
                     stated = ', '.join(cell for cell in stated.split(' | ') if set(words(cell)) <= set(words(data['rule']))) or stated
                 if mostly_vietnamese(stated):
-                    stated = f'“{stated}”'
+                    stated = f'“{stated}”' if [quote.quote for quote in found] == [sentence for _, sentence in rule] else stated
                 else:
                     stated = await in_vietnamese(stated)
                     if not stated:
@@ -1103,12 +1340,14 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                         f"NGUỒN:\n[1] {near[0].hit.title or 'Tài liệu'}\n{stated}\n\nCÂU HỎI: {asked}"))
                     if decided(again) and source_sentences(again['rule'], [stated]):
                         verdict = again['verdict']
-                verdict = checked_verdict(asked, original, verdict)
+                verdict = checked_verdict(asked, original, verdict, '' if mostly_vietnamese(original) else stated)
                 read.extend(quote.hit for quote in found)
                 return f'{verdict_word(asked, verdict)}. Theo tài liệu: {stated}', tuple(found)
             data = await consult(CALCULATION_PROMPT, CALCULATION_SCHEMA, calculation_messages(request))
             source = '\n'.join(texts)
             data = data and named_row_figures(reduced_price(data, reduced), asked, source)
+            if data and picking & {float(number) for number in evidence_numbers(data['expression']) if number.replace('.', '', 1).isdigit()}:
+                return None
             result = compute(data['expression'], asked, source) if data else None
             if data and not result and reduced:
                 # The row is right and only the arithmetic failed ("9000000" for 90 triệu): the server prices it.
@@ -1121,7 +1360,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
             read.extend(quote.hit for quote in found)
             return (text, found) if found else None
 
-        async def ask(wording, passages=passages, instruction=instruction, quoted=False):
+        async def ask(wording, passages=passages, instruction=instruction, quoted=False, settled=focus):
             nonlocal calls, usage, unusable
             prompt = QUOTE_PROMPT if quoted else READER_PROMPT
             request = ExecutionRequest(tenant_id=command.tenant_id, correlation_id=command.correlation_id,
@@ -1131,7 +1370,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
             calls += 1
             try:
                 usage = await execution.execute(request, prompt=prompt, response_schema=QUOTE_SCHEMA if quoted else READER_SCHEMA,
-                    validator=(QuoteValidator if quoted else ReaderValidator)(passages, asked), repair_invalid_output=True)
+                    validator=(QuoteValidator if quoted else ReaderValidator)(passages, asked, settled), repair_invalid_output=True)
             except ExecutionError as error:
                 if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
                     raise
@@ -1150,10 +1389,17 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
             if (not row or set(words(label.split(': ')[-1])) <= set(words(asked)) or re.search(r'\b(?:nào|ai|gì|những|các)\b', asked, re.I)
                     or known is not None and not (mostly_vietnamese(row) and unknown_kind(asked, label, known))):
                 return False
+            fits = holds_amount(asked, label)
+            if fits is not None:
+                return not fits  # "8 đến 37 ngày" and "25 ngày" look different to the model.
             same = await consult(SAME_PROMPT, SAME_SCHEMA, same_messages(asked, label))
             return bool(same) and same['same'] == 'false'
 
-        settled = await reasoned()
+        # Even alone in the prompt, "SA huấn luyện mô hình" made the model lose who does it: such a sentence is quoted as it is.
+        stated = re.sub(r'^[\W_]*(?:[A-Z]+-\d+\s*:\s*)?', '', told).rstrip(' ;,') if ' | ' not in told else ''
+        original = stated and as_written(stated, passages[0].hit.content)
+        settled = (('Theo tài liệu: ' + (f'“{stated}”' if original == stated else stated), (EvidenceQuote(passages[0].hit, original),))
+                   if original else await reasoned())
         data = dict(source=0, answer=settled[0]) if settled else await ask(f'CÂU HỎI: {asked}')
         other_row = False
         if data['answer'] and not settled and await names_another_row(data, passages, known=words_of(rows)):
@@ -1169,10 +1415,12 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
             closest = pack(await ranked(asked), _CLOSEST_CHARS, question)
             if closest:
                 full = sources, hint
-                sources = '\n\n'.join(f'[{i}] {_heading(p.hit)}\n{p.text}' for i, p in enumerate(closest, 1))
-                hint = reading_notes(asked, closest)
+                closer = settle(asked, closest)
+                closest = closer.passages if closer else closest
+                sources = '\n\n'.join(f'[{i}] {heading(p.hit)}\n{p.text}' for i, p in enumerate(closest, 1))
+                hint = (closer.hint if closer else '') + reading_notes(asked, closest)
                 unusable = False
-                data = await ask(f'CÂU HỎI: {asked}', closest, QUOTE_PROMPT.instruction, quoted=True)
+                data = await ask(f'CÂU HỎI: {asked}', closest, QUOTE_PROMPT.instruction, quoted=True, settled=closer)
                 # The first look found nothing: make sure this row is not merely the nearest thing in the table.
                 if data['answer'] and await names_another_row(data, closest):
                     data = dict(source=0, answer='')
@@ -1209,7 +1457,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
         # One more look, at the closest passages of the single most relevant document.
         rows = [hit for _, _, rows in tasks for hit in rows]
         order, _, _ = await _semantic_order(grounded, command, question, rows, tuple(documents), vectors)
-        ranked_rows = fuse(rows, order, word_order(rows, question))
+        ranked_rows = best_first(rows, question, order, other_documents(rows))
         nearest = [hit for hit in ranked_rows if hit.external_document_id == ranked_rows[0].external_document_id] if ranked_rows else []
         closest = [p.hit for p in pack(nearest, _CLOSEST_CHARS, question)]
         if closest and not missing_codes(question, rows):
