@@ -52,14 +52,16 @@ def outline_label(text: str | None) -> str:
 def _heading_level(line: str) -> int | None:
     """Level of a document heading line (Phần > Chương > Mục > Điều > numbered), or None for body text."""
     named = _NAMED_HEADING.match(line)
-    if named and len(line) <= 300:
+    # "Điều 4 của Luật này quy định…" is prose when it runs on; "Điều 4. Hội viên phải…" is an article in one paragraph.
+    if named and (len(line) <= 300 or line[named.end():named.end() + 1] in (".", ":")):
         return _NAMED_LEVELS[named.group(1).casefold()]
     # Short numbered or all-caps lines are headings; numbered list items read as sentences and stay body text.
     if len(line) > 100 or line.endswith((".", ";", ",", ":")):
         return None
     numbered = _NUMBERED_HEADING.match(line)
     if numbered:
-        return 1 if numbered.group(2) else 3 + numbered.group(1).count(".")
+        # Below "Điều": "1. Quyền của hội viên" is a clause of the article above it, never its replacement.
+        return 1 if numbered.group(2) else 4 + numbered.group(1).count(".")
     letters = [char for char in line if char.isalpha()]
     if len(letters) >= 6 and all(char.isupper() for char in letters):
         return 1
@@ -185,11 +187,9 @@ def _table_lines(text: str):
             yield raw
 
 
-def structured_sections(normalized: str, title: str | None) -> list[tuple[str, list[str]]]:
-    """The document as (chunk prefix, body lines) per Phần/Chương/Mục/Điều section; the prefix names the document and
-    its section path, e.g. "[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]" and a newline."""
-    name = outline_label(title)
-    sections, path, body = [], [], []
+def _heading_entries(normalized: str) -> list[tuple[int | None, str]]:
+    """Every line with its heading level, or None for body text."""
+    entries = []
     for raw in _table_lines(normalized):
         line = " ".join(raw.split())
         if not line:
@@ -198,12 +198,55 @@ def structured_sections(normalized: str, title: str | None) -> list[tuple[str, l
         if marked:
             line = marked[2]
         level = _heading_level(line) if not marked or _NAMED_HEADING.match(line) else len(marked[1]) - 1
+        if (level is not None and not marked and entries and entries[-1][0] is not None
+                and _NAMED_HEADING.fullmatch(entries[-1][1])
+                and not _NAMED_HEADING.match(line) and not _NUMBERED_HEADING.match(line)):
+            # "Chương I" followed by its caption line ("QUY ĐỊNH CHUNG") is one heading.
+            entries[-1] = (entries[-1][0], f"{entries[-1][1]}. {line}"[:_PATH_LABEL_CHARS])
+            continue
+        entries.append((level, line))
+    return entries
+
+
+def _with_empty_headings(entries: list[tuple[int | None, str]], name: str) -> list[tuple[int | None, str]]:
+    """Keep the text of headings that nothing follows. "Điều 2. Không hút thuốc trong kho." is a whole article and
+    "1. Đơn đề nghị" an item of a list; a table of contents only repeats headings that come later."""
+    def plain(line):
+        return line.rstrip(" .").casefold()
+
+    empty = [level is not None and len(line) <= _PATH_LABEL_CHARS
+             and (following is None or (following[0] is not None and following[0] <= level))
+             for (level, line), following in zip(entries, [*entries[1:], None])]
+    written = {plain(line) for (level, line), alone in zip(entries, empty) if level is not None and not alone}
+
+    def listed(line, alone):
+        """"Điều 5. Đại hội ...... 6" in the table of contents."""
+        page = re.search(r"[\s.…·_]+\d+$", line)
+        return bool(page and plain(line[:page.start()]) in written) or alone and plain(line) in written
+
+    result = []
+    for (level, line), alone in zip(entries, empty):
+        if level is not None and listed(line, alone) or (
+                alone and len(entries) > 1 and line.casefold() == name.casefold()):
+            continue
+        if not alone:
+            result.append((level, line))
+        elif _NAMED_HEADING.match(line):
+            result.extend(((level, line), (None, line)))
+        else:
+            result.append((None, line))
+    return result
+
+
+def structured_sections(normalized: str, title: str | None) -> list[tuple[str, list[str]]]:
+    """The document as (chunk prefix, body lines) per Phần/Chương/Mục/Điều section; the prefix names the document and
+    its section path, e.g. "[Quy chế hội viên › Chương II › Điều 5. Phí hội viên]" and a newline."""
+    name = outline_label(title)
+    entries = _with_empty_headings(_heading_entries(normalized), name)
+    sections, path, body = [], [], []
+    for level, line in entries:
         if level is None:
             body.append(line)
-            continue
-        if not marked and path and not body and not _NAMED_HEADING.match(line) and _NAMED_HEADING.fullmatch(path[-1][1]):
-            # "Chương I" followed by its caption line ("QUY ĐỊNH CHUNG") is one heading.
-            path[-1] = (path[-1][0], f"{path[-1][1]}. {line}"[:_PATH_LABEL_CHARS])
             continue
         if body:
             sections.append((tuple(label for _, label in path), body))
@@ -213,9 +256,6 @@ def structured_sections(normalized: str, title: str | None) -> list[tuple[str, l
             body.append(line)
     if body:
         sections.append((tuple(label for _, label in path), body))
-    if not sections and path:
-        # A document made only of headings is still searchable by those headings.
-        sections.append(((), [label for _, label in path]))
     result = []
     for labels, lines in sections:
         trail = " › ".join(value for value in (name, *labels) if value)

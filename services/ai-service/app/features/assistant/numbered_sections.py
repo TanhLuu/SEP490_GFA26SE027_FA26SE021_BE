@@ -1,0 +1,495 @@
+""""Điều 4 nói gì" is answered with the document's own Điều 4, complete and word for word.
+
+The server knows where a numbered section starts and ends, so nothing is left for a model to choose: a small model
+picks two sentences of five and the reader believes that is the whole article. Only a question that asks for the
+section itself is answered here. "Theo Điều 4, mức phạt là bao nhiêu" asks for one fact and stays with the reader.
+"""
+from dataclasses import dataclass, replace
+import re
+import unicodedata
+
+from app.core.errors import ErrorCode, ExecutionError
+from app.core.vietnamese_policy import is_vietnamese_prose
+from app.features.assistant.assistant_grounding import body
+from app.features.assistant.document_evidence import EvidenceQuote
+from app.features.assistant.document_sections import SectionClarification, section_text
+from app.features.knowledge.context_chunker import outline_label
+
+_KINDS = {'phan': 'phần', 'chuong': 'chương', 'muc': 'mục', 'dieu': 'điều', 'bai': 'bài'}
+_ALIKE = {'phan', 'muc', 'dieu', 'bai'}
+_ORDER = ('phan', 'chuong', 'muc', 'bai', 'dieu')
+_WRITTEN = re.compile(r'\b(ph[^\W\d]n|ch[^\W\d]{2}ng|m[^\W\d]c|[dđ]i[^\W\d]u|b[^\W\d]i|kho[^\W\d]n|[dđ]i[^\W\d]m)(?=\s*\d)', re.I)
+_ACCENTED = {*_KINDS.values(), 'khoản', 'điểm'}
+_ARABIC = re.compile(r'\d+(?:\.\d+)*[a-z]?')
+_ROMAN = re.compile(r'(?=[ivxlcdm])(?:x[cl]|l?x{0,3})(?:i[xv]|v?i{0,3})')
+_VALUES = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100}
+# What is left of a question that only asks to see a section.
+_ASKING = set(
+    'noi gi quy dinh ghi ve nhung cai van de co la noi dung cho toi minh em anh chi biet xem doc trich dan nguyen van '
+    'day du toan bo ca thi sao the nao nhu trong o cua theo tai lieu ban file tep nay do hay giup voi duoc bao gom '
+    'neu viet con vay a nhe ra cu chi tiet cac hoi muon can hien liet ke dau dua ra gom khong thuoc tren'.split())
+# "Tóm tắt điều 6": a short article is shown whole, since a summary of three clauses only risks losing one.
+_SHORTENING = set('tom tat giai thich tong hop khai quat ngan gon y chinh'.split())
+_SHORT_CHARS = 1200
+_DOCUMENT_TYPES = set('quy che noi dieu le hop dong dinh the trinh luat so tay thoa thuan huong dan'.split())
+_THIS_DOCUMENT = re.compile(r'\b(?:tai lieu|van ban|tep|file) nay\b')
+_REFERRING = re.compile(r'\w+\s+\w+,?\s+(?:của|này|quy định|nêu|trên|và|thì|hoặc|được|đã|có|là|nói)\b')
+_NOTICE_CHARS = 420
+_LONG_LABEL = 90
+
+
+@dataclass(frozen=True)
+class SectionQuestion:
+    # Each entry is one place: (('chuong', '2'), ('dieu', '3')) is Điều 3 of Chương 2.
+    places: tuple[tuple[tuple[str, str], ...], ...]
+    clause: str | None
+    point: str | None
+    about: frozenset[str]
+    shortened: bool = False
+
+
+@dataclass(frozen=True)
+class _Section:
+    title: str
+    label: str
+    above: tuple[str, ...]
+    hits: tuple
+    depth: int
+
+
+def _number(text):
+    """The same number however it is written: "II" and "2"."""
+    if _ARABIC.fullmatch(text):
+        return text
+    if not text or not _ROMAN.fullmatch(text):
+        return None
+    values = [_VALUES[letter] for letter in text]
+    return str(sum(-value if value < following else value for value, following in zip(values, [*values[1:], 0])))
+
+
+def _other_words(question):
+    """"Mức 4", "bãi 4" and "điểm 4" read like "mục 4", "bài 4" once the accents are gone."""
+    return any(not word.isascii() and word not in _ACCENTED
+               for word in (match[1].casefold() for match in _WRITTEN.finditer(unicodedata.normalize('NFC', question))))
+
+
+def section_question(question):
+    """The sections a question asks to see, with the words that may name a document or a heading."""
+    if _other_words(question):
+        return None
+    text = re.sub(r'\b(phan|chuong|muc|dieu|bai|khoan|diem) ?(?:(?:so|thu) )?(?=\d)', r'\1 ', section_text(question))
+    tokens = text.split()
+    places, current, rest = [], [], []
+    clause = point = None
+    joined, index = False, 0
+    while index < len(tokens):
+        token, following = tokens[index], tokens[index + 1] if index + 1 < len(tokens) else ''
+        index += 1
+        if token == 'khoan' and _ARABIC.fullmatch(following):
+            if clause:
+                return None
+            clause, index = following, index + 1
+        elif token == 'diem' and re.fullmatch(r'[a-z]', following):
+            if point:
+                return None
+            point, index = following, index + 1
+        elif token in _KINDS and _number(following):
+            number, index = _number(following), index + 1
+            if joined or any(kind == token for kind, _ in current):
+                places.append(tuple(current))
+                current = []
+            current.append((token, number))
+            joined = False
+            # "Điều 6 và 7", "điều 6, 7 và 8", "điều 3 đến 5", "từ điều 3 đến điều 5".
+            while index < len(tokens):
+                step = 1 if tokens[index] in {'va', 'den', 'toi', 'voi'} else 0
+                ahead = index + step + (1 if step and tokens[index + step:index + step + 1] == [token] else 0)
+                if ahead >= len(tokens) or not _ARABIC.fullmatch(tokens[ahead]) or (
+                        not step and int(re.match(r'\d+', tokens[ahead])[0]) > 200):
+                    break
+                last = tokens[ahead]
+                if tokens[index] in {'den', 'toi'}:
+                    if not (number.isdigit() and last.isdigit() and int(number) < int(last) <= int(number) + 12):
+                        return None
+                    wanted = [str(value) for value in range(int(number) + 1, int(last) + 1)]
+                else:
+                    wanted = [last]
+                for value in wanted:
+                    places.append(tuple(current))
+                    current = [*current[:-1], (token, value)]
+                number, index = last, ahead + 1
+        elif token == 'va':
+            joined = bool(current)
+        else:
+            if token not in _ASKING and token != 'tu':
+                rest.append(token)
+    if current:
+        places.append(tuple(current))
+    if not places or (clause or point) and len(places) > 1:
+        return None
+    if point == 'd' and re.search(r'điểm\s+đ\b', unicodedata.normalize('NFC', question), re.I):
+        point = 'đ'
+    # "Điều 3 Chương 2" and "Chương 2, Điều 3" are the same place; the smaller unit comes last.
+    places = [tuple(sorted(place, key=lambda item: _ORDER.index(item[0]))) for place in places]
+    shortened = {'tom', 'tat'} <= set(rest) or {'giai', 'thich'} <= set(rest) or {'y', 'chinh'} <= set(rest)
+    about = frozenset(rest) - (_SHORTENING if shortened else set())
+    return SectionQuestion(tuple(dict.fromkeys(places)), clause, point, about, shortened)
+
+
+def _path(hit):
+    """Heading labels of a passage as written, below the document title."""
+    header = hit.content.split('\n', 1)[0]
+    if not (header.startswith('[') and header.endswith(']')):
+        return ()
+    title, written = outline_label(hit.title), header[1:-1]
+    if title:
+        if not written.startswith(title + ' › '):
+            return ()
+        written = written[len(title) + 3:]
+    return tuple(written.split(' › '))
+
+
+def _heading(label):
+    """(kind, or None for "4. Phạt"; number) of a heading."""
+    tokens = section_text(label).split()
+    if not tokens:
+        return None
+    if tokens[0] in _KINDS and len(tokens) > 1 and _number(tokens[1]):
+        # "Điều 4 của Luật này quy định…" refers to an article; it does not open one.
+        return None if _REFERRING.match(label) else (tokens[0], _number(tokens[1]))
+    written = re.match(r'(\d+(?:\.\d+)*|[ivxlc]+)[.)]\s', label, re.I)
+    return (None, _number(written[1].casefold())) if written and _number(written[1].casefold()) else None
+
+
+def _outline(hits):
+    """Every branch of every document, in reading order: {(document, path): passages}."""
+    branches = {}
+    for hit in hits:
+        path = _path(hit)
+        for depth in range(1, len(path) + 1):
+            branches.setdefault((hit.document_id, path[:depth]), []).append(hit)
+    return branches
+
+
+def _named(branches, place):
+    """Branches a place names. The document's own word wins; "mục 4" may also be "4. Phạt" or, when no document has
+    any mục, "Điều 4"."""
+    kind, number = place[-1]
+    found = {key: _heading(key[1][-1]) for key in branches}
+    # "4. Quyền của chủ sạp" inside "Điều 9" is its clause 4, not section 4 of the document.
+    found = {key: heading for key, heading in found.items() if heading and (heading[0] or not any(
+        (upper := _heading(label)) and upper[0] in _ALIKE for label in key[1][:-1]))}
+    kinds = {heading[0] for heading in found.values()}
+    ranks = [{kind}]
+    if kind == 'muc' or kind not in kinds:
+        ranks.append({None})
+    if kind not in kinds and kind in _ALIKE:
+        ranks.append(_ALIKE)
+    for rank in ranks:
+        matches = [key for key, heading in found.items() if heading[0] in rank and heading[1] == number]
+        if matches:
+            break
+    else:
+        # Only a document that numbers its sections this way can be said to lack one.
+        return () if kinds & {kind, None, *(_ALIKE if kind in _ALIKE else ())} else None
+    for upper_kind, upper_number in place[:-1]:
+        matches = [key for key in matches if any(
+            (heading := _heading(label)) and heading == (upper_kind, upper_number) for label in key[1][:-1])]
+    # A heading inside a selected one is already part of it.
+    return tuple(key for key in matches if not any(
+        other[0] == key[0] and len(other[1]) < len(key[1]) and key[1][:len(other[1])] == other[1] for other in matches))
+
+
+def _scope(question, hits, about):
+    """The passages of the documents a question names, and the words still unexplained."""
+    titles = {hit.document_id: section_text(hit.title or '') for hit in hits}
+    # A title written in full decides between "Quy chế Sông Cầu" and "Quy định Sông Cầu".
+    asked = f' {section_text(question)} '
+    full = {title for title in titles.values() if title and f' {title} ' in asked}
+    full = {title for title in full if not any(title != other and title in other for other in full)}
+    if full:
+        about = about - {word for title in full for word in title.split()}
+    elif len(titles) == 1:
+        about = about - _DOCUMENT_TYPES
+    if about and (named := {title for title in full or titles.values() if about <= set(title.split())}):
+        full, about = named, frozenset()
+    return tuple(hit for hit in hits if not full or titles[hit.document_id] in full), about
+
+
+def _find(hits, request):
+    branches, about = _outline(hits), request.about
+    chosen, missing = [], []
+    for place in request.places:
+        keys = _named(branches, place)
+        if keys is None:
+            return None, missing
+        if about:
+            # "Mục 3 Giảm trừ nói gì": the words are the heading's own.
+            keys = [key for key in keys if about <= set(section_text(key[1][-1]).split())]
+            if not keys:
+                return None, missing
+        if not keys:
+            missing.append(place[-1])
+        chosen.extend(keys)
+    sections = [_Section(branches[key][0].title or '', key[1][-1], key[1][:-1], tuple(branches[key]), len(key[1]))
+                for key in dict.fromkeys(chosen)]
+    return sections, missing
+
+
+def _overlap(before, after):
+    """Length of the text that a passage repeats from the end of the one before it."""
+    for size in range(min(len(before), len(after), 400), 7, -1):
+        if before.endswith(after[:size]):
+            return size
+    return 0
+
+
+@dataclass(frozen=True)
+class _Text:
+    value: str
+    # (start, end, passage, offset in the passage) for every stretch copied from the document.
+    spans: tuple
+
+
+def _written(section):
+    """The section as one text: sub-headings on their own lines, repeated ends of passages removed."""
+    value, spans = '', []
+    previous_path, previous = _path(section.hits[0])[:section.depth], ''
+    for hit in section.hits:
+        path, content = _path(hit), hit.content
+        text = body(content)
+        offset = content.rfind(text) if text else 0
+        if path != previous_path:
+            shared = 0
+            while shared < min(len(path), len(previous_path)) and path[shared] == previous_path[shared]:
+                shared += 1
+            for label in path[max(shared, section.depth):]:
+                # A one-line article, or a long heading kept in full, opens its own text.
+                if not text.startswith(label):
+                    value += ('\n' if value else '') + label
+            previous = ''
+        skip = _overlap(previous, text) if previous else 0
+        fresh = text[skip:]
+        if fresh:
+            if value and not skip:
+                split = previous and previous[-1] not in '.!?;:|' and fresh[0].islower()
+                value += ' ' if split else '\n'
+            spans.append((len(value), len(value) + len(fresh), hit, offset + skip))
+            value += fresh
+        previous_path, previous = path, text
+    return _Text(value, tuple(spans))
+
+
+def _opening(kind):
+    """A line that opens a section of this kind or a larger one: "Điều 5.", "== Chương II:". A quotation does not."""
+    names = '|'.join(word for name in _ORDER[:_ORDER.index(kind) + 1] for word in (_KINDS[name], name))
+    return re.compile(rf'[^\w“"\']*({names})\s+(\d+[a-zđ]?|[ivxlc]+)\s*(?:[.:)–-]|$)', re.I)
+
+
+def _inside_text(hits, place):
+    """A numbered article the outline does not list, such as "=== Điều 5. Phí ===". It ends where the next one opens
+    or its chapter ends."""
+    kind, number = place[-1]
+    groups = {}
+    for hit in hits:
+        groups.setdefault((hit.document_id, _path(hit)), []).append(hit)
+    opening = _opening(kind)
+    for (_, path), group in groups.items():
+        if any((heading := _heading(label)) is None or heading != upper for upper, label in zip(place[:-1], path)):
+            continue
+        text = _written(_Section(group[0].title or '', '', (), tuple(group), len(path)))
+        position, begin, label = 0, None, ''
+        for line in [*text.value.splitlines(keepends=True), None]:
+            mark = opening.match(line) if line else None
+            if begin is not None and (mark or line is None):
+                section = _Section(group[0].title or '', label, path, tuple(group), len(path))
+                spans = tuple((max(first, begin) - begin, min(last, position) - begin, hit, offset + max(0, begin - first))
+                              for first, last, hit, offset in text.spans if first < position and last > begin)
+                yield section, _Text(text.value[begin:position], spans)
+                begin = None
+            if mark and mark[1].casefold() in (kind, _KINDS[kind]) and _number(mark[2].casefold()) == number:
+                begin = position
+                label = f'{_said(kind, mark[2])}'
+            position += len(line or '')
+
+
+def _numbered_lines(text, start, end, wanted, numbering):
+    """(range of the line numbered as wanted, up to the next line numbered the same way; whether any line is)."""
+    begin, position, numbered = None, start, False
+    for line in text[start:end].splitlines(keepends=True):
+        if mark := re.match(numbering, line, re.I):
+            numbered = True
+            if begin is not None:
+                return (begin, position), True
+            if mark[1].casefold() == wanted:
+                begin = position
+        position += len(line)
+    return (begin, end) if begin is not None else None, numbered
+
+
+def _range(text, request):
+    """The clause the question names; the whole section when it numbers no clauses; None when it lacks this one."""
+    span = 0, len(text)
+    steps = []
+    if request.clause:
+        steps.append((request.clause, rf'(\d+(?:\.\d+){{0,{request.clause.count(".")}}}[a-zđ]?)[.)]\s'))
+    if request.point:
+        steps.append((request.point, r'([a-zđ])[.)]\s'))
+    for wanted, numbering in steps:
+        found, numbered = _numbered_lines(text, *span, wanted, numbering)
+        if found is None:
+            return None if numbered or '.' in wanted else span
+        span = found
+    return span
+
+
+def _cut(text, start, end, room):
+    """As much as fits, ending with a line or a sentence."""
+    if end - start <= room:
+        return end
+    window = text[start:start + room]
+    for mark in ('\n', '. ', '; ', ' '):
+        position = window.rfind(mark)
+        if position >= room // 2:
+            return start + position + (1 if mark != '\n' else 0)
+    return start + room
+
+
+def _display(text):
+    """Drop a table's line of column names when each row below repeats them."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    kept = []
+    for line, following in zip(lines, [*lines[1:], '']):
+        names = line.split(' | ')
+        if len(names) > 1 and [cell.partition(': ')[0] for cell in following.split(' | ')] == names and ': ' in following:
+            continue
+        kept.append('- ' + line if ' | ' in line and ': ' in line else line)
+    return '\n'.join(kept)
+
+
+def _vietnamese(text):
+    words = re.findall(r'[^\W\d_]+', unicodedata.normalize('NFC', text).casefold())
+    marked = sum(any(char == 'đ' or len(unicodedata.normalize('NFD', char)) > 1 for char in word) for word in words)
+    return bool(words) and (marked >= len(words) * 0.3 or is_vietnamese_prose(text))
+
+
+def _quotes(text, start, end):
+    result = []
+    for first, last, hit, offset in text.spans:
+        low, high = max(first, start), min(last, end)
+        if low < high and (quote := hit.content[offset + low - first:offset + high - first].strip()):
+            result.append(EvidenceQuote(hit, quote))
+    return result
+
+
+def _said(kind, number):
+    return f'{_KINDS[kind].capitalize()} {number}'
+
+
+def _lead(section, request, title, whole, repeated):
+    label = section.label.replace('“', '').replace('”', '')
+    if len(label) >= _LONG_LABEL:
+        # The outline keeps only the start of a long heading; its full line opens the text.
+        label = label.rsplit(' ', 1)[0] + '…'
+    name = f'“{label}”'
+    if request.clause and not whole:
+        name += f', khoản {request.clause}' if '.' not in request.clause else f', mục {request.clause}'
+    if request.point and not whole:
+        name += f', điểm {request.point}'
+    kind, number = request.places[0][-1]
+    written = _heading(section.label)[0]
+    if len(request.places) == 1 and written and written != kind:
+        return f'{title or "Tài liệu"} không có {_said(kind, number)}, chỉ có {name}'
+    if repeated and whole and not request.clause:
+        # A one-line article is its own heading.
+        return f'Theo {title or "tài liệu"}'
+    if request.shortened:
+        name += ' (ngắn nên ghi đủ)'
+    if request.clause and whole:
+        name += ' (không đánh số khoản)'
+    return f'Theo {title or "tài liệu"}, {name}'
+
+
+def read_numbered_sections(question, hits, *, maximum, max_citations):
+    """(sections, quotes, passages, partial) for a question that asks to see numbered sections, else None."""
+    request = section_question(question)
+    if request is None or not hits:
+        return None
+    several = len({hit.document_id for hit in hits}) > 1
+    hits, about = _scope(question, hits, request.about)
+    request = replace(request, about=about)
+    sections, missing = _find(hits, request)
+    kind, number = request.places[0][-1]
+    if not sections and len(request.places) == 1 and '.' in number and not request.clause:
+        # "4.2. …" is a heading in one document and a sentence of "4. …" in another.
+        inner = replace(request, places=((*request.places[0][:-1], (kind, number.split('.')[0])),), clause=number)
+        outer, _ = _find(hits, inner)
+        if outer:
+            sections, request, missing = outer, inner, []
+    written = None
+    if not sections and len(request.places) == 1:
+        inside = tuple(_inside_text(hits, request.places[0]))
+        if inside and not request.about:
+            sections, written = [section for section, _ in inside], [text for _, text in inside]
+            missing = []
+    if sections is None and not request.about and any(
+            _opening(kind).match(line) for hit in hits for line in body(hit.content).splitlines()):
+        sections = []
+    if sections is None:
+        return None
+    if not sections or missing:
+        # "Điều 7 và Điều 99": half an answer would hide that one of them does not exist.
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    documents = {section.hits[0].document_id for section in sections}
+    texts = written or [_written(section) for section in sections]
+    if not all(_vietnamese(text.value) for text in texts):
+        return None
+    ranges = [_range(text.value, request) for text in texts]
+    found = [(section, text, span) for section, text, span in zip(sections, texts, ranges) if span]
+    if not found:
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    if request.shortened and sum(end - start for _, _, (start, end) in found) > _SHORT_CHARS:
+        return None
+    room = maximum - _NOTICE_CHARS - 200 * len(found)
+    total = sum(end - start for _, _, (start, end) in found)
+    if len(documents) > 1 and _THIS_DOCUMENT.search(section_text(question)) or total > room and len(found) > max(3, len(request.places)):
+        raise SectionClarification
+    partial = False
+    result, quotes = [], []
+    left, share = len(found), room
+    for section, text, (start, end) in sorted(found, key=lambda item: item[2][1] - item[2][0]):
+        # Short sections leave their unused room to the long ones.
+        stop = _cut(text.value, start, end, share // left)
+        taken = _quotes(text, start, stop)
+        allowed = max(1, (max_citations - len(quotes)) // left)
+        if len(taken) > allowed:
+            taken = taken[:allowed]
+            stop = next(last for _, last, hit, _ in reversed(text.spans) if hit is taken[-1].hit and last <= stop)
+        share, left = share - (stop - start), left - 1
+        shown = _display(text.value[start:stop])
+        title = section.title.replace('“', '').replace('”', '')
+        title = title if len(title) <= 76 else title[:75].rstrip() + '…'
+        lead = _lead(section, request, f'“{title}”' if several else '', (start, end) == (0, len(text.value)),
+                     shown.startswith(section.label))
+        twins = [other for other, _, _ in found if other.label == section.label and other is not section
+                 and other.hits[0].document_id == section.hits[0].document_id]
+        if twins and section.above:
+            lead += f' ({section.above[-1]})'
+        content = f'{lead}:\n{shown}'
+        if stop < end:
+            partial = True
+            later = [line for line in _labels(section) if text.value.find('\n' + line, stop) >= 0]
+            content += '\n(Phần này dài nên trên đây chỉ là đoạn đầu.'
+            if later:
+                content += ' Các mục còn lại: ' + '; '.join(later[:4]) + ('; …' if len(later) > 4 else '') + '.'
+            content += ' Bạn hỏi tiếp từng mục hoặc từng nội dung để xem đủ.)'
+        first = len(quotes) + 1
+        quotes.extend(taken)
+        result.append((sections.index(section), dict(text=content, sources=list(range(first, len(quotes) + 1)))))
+    ordered = [row for _, row in sorted(result, key=lambda item: item[0])]
+    passages = tuple({hit.chunk_id: hit for section, _, _ in found for hit in section.hits}.values())
+    return ordered, tuple(quotes), passages, partial
+
+
+def _labels(section):
+    return list(dict.fromkeys(label for hit in section.hits for label in _path(hit)[section.depth:section.depth + 1]))
