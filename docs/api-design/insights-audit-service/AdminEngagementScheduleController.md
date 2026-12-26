@@ -59,8 +59,7 @@ Schema `EngagementScheduleView` (ví dụ):
   "runAtHour": 1,
   "lastRunAt": null,
   "nextRunAt": null,
-  "version": 1,
-  "threshold": null
+  "version": 1
 }
 ```
 
@@ -72,7 +71,6 @@ Schema `EngagementScheduleView` (ví dụ):
 | `lastRunAt` | Trường `LastRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `nextRunAt` | Trường `NextRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `version` | Trường `Version` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `threshold` | Ngưỡng gắn cờ chung cho mọi hiệp hội; null là dùng ngưỡng model đề xuất | `number` | Cho phép null | 0,05–0,95 | `null` |
 
 ### Validation
 
@@ -207,8 +205,7 @@ Body `change` — `EngagementScheduleChange`:
   "enabled": true,
   "intervalHours": 1,
   "runAtHour": 1,
-  "version": 1,
-  "threshold": null
+  "version": 1
 }
 ```
 
@@ -218,7 +215,6 @@ Body `change` — `EngagementScheduleChange`:
 | `intervalHours` | Trường `IntervalHours` của `EngagementScheduleChange` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `runAtHour` | Trường `RunAtHour` của `EngagementScheduleChange` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `version` | Trường `Version` của `EngagementScheduleChange` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `threshold` | Ngưỡng gắn cờ chung cho mọi hiệp hội; null là dùng ngưỡng model đề xuất | `number` | Cho phép null | 0,05–0,95 | `null` |
 
 ### Response sample
 
@@ -230,8 +226,7 @@ Schema `EngagementScheduleView` (ví dụ):
   "runAtHour": 1,
   "lastRunAt": null,
   "nextRunAt": null,
-  "version": 1,
-  "threshold": null
+  "version": 1
 }
 ```
 
@@ -243,7 +238,6 @@ Schema `EngagementScheduleView` (ví dụ):
 | `lastRunAt` | Trường `LastRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `nextRunAt` | Trường `NextRunAt` của `EngagementScheduleView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `version` | Trường `Version` của `EngagementScheduleView` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `threshold` | Ngưỡng gắn cờ chung cho mọi hiệp hội; null là dùng ngưỡng model đề xuất | `number` | Cho phép null | 0,05–0,95 | `null` |
 
 ### Validation
 

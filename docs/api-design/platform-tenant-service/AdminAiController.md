@@ -1097,7 +1097,7 @@ Action: `EngagementModel`.
 
 ### Overview
 
-Mục đích: xem model phân loại hội viên đang dùng (đi kèm ai-service). Ngưỡng chung đổi tại Insights `PUT /api/admin/insights/engagement-schedule`.
+Mục đích: xem model phân loại hội viên đang dùng (đi kèm ai-service), gồm ngưỡng gắn cờ do huấn luyện chọn.
 
 ### API Specification
 
@@ -1132,15 +1132,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
   "source": "Ví dụ",
   "synthetic": false,
   "threshold": 1,
-  "thresholdCurve": [
-    {
-      "threshold": 1,
-      "precision": 1,
-      "recall": 1,
-      "f1": 1,
-      "flaggedShare": 1
-    }
-  ],
   "metrics": {
     "example": {
       "example": {
@@ -1163,12 +1154,6 @@ Schema `AiEngagementModelResponse` (ví dụ):
 | `source` | Trường `Source` của `AiEngagementModelResponse` | `string` | Không nullable theo kiểu | Xem Validation | `"Ví dụ"` |
 | `synthetic` | Trường `Synthetic` của `AiEngagementModelResponse` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
 | `threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve` | Trường `ThresholdCurve` của `AiEngagementModelResponse` | `array<AiThresholdPoint>` | Không nullable theo kiểu | Xem Validation | `[{"threshold":1,"precision":1,"recall":1,"f1":1,"flaggedShare":1}]` |
-| `thresholdCurve[].threshold` | Trường `Threshold` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].precision` | Trường `Precision` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].recall` | Trường `Recall` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].f1` | Trường `F1` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
-| `thresholdCurve[].flaggedShare` | Trường `FlaggedShare` của `AiEngagementModelResponse` | `number` | Không nullable theo kiểu | Xem Validation | `1` |
 | `metrics` | Trường `Metrics` của `AiEngagementModelResponse` | `object<string, object<string, object<string, number>>>` | Không nullable theo kiểu | Xem Validation | `{"example":{"example":{"example":1}}}` |
 | `parameters` | Trường `Parameters` của `AiEngagementModelResponse` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
 | `trainingRows` | Trường `TrainingRows` của `AiEngagementModelResponse` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |

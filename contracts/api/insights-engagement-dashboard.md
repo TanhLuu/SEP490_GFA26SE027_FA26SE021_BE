@@ -7,13 +7,11 @@
   `refreshed=false`. Cần quyền chăm sóc hội viên và `ADVANCED_ANALYTICS` như các API engagement hiện có.
 - Cần có lần đánh giá toàn hiệp hội trước; nếu chưa có trả `409 ENGAGEMENT_NOT_EVALUATED`.
   Làm mới từng hội viên không đổi thời điểm đánh giá toàn hiệp hội.
-- `POST /api/insights/tenants/{tenantId}/engagement/refresh` là API làm mới toàn hiệp hội, tối thiểu 30 giây,
-  có giới hạn đồng thời trong tiến trình; Web không gọi API này. `.../evaluations` vẫn giữ giới hạn 10 phút.
+- Đánh giá lại cả hiệp hội dùng `.../evaluations`, giới hạn 10 phút một lần. API `.../engagement/refresh` đã bỏ (26/12/2026).
 - `AI phân tích` thử làm mới hội viên trước khi xếp job và dùng lại facts vừa đọc. Nếu làm mới không được,
   luồng phân tích dùng cơ chế đọc facts và phân loại gần nhất hiện có.
 - Không tính điểm danh tại sự kiện `CANCELLING` hoặc `CANCELLED` vào hoạt động tham gia.
-- Biến triển khai tùy chọn `AI_FLAG_CHAT_MODEL_CODE` chọn model CHAT riêng cho nhận xét hội viên;
-  bỏ trống dùng model chung. Trợ lý tư vấn, Matching và embedding giữ nguyên lựa chọn hiện có.
+- Nhận xét hội viên dùng model CHAT chung với trợ lý tư vấn và Matching; không có model riêng.
 
 AA: `GET /insights-audit/api/insights/tenants/{tenantId}/engagement?page=1&size=20` qua Gateway.
 Quyền `INSIGHTS_REPORT_READ`, đúng hiệp hội và gói có `ADVANCED_ANALYTICS`. Danh sách lấy roster hội viên từ Company, không phụ thuộc đã từng chạy công thức cũ.
@@ -85,6 +83,6 @@ Mục "Không có điểm tổng/... nhãn/thống kê/bộ lọc nguy cơ" ở 
 
 **Quản trị trên giao diện (Super Admin, sửa 24/12/2026).** Trang *Quản trị AI → Phân loại hội viên* (`/admin/ai/engagement-models`), thay cho phần huấn luyện, kích hoạt và chia sẻ dữ liệu trước đây.
 - Mô hình là file đi kèm ai-service (`renewal_model.json`), huấn luyện ngoài hệ thống từ CSV cố định ([hướng dẫn](../../docs/MEMBER-RENEWAL-TRAINING.md)). Chỉ xem: Platform `GET /api/admin/platform/ai/engagement-model` → ai-service `GET /internal/ai/admin/engagement-model`. Bảng `ai_engagement_models` đã bỏ.
-- Lịch và ngưỡng chung: Insights `GET/PUT /api/admin/insights/engagement-schedule` (SA, kiểm phiên bản), bảng `engagement_schedule_settings` một dòng (mặc định bật, 24 giờ, 02:00 giờ Việt Nam). `threshold` 0,05–0,95 hoặc null = mức mô hình đề xuất; áp dụng cho mọi hiệp hội từ lần phân loại tiếp theo. Worker đọc lịch mỗi 5 phút; `EngagementFlags:Worker:Enabled` chỉ là công tắc tiến trình.
+- Lịch chung: Insights `GET/PUT /api/admin/insights/engagement-schedule` (SA, kiểm phiên bản), bảng `engagement_schedule_settings` một dòng (mặc định bật, 24 giờ, 02:00 giờ Việt Nam). Worker đọc lịch mỗi 5 phút; `EngagementFlags:Worker:Enabled` chỉ là công tắc tiến trình.
 - Không còn ngưỡng riêng từng hiệp hội, không còn chia sẻ dữ liệu huấn luyện: bảng `engagement_tenant_settings` và các API `engagement/settings`, `engagement-training-data`, `engagement-renewal-outcomes` đã bỏ.
-- Khi phân loại, Insights gửi `threshold` chung; ai-service trả `applied_threshold`. Trang hiệp hội hiện ngưỡng đang áp dụng.
+- Ngưỡng gắn cờ do huấn luyện chọn và đi kèm file mô hình, dùng chung cho mọi hiệp hội; Super Admin không chỉnh (từ 26/12/2026). ai-service trả ngưỡng này trong `model.threshold`; trang Super Admin và trang hiệp hội chỉ hiển thị.

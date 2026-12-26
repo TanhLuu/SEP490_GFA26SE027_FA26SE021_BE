@@ -28,11 +28,9 @@ public sealed record AiRuntimeModel(string ProviderCode, string ModelCode, strin
 public sealed record AiRuntimeStatus(bool Configured, string Code, AiRuntimeModel? Chat, AiRuntimeModel? Embedding, string Version, string? DefaultProviderBaseUrl = null);
 public sealed record AiDeletionResponse(bool Deleted);
 
-// The member non-renewal classifier (Logistic Regression). Threshold is the one suggested by training; the shared threshold
-// the Super Admin chooses is kept by Insights with the evaluation schedule.
-public sealed record AiThresholdPoint(double Threshold, double Precision, double Recall, double F1, double FlaggedShare);
+// The member non-renewal classifier (Logistic Regression). Threshold is chosen by training and used for every association.
 public sealed record AiEngagementModelResponse(string ModelVersion, string Source, bool Synthetic, DateTimeOffset TrainedAt,
-    double Threshold, IReadOnlyList<AiThresholdPoint> ThresholdCurve,
+    double Threshold,
     IReadOnlyDictionary<string, System.Text.Json.JsonElement> Metrics,
     IReadOnlyDictionary<string, double> Parameters, int TrainingRows, int PositiveRows);
 public interface IAiAdministrationClient

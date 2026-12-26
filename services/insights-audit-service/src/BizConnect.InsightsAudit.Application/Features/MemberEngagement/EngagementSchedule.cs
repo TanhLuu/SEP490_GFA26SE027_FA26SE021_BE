@@ -3,15 +3,14 @@ using BizConnect.InsightsAudit.Domain.Rules;
 
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 
-/// <param name="Threshold">The alert threshold shared by every association; null uses the one suggested by training.</param>
 public sealed record EngagementScheduleView(bool Enabled, int IntervalHours, int RunAtHour, DateTimeOffset? LastRunAt,
-    DateTimeOffset? NextRunAt, int Version, double? Threshold)
+    DateTimeOffset? NextRunAt, int Version)
 {
     public static EngagementScheduleView From(EngagementScheduleSettings s, DateTimeOffset now) =>
-        new(s.Enabled, s.IntervalHours, s.RunAtHour, s.LastRunAt, EngagementScheduleRules.NextRunAt(s, now), s.Version, (double?)s.Threshold);
+        new(s.Enabled, s.IntervalHours, s.RunAtHour, s.LastRunAt, EngagementScheduleRules.NextRunAt(s, now), s.Version);
 }
 
-public sealed record EngagementScheduleChange(bool Enabled, int IntervalHours, int RunAtHour, int Version, double? Threshold);
+public sealed record EngagementScheduleChange(bool Enabled, int IntervalHours, int RunAtHour, int Version);
 
 public interface IEngagementScheduleStore
 {

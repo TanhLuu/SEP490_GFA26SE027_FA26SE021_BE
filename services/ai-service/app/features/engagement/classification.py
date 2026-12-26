@@ -8,7 +8,7 @@ from app.features.engagement.renewal_model import probability
 MAX_REASONS = 3
 
 
-def classify_member(model, signals, threshold: float | None = None) -> ClassifiedMember:
+def classify_member(model, signals) -> ClassifiedMember:
     observation = MemberObservation(signals.events_attended, signals.community_participations, signals.b2b_posts_published,
                                     signals.b2b_connections_made, signals.previous_total, signals.days_to_term_end,
                                     signals.event_opportunities, signals.community_opportunities, signals.older_total)
@@ -22,7 +22,7 @@ def classify_member(model, signals, threshold: float | None = None) -> Classifie
         return ClassifiedMember(subject_id=signals.subject_id, classification="INSUFFICIENT_DATA", probability=None, reasons=[])
     effects = []
     p = probability(artifact, x, effects=effects)
-    attention = p >= (model.threshold if threshold is None else threshold)
+    attention = p >= model.threshold
     # Use only evidence seen by the model.
     # An activity the member was never offered is not a reason, whatever its (zero) input pushed.
     pushes = [(name, weight) for name, weight in zip(FEATURE_NAMES, effects)
@@ -40,10 +40,9 @@ def classify_member(model, signals, threshold: float | None = None) -> Classifie
                             probability=round(p, 4), reasons=reasons)
 
 
-def model_info(model, threshold: float | None = None) -> ModelInfo:
+def model_info(model) -> ModelInfo:
     test = model.metrics.get("test", {})
     return ModelInfo(model_version=model.model_version, threshold=model.threshold,
-                     applied_threshold=model.threshold if threshold is None else threshold,
                      synthetic=model.synthetic, trained_at=model.trained_at, training_rows=model.training_rows,
                      test_metrics={k: float(v) for k, v in test.items() if k in {"auc", "f1", "precision", "recall"}})
 
@@ -58,7 +57,7 @@ def current_model() -> trained_model.TrainedModel:
 def classify(body: ClassifyBody) -> ClassifyResult:
     model = current_model()
     try:
-        members = [classify_member(model, signals, body.threshold) for signals in body.members]
+        members = [classify_member(model, signals) for signals in body.members]
     except ValueError:
         raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None
-    return ClassifyResult(model=model_info(model, body.threshold), members=members)
+    return ClassifyResult(model=model_info(model), members=members)

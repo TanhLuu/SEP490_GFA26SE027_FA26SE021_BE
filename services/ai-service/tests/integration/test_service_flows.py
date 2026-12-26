@@ -90,7 +90,7 @@ async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_
 async def test_shipped_model_classifies_activity_and_missing_signals_without_provider(ai_host):
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS")
     subjects = [str(uuid4()) for _ in range(3)]
-    body = {"tenant_id": str(tenant), "threshold": 0.5, "members": [
+    body = {"tenant_id": str(tenant), "members": [
         {"subject_id": subjects[0], "events_attended": 12, "community_participations": 8,
          "b2b_posts_published": 10, "b2b_connections_made": 6, "previous_total": 8, "days_to_term_end": 360},
         {"subject_id": subjects[1], "events_attended": 0, "community_participations": 0,
@@ -107,11 +107,12 @@ async def test_shipped_model_classifies_activity_and_missing_signals_without_pro
 
     result = response.json()
     assert result["model"]["model_version"] == shipped.json()["model_version"]
-    assert result["model"]["synthetic"] and result["model"]["applied_threshold"] == 0.5
+    threshold = shipped.json()["threshold"]
+    assert result["model"]["synthetic"] and result["model"]["threshold"] == threshold
     assert [item["subject_id"] for item in result["members"]] == subjects
     active, quiet, missing = result["members"]
-    assert active["classification"] == "NORMAL" and active["probability"] < 0.5
-    assert quiet["classification"] == "NEEDS_ATTENTION" and quiet["probability"] >= 0.5
+    assert active["classification"] == "NORMAL" and active["probability"] < threshold
+    assert quiet["classification"] == "NEEDS_ATTENTION" and quiet["probability"] >= threshold
     assert (missing["classification"], missing["probability"], missing["reasons"]) == ("INSUFFICIENT_DATA", None, [])
     assert not ai_host.models.calls
 

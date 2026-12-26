@@ -6,48 +6,38 @@ using Xunit;
 namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.UpdateEngagementSchedule;
 
 /// <summary>
-/// The schedule and the alert threshold shared by every association are the Super Admin's decision, made on the version
-/// read. No threshold means the one suggested by training; a chosen one stays within 5–95% and is rounded.
+/// When the classification runs is the Super Admin's decision for every association, made on the version read.
 /// </summary>
 [Trait("Scope", "Core")]
 public sealed class UpdateEngagementScheduleCommandHandlerTests
 {
     private readonly FakeScheduleStore _store = new();
 
-    private Task<EngagementScheduleView> Update(double? threshold, int version = 1, TestActor? actor = null) =>
+    private Task<EngagementScheduleView> Update(int intervalHours = 48, int runAtHour = 3, int version = 1, TestActor? actor = null) =>
         new UpdateEngagementScheduleCommandHandler(actor ?? TestActor.SuperAdmin(), _store, new FixedClock(TestData.T0))
-            .Handle(new(new(true, 48, 3, version, threshold)), default);
+            .Handle(new(new(true, intervalHours, runAtHour, version)), default);
 
     [Trait("Type", "N")]
     [Fact]
-    public async Task ScheduleAndRoundedThresholdAreSavedTogether()
+    public async Task ScheduleIsSavedUnderANewVersion()
     {
-        var view = await Update(0.336);
+        var view = await Update();
 
-        Assert.Equal((true, 48, 3, (double?)0.34, 2), (view.Enabled, view.IntervalHours, view.RunAtHour, view.Threshold, view.Version));
-        Assert.Equal((0.34m, 1), (_store.Row.Threshold, _store.Saves));
-    }
-
-    [Trait("Type", "N")]
-    [Fact]
-    public async Task NoThresholdReturnsToTheOneSuggestedByTraining()
-    {
-        _store.Row.Threshold = 0.3m;
-
-        Assert.Null((await Update(null)).Threshold);
-        Assert.Null(_store.Row.Threshold);
+        Assert.Equal((true, 48, 3, 2), (view.Enabled, view.IntervalHours, view.RunAtHour, view.Version));
+        Assert.Equal((48, 3, 1), (_store.Row.IntervalHours, _store.Row.RunAtHour, _store.Saves));
     }
 
     [Trait("Type", "B")]
     [Theory]
-    [InlineData(0.04, false)]
-    [InlineData(0.05, true)]
-    [InlineData(0.95, true)]
-    [InlineData(0.96, false)]
-    public async Task ThresholdStaysBetweenFiveAndNinetyFivePercent(double threshold, bool accepted)
+    [InlineData(0, 0, false)]
+    [InlineData(1, 0, true)]
+    [InlineData(168, 23, true)]
+    [InlineData(169, 23, false)]
+    [InlineData(24, 24, false)]
+    public async Task ScheduleStaysWithinAWeekAndADay(int intervalHours, int runAtHour, bool accepted)
     {
-        if (accepted) Assert.Equal(threshold, (await Update(threshold)).Threshold);
-        else await Expect.Failure(() => Update(threshold), 400, "INVALID_ENGAGEMENT_THRESHOLD");
+        if (accepted) Assert.Equal(intervalHours, (await Update(intervalHours, runAtHour)).IntervalHours);
+        else await Expect.Failure(() => Update(intervalHours, runAtHour), 400, "INVALID_SCHEDULE");
 
         Assert.Equal(accepted ? 1 : 0, _store.Saves);
     }
@@ -56,16 +46,16 @@ public sealed class UpdateEngagementScheduleCommandHandlerTests
     [Fact]
     public async Task ChangeBasedOnAnOldVersionIsRejected()
     {
-        await Expect.Failure(() => Update(0.3, version: 0), 409, "SCHEDULE_VERSION_CONFLICT");
+        await Expect.Failure(() => Update(version: 0), 409, "SCHEDULE_VERSION_CONFLICT");
 
-        Assert.Equal((null, 0), (_store.Row.Threshold, _store.Saves));
+        Assert.Equal((24, 0), (_store.Row.IntervalHours, _store.Saves));
     }
 
     [Trait("Type", "A")]
     [Fact]
-    public async Task AssociationAdministratorCannotChangeThePlatformThreshold()
+    public async Task AssociationAdministratorCannotChangeThePlatformSchedule()
     {
-        await Expect.Failure(() => Update(0.3, actor: new TestActor()), 403, "FORBIDDEN");
+        await Expect.Failure(() => Update(actor: new TestActor()), 403, "FORBIDDEN");
 
         Assert.Equal(0, _store.Saves);
     }

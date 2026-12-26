@@ -22,8 +22,8 @@ class TestGetEngagementModelQueryHandler:
 
         assert view.source == "SYNTHETIC" and view.synthetic
         assert view.parameters["input_rows"] == 10_000 and view.training_rows <= 10_000
-        assert any(point["threshold"] == view.threshold for point in view.threshold_curve)
-        assert "model_artifact" not in view.model_dump()
+        assert any(point["threshold"] == view.threshold for point in trained_model.current().threshold_curve)
+        assert not {"model_artifact", "threshold_curve"} & view.model_dump().keys()
 
     @pytest.mark.parametrize("content", [None, "", "{}"])
     async def test_missing_or_damaged_file_is_unavailable(self, monkeypatch, tmp_path, content):

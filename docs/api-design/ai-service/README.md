@@ -54,7 +54,7 @@ Với /internal/ai, luôn gửi X-Correlation-Id hợp lệ. Gửi Content-Type 
 5. Company tạo conversation, sau đó gửi assistant/answer với tenant, actor, conversation và document_selection_ids. Cũng có thể hỏi không lưu hội thoại bằng cách bỏ conversation_id. Nếu muốn hiển thị dần lời đáp, dùng assistant/answer/stream: đọc progress/delta và kết thúc bằng done hoặc error.
 6. Luồng B2B đồng bộ match-candidates, gửi recommendations cho bài NEED, rồi dùng recommendation_run_id/recommendation_result_id để yêu cầu explain. Tránh tái sử dụng Idempotency-Key cho nội dung mới.
 7. Insights gửi bộ đếm sang engagement/classify; model huấn luyện trả nhóm, xác suất và lý do. Khi cần lời nhận xét hỗ trợ bằng tiếng Việt, gọi engagement/analyze với snapshot; phân biệt lời tư vấn của chat model với kết quả phân loại đã huấn luyện.
-8. Dùng admin statistics/tenants usage để theo dõi; xem model phân loại qua engagement-model. Model là file đi kèm ứng dụng; ngưỡng chung do SA đặt ở Insights.
+8. Dùng admin statistics/tenants usage để theo dõi; xem model phân loại qua engagement-model. Model và ngưỡng gắn cờ nằm trong file đi kèm ứng dụng.
 
 Các API nội bộ trong tài liệu dành cho backend tích hợp và vận hành. Khi thử trực tiếp bằng curl/Swagger, cần token của service gọi, ID có thật và dữ liệu đã được đồng bộ. JSON minh họa không tạo tenant/gói/hội viên thực tế.
 

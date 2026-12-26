@@ -1303,13 +1303,6 @@ Không có body.
   "source": "SYNTHETIC",
   "synthetic": true,
   "threshold": 0.5,
-  "threshold_curve": [
-    {
-      "threshold": 0.5,
-      "precision": 0.75,
-      "recall": 0.66
-    }
-  ],
   "metrics": {
     "test": {
       "auc": 0.8,
@@ -1338,8 +1331,7 @@ Không có body.
 | `model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
 | `source` | Nguồn chính sách hoặc nguồn dữ liệu huấn luyện | `string` | Bắt buộc | Xem Validation | `"SYNTHETIC"` |
 | `synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
-| `threshold` | Ngưỡng do huấn luyện đề xuất | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `threshold_curve` | Các điểm so sánh ngưỡng | `array<object>` | Bắt buộc | Xem Validation | `[{"threshold": 0.5, "precision": 0.75, "recall": 0.66}]` |
+| `threshold` | Ngưỡng gắn cờ do huấn luyện chọn | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `metrics` | Kết quả đánh giá của model | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `parameters` | Các tham số huấn luyện | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
