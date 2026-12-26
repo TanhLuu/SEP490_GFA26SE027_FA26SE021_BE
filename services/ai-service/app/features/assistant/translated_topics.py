@@ -7,9 +7,11 @@ topic that means nothing in the document for certain is left to the reader.
 """
 from dataclasses import dataclass
 from itertools import product
+import json
 import re
 import unicodedata
 
+from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import fold
 from app.features.assistant.document_evidence import EvidenceQuote
 from app.features.assistant.document_lists import _lists, _quotes
@@ -17,10 +19,15 @@ from app.features.assistant.document_sections import section_text
 from app.features.assistant.grounded_reader import _compared, other_documents
 from app.features.assistant.numbered_sections import (
     _outline, _path, _Section, _written, caption, document_reference, inner_sections, scoped_hits)
+from app.features.assistant.question_reasoning import FieldsValidator, TOPIC_EXAMPLES, TOPIC_PROMPT
 from app.features.execution.embeddings import cosine
 from app.features.execution.output_validation import evidence_numbers
+from app.features.execution.schemas import ExecutionRequest, Message
 
-_SURE, _AHEAD = .68, .03  # Meaning alone: how alike, and how far ahead of the next one.
+_SURE, _AHEAD = .68, .05  # Meaning alone: how alike, and how far ahead of the next one.
+_NEAR, _WELL_AHEAD = .65, .14  # "Chi tiết về tài xế giao hàng": less alike, with nothing else near it.
+_BOTH_SURE = .67  # The topic and its translation together: what the document has is above, what it does not have below.
+_ENGLISH_SCHEMA = {'type': 'object', 'properties': {'text': {'type': 'string', 'pattern': "^[A-Za-z][A-Za-z0-9' -]{1,59}$"}}, 'required': ['text'], 'additionalProperties': False}
 _LIKELY = .57  # Enough when there is only one thing it can be.
 _MAX_NAMES = 90
 
@@ -32,15 +39,33 @@ def _plain(text):
 
 def _around(words):
     """What may stand on either side of a topic, for a question typed with accents and for one without."""
-    return {accented: (re.compile(rf'(?:(?:{listed}) )+'), re.compile(rf'(?: (?:{listed}))+$')) for accented in (True, False)
-            for listed in ['|'.join(sorted((word if accented else _plain(word) for word in words.split('|')), key=lambda word: len(re.sub(r'\(.*?\)', '', word)), reverse=True))]}
+    def listed(accented, left_out=()):
+        found = (word if accented else _plain(word) for word in words.split('|') if word not in left_out)
+        return '|'.join(sorted(found, key=lambda word: len(re.sub(r'\(.*?\)', '', word)), reverse=True))
+    # Typed without accents, "loai ve" ends with a "vé" and not with "về".
+    return {accented: (re.compile(rf'(?:(?:{listed(accented)}) )+'), re.compile(rf"(?: (?:{listed(accented, () if accented else ('về',))}))+$")) for accented in (True, False)}
 
 
 _SOFT = ('hãy|xin|vui lòng|làm ơn|giúp|nhờ|bạn|em|anh|chị|trợ lý|cho|tôi|mình|tớ|biết|xem|hỏi|muốn|cần|có thể|thế|vậy|còn|thì|rồi|với|à|ạ|nhé|nha|nhỉ|đi|nữa|hen|giùm|dùm|hộ|lại|trong|theo|ở|ở đây|đấy|này|đó|'
-         'kia|trên|nói|nêu|kể|đọc|viết|ghi|về|của|các|những|một số|một vài|ra|rõ|hơn|thêm|cụ thể|đầy đủ|ngắn gọn|gồm|bao gồm|(?<!hiện )có|như|nào|như thế nào|thế nào|ra sao|là|gì|cái|cái gì|điều|điều gì|được|liệt kê|từng|tất cả|toàn bộ|và|'
+         'kia|trên|nói|nêu|kể|đọc|viết|ghi|về|của|các|những|một số|một vài|ra|rõ|hơn|thêm|cụ thể|đầy đủ|ngắn gọn|gồm|bao gồm|có|như|nào|như thế nào|thế nào|ra sao|là|gì|cái|cái gì|điều|điều gì|được|liệt kê|từng|tất cả|toàn bộ|và|'
          'sao|thông tin gì|thông tin nào|nội dung gì|nội dung nào|hiểu|tìm hiểu|tóm tắt|tổng hợp|khái quát|giải thích|trình bày|thể hiện|đề cập|đưa ra|mục|phần|chương|ok|được sử dụng|đã sử dụng|được dùng|đã dùng|đang dùng')
 _WORDY = _SOFT + '|thông tin|nội dung|chi tiết|tên|danh sách|tài liệu|báo cáo|văn bản|file|giới thiệu|mô tả|số|đồ án|dự án|đề tài'  # May also belong to the name: "thông tin dự án".
 _AROUND, _AROUND_WORDY = _around(_SOFT), _around(_WORDY)
+# Words of two syllables, one of which is asking elsewhere: "điều kiện" is no "kiện", a "phần mềm" no "mềm" and a "vắc xin" asks for nothing.
+_WHOLE_WORDS = (
+    'vắc xin|vac xin|trẻ em|em bé|anh em|chị em|đàn em|tiếng anh|nước anh|bạn hàng|bạn bè|bạn học|người bạn|bạn đọc(?! cho| giúp| hộ| lại| xem| kỹ| tài)|trợ lý (?:giám đốc|pháp lý|kinh doanh|hành chính)|'
+    'hiện có|sẵn có|hạng mục|danh mục|khoản mục|chuyên mục|tiểu mục|đầu mục|mục tiêu|mục đích|thành phần|cổ phần|học phần|khẩu phần|hợp phần|phần mềm|phần cứng|phần thưởng|phần ăn|phần quà|phần trăm|phần việc|phần thi|'
+    'huy chương|niệm chương|hiến chương|văn chương|chương trình|điều khoản|điều kiện|điều lệ|điều dưỡng|điều phối|điều động|điều hòa|điều hoà|điều tra|điều trị|điều hành|điều chỉnh|điều chế|điều tiết|điều ước|điều luật|điều khiển|điều độ|'
+    r'thế chấp|thế mạnh|thế hệ|thế giới|thế kỷ|thế vận hội|lợi thế|tư thế|vị thế|ưu thế|xu thế|thay thế|sao lưu|sao kê|sao chép|sao chụp|sao y|bản sao|ngôi sao|công chứng sao|\d+ sao|'
+    'cần cẩu|cần trục|cho thuê|cho vay|cho mượn|cho phép|cho tặng|đầu ra|lối ra|cửa ra|ra vào|ra mắt|ra quân|lối đi|đường đi|chuyến đi|lượt đi|chiều đi|công văn đi|văn bản đi|đi lại|chuyến về|lượt về|chiều về|vòng về|vé về|về hưu(?! trí)|'
+    'còn lại|trả lại|học lại|thi lại|đổi lại|làm thêm|tăng thêm|cộng thêm|học thêm|thêm giờ|rõ ràng|cấp trên|tầng trên|bên trong|theo dõi|hộ gia đình|hộ kinh doanh|hộ chiếu|hộ lý|hộ khẩu|hộ tịch|hộ nghèo|hộ dân|bảo hộ|căn hộ|nông hộ|chủ hộ|giám hộ|'
+    'nhà ở$|chỗ ở$|nơi ở$|đất ở$|ở trọ|bài viết|chữ viết|thi viết|viết tắt|giọng nói|bài nói|tiếng nói|lời nói|kỹ năng (?:nói|đọc|viết)|phòng đọc|bài đọc|người đọc|đọc hiểu|kể chuyện|'
+    'ghi chép|ghi chú|ghi nợ|ghi hình|ghi âm|ghi danh|bút ghi|bản ghi|lượt xem|người xem|vé xem|câu hỏi|bảng hỏi|phiếu hỏi|hỏi đáp(?! án| số)|giúp việc|giúp đỡ|mong muốn|hiểu biết|bàn là(?! gì| ai| bao)|giặt là(?! gì| ai| bao)|bài trình bày|cách trình bày|'
+    # Those in front of or behind a word that is a condition elsewhere.
+    'người dùng|đồ dùng|dùng thử|tiêu dùng|tín dụng|xây dựng|nội dung|dung lượng|dung dịch|dung tích|dụng cụ|áp dụng|công dụng|tác dụng|(?:quyền|mục đích|hình thức|hướng dẫn|phí|điều khoản|thời gian|thời hạn|quy định) sử dụng|không gian|không khí|hàng không|trên không|'
+    'trả trước|trả sau|sau đại học|sau bán hàng|sau sinh|trước sinh|cửa trước|cửa sau|bằng cấp|bằng khen|bằng lái|bằng sáng chế|bằng chứng|văn bằng|bên phải|phải thu|phải trả|hợp nhất|để xe|nước ngoài|ngoài trời|ngoài giờ|bên ngoài|'
+    'sĩ số|mã số|chỉ số|hệ số|tỷ số|tỉ số|dân số|doanh số|con số|thông số|tần số|biển số|điểm số|tỷ lệ|số lượng|số liệu|số hiệu|số dư|số tiền|số điện thoại|số tài khoản|chữ số|nha khoa|nha sĩ|hen suyễn|bệnh hen|khấu trừ|giảm trừ|loại trừ|cây giống|con giống|hạt giống|giống cây|giống lúa')
+_WHOLE_WORD = {accented: re.compile(rf'(?<!\w)(?:{words})(?!\w)') for accented, words in ((True, _WHOLE_WORDS), (False, _plain(_WHOLE_WORDS)))}
 _NUMBERS = dict(một=1, hai=2, ba=3, bốn=4, năm=5, sáu=6, bảy=7, tám=8, chín=9, mười=10)
 _NUMBER = rf"(?:\d{{1,3}}(?:[.,]?\d{{3}})*|{'|'.join(_NUMBERS)})"
 # How a test, a delivery or an application ended: the words of a question, and the column of a table that counts it.
@@ -57,9 +82,9 @@ _PATTERNS = {name: {True: re.compile(pattern), False: re.compile(_plain(pattern)
     LISTED=rf'(?P<before>(?:.*?\b)??)(?:(?:liệt kê|kể tên|kể ra|kể|nêu tên|danh sách|tất cả|toàn bộ|từng|các|những) (?:các |những )?|(?:nêu|nêu ra|gồm|bao gồm|có|đưa ra|trình bày) (?={_NUMBER} ))(?:(?P<count>{_NUMBER}) )?(?P<topic>.+)',
     SHOWN=r'\b(?:nội dung|chi tiết|thông tin|tóm tắt|tổng hợp|khái quát|giải thích|trình bày|mô tả|giới thiệu|nói|nêu|viết|ghi|xem|đọc|gồm|có gì|có những gì|phần|mục|thế nào|như nào|ra sao|biết|hiểu)\b').items()}
 # Words that make a question about more than the topic: who, when, why, a comparison, a verb of its own.
-_MORE = ('ai|nào|gì|bao nhiêu|khi nào|khi|đâu|vì sao|tại sao|sao|nếu|không|chưa|là|(?<!thiết )bị|phải|vì|hay|hoặc|để|bằng|khác|giống|hơn|so sánh|so với|trước|sau|ngoài(?! phạm vi)|(?<!loại )trừ|mỗi|sử dụng|dùng|nhất|nên|phụ trách')
+_MORE = ('ai|nào|gì|bao nhiêu|khi nào|khi|đâu|vì sao|tại sao|sao|nếu|không|chưa|là|(?<!thiết )bị|phải|vì|hay|hoặc|để|bằng|khác|giống|hơn|so sánh|so với|trước|sau|ngoài(?! phạm vi)|(?<!loại )trừ|mỗi|từng|sử dụng|dùng|nhất|nên|phụ trách')
 _CONDITION = {True: re.compile(rf'(?<!\w)(?:{_MORE})(?!\w)'),
-              False: re.compile(r'\b(?:nao|gi|bao nhieu|khi nao|vi sao|tai sao|neu|khong|la|(?<!thiet )bi|hoac|khac|giong|hon|so sanh|so voi|truoc|ngoai(?! pham vi)|su dung|dung|nhat|phu trach)\b')}
+              False: re.compile(r'\b(?:nao|gi|bao nhieu|khi nao|vi sao|tai sao|neu|khong|la|(?<!thiet )bi|hoac|khac|giong|hon|so sanh|so voi|truoc|ngoai(?! pham vi)|tung|su dung|dung|nhat|phu trach)\b')}
 # "Mục đích của các loại kiểm thử": the part about the thing says what it is for.
 _ABOUT = {True: re.compile(r'(?:tác dụng|công dụng|mục đích|ý nghĩa|vai trò|lợi ích|đặc điểm|nhiệm vụ) (?:của |trong )?(?:các |những |từng |mỗi )?(.+)')}
 _ABOUT[False] = re.compile(_plain(_ABOUT[True].pattern))
@@ -71,6 +96,7 @@ _ENDS[False] = re.compile(_plain(_ENDS[True].pattern))
 _VALUE = {True: re.compile(r'^(?:tên|mã|mã số|số|ngày|giờ|năm|địa chỉ|email|giá|phí|lệ phí) .*(?:là gì|nào|bao giờ)$|^(?!.*(?<!\w)(?:các|những|gồm) ).*(?<!thế )(?<!như )nào$')}
 _VALUE[False] = re.compile(_plain(_VALUE[True].pattern))
 _AMOUNT = {True: re.compile(r'(?:tổng )?số (?!tiền)'), False: re.compile(r'(?:tong )?so (?!tien)')}
+_EXPLAIN = re.compile(r'\b(?:chi tiết|chi tiet|giải thích|giai thich|mô tả|mo ta|nói rõ|noi ro|cụ thể|cu the)\b')
 _INSIDE = {True: re.compile(r' (?:trong|của|ở|thuộc|nằm trong) '), False: re.compile(r' (?:trong|cua|o|thuoc|nam trong) ')}
 
 
@@ -83,30 +109,48 @@ class Asked:
     state: str = ''  # "failed" for "bao nhiêu ca bị lỗi".
 
 
-def asked_for(question, hits, states=True):
-    """(what is asked for, the hits of the documents it names); None when the question asks for something else."""
-    words = re.findall(r'\d+(?:[.,/]\d+)*|[^\W_]+', unicodedata.normalize('NFC', question).casefold())
-    hits, rest = scoped_hits(question, hits, document_reference(section_text(question)))
-    left, kept = rest.split(), []
-    for word in words:
-        if left and left[0] == fold(word):
-            kept.append(word)
-            left = left[1:]
-    accented = any(not word.isascii() for word in words)
-    text = ' '.join(words if left else kept)
+class Wording:
+    """The words of a question without the name of its document, typed with accents or without."""
 
-    def trimmed(part, around=_AROUND_WORDY):
-        before, after = around[accented]
-        part = part.strip()
+    def __init__(self, question, hits):
+        words = re.findall(r'\d+(?:[.,/]\d+)*|[^\W_]+', unicodedata.normalize('NFC', question).casefold())
+        self.hits, rest = scoped_hits(question, hits, document_reference(section_text(question)))
+        left, kept = rest.split(), []
+        for word in words:
+            if left and left[0] == fold(word):
+                kept.append(word)
+                left = left[1:]
+        self.accented = any(not word.isascii() for word in words)
+        self.text = ' '.join(words if left else kept)
+
+    def joined(self, part):
+        """Words of two syllables written as one, so that neither of them is taken for a word of its own."""
+        return _WHOLE_WORD[self.accented].sub(lambda match: match[0].replace(' ', '_'), part)
+
+    def bare(self):
+        """The question without the words that only address the assistant."""
+        return _ENDS[self.accented].sub('', self.joined(self.text)).replace('_', ' ')
+
+    def trimmed(self, part, around=_AROUND_WORDY):
+        before, after = around[self.accented]
+        part = self.joined(part.strip())
         part = part[before.match(part + ' ').end():] if before.match(part + ' ') else part
-        return after.sub('', ' ' + part).strip()
+        return after.sub('', ' ' + part).strip().replace('_', ' ')
 
-    def topics(part):
-        short = trimmed(part)
+    def topics(self, part):
+        """The readings of a topic, the most likely one first; none when it says more than a topic."""
+        short = self.trimmed(part)
         if not short:
             return ()
-        found = [_FILLER[accented].sub(' ', one) for one in (trimmed(part, _AROUND), short) if len(one.split()) <= 8 and not _CONDITION[accented].search(one)]
+        found = [_FILLER[self.accented].sub(' ', one) for one in (self.trimmed(part, _AROUND), short)
+                 if len(one.split()) <= 8 and not _CONDITION[self.accented].search(self.joined(one))]
         return tuple(dict.fromkeys(found))
+
+
+def asked_for(question, hits, states=True):
+    """(what is asked for, the hits of the documents it names); None when the question asks for something else."""
+    wording = Wording(question, hits)
+    hits, accented, text, trimmed, topics = wording.hits, wording.accented, wording.text, wording.trimmed, wording.topics
 
     def matched(name, part=text):
         return _PATTERNS[name][accented].fullmatch(part)
@@ -114,7 +158,7 @@ def asked_for(question, hits, states=True):
     def number(match):
         count = match['count']
         return count and (int(re.sub(r'[.,]', '', count)) if count[0].isdigit() else {name if accented else _plain(name): value for name, value in _NUMBERS.items()}[count])
-    bare = _ENDS[accented].sub('', text)
+    bare = wording.bare()
     if (figure := matched('FIGURE', bare)) and (len(figure['topic']) > 2 or not figure['topic'].isdigit()):
         return Asked('FIGURE', (figure['topic'],)), hits
     for name in ('BLAMED', 'CLAIMED'):
@@ -218,11 +262,34 @@ def _same(topic, name, whole, terms, title=frozenset()):
     return said != frozenset() and said in _bags(name, whole, terms)
 
 
-async def _meant(grounded, command, topics, names, known=False, title='', complete=False):
+def known_elsewhere(topic, meanings, whole, terms):
+    """The dictionaries know the topic by another name than one with these meanings: "công cụ" are "Tools" and no "Technique"."""
+    said = _bag(topic)
+    return bool(meanings) and said not in meanings and (any(said in known for known in whole.values()) or any(said == _bag(meaning) for known in terms.values() for meaning in known))
+
+
+async def in_english(grounded, command, phrase):
+    """What the phrase of a question is called in English, '' when the model has no usable word for it."""
+    request = ExecutionRequest(tenant_id=command.tenant_id, correlation_id=command.correlation_id, capability=TOPIC_PROMPT.key, requested_max_output_tokens=40,
+        messages=(Message(role='system', content=TOPIC_PROMPT.instruction),
+                  *(Message(role=role, content=text) for said, told in TOPIC_EXAMPLES for role, text in (('user', said), ('assistant', json.dumps(dict(text=told))))),
+                  Message(role='user', content=phrase)))
+    try:
+        told = await grounded.execution.execute(request, prompt=TOPIC_PROMPT, response_schema=_ENGLISH_SCHEMA, validator=FieldsValidator(('text',)), repair_invalid_output=False)
+    except ExecutionError as error:
+        if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
+            raise
+        return ''
+    return json.loads(told.content)['text'].strip()
+
+
+async def _meant(grounded, command, topics, names, known=False, title='', complete=False, near=False, spare=0):
     """The names that say in another language what a topic says: [] unless one meaning is clearly ahead of all others.
 
     known: only what the topic says word for word or by the dictionaries.
     complete: no name that leaves a word of the topic out. "Test Cases" are not the "ca kiểm thử hệ thống".
+    spare: as many words of the topic may stay open with it: "đội" where the dictionaries call a "team" a "nhóm".
+    near: the question names one thing and nothing else, so a name far ahead of the others will do.
     """
     groups, (whole, terms) = {}, _meanings()
     for name in names:
@@ -245,13 +312,18 @@ async def _meant(grounded, command, topics, names, known=False, title='', comple
     for said, topic in zip(topics, vectors):
         scores = sorted(((cosine(topic, vector), index) for index, vector in enumerate(vectors[len(topics):])), reverse=True)
         ahead = scores[0][0] - (scores[1][0] if len(scores) > 1 else 0)
-        if scores[0][0] >= _SURE and ahead >= _AHEAD:
-            group = list(groups.values())[scores[0][1]]
+        group = list(groups.values())[scores[0][1]]
+        if scores[0][0] >= _SURE and ahead >= _AHEAD or near and scores[0][0] >= _NEAR and ahead >= _WELL_AHEAD and not known_elsewhere(said, _bags(group[0], whole, terms), whole, terms):
             left = _spoken(said, whole, terms) - about - frozenset().union(*_bags(group[0], whole, terms))
             # A word in many names, as "kiểm thử" in a test report, tells none of them apart.
-            if complete and left and _bags(group[0], whole, terms) and sum(left <= name for name in glossed) < 3:
+            if complete and len(left) > spare and _bags(group[0], whole, terms) and sum(left <= name for name in glossed) < 3:
                 continue
             return group
+    if near and (english := await in_english(grounded, command, topics[0])) and (told := await _compared(grounded, command, [english])):
+        # "Thẻ người lớn" is as near to the "School card" as to the "Adult card", an "adult card" is not.
+        scores = sorted((((cosine(vectors[0], vector) + cosine(told[0], vector)) / 2, index) for index, vector in enumerate(vectors[len(topics):])), reverse=True)
+        if scores[0][0] >= _BOTH_SURE and (len(scores) < 2 or scores[0][0] - scores[1][0] >= _AHEAD):
+            return list(groups.values())[scores[0][1]]
     return []
 
 
@@ -388,7 +460,7 @@ def _views(hits, parts, counted):
             for upper, lower in groups.items():
                 add(upper, 2, part, [(rows[0][0], rows[0][0] + len(rows[0][1]), one) for one in lower if one])
     for one in _lists(hits):
-        if one.kind in ('row', 'heading') or one.text is None:
+        if one.kind in ('row', 'heading', 'named') or one.text is None:
             continue
         part = _Part(_Section(one.hits[0].title or '', one.above[-1] if one.above else one.hits[0].title or '', one.above[:-1], one.hits, len(one.above)), one.text)
         items = [(item.start, item.end, f'{item.code}: {item.text}' if item.code else item.text) for item in one.items]
@@ -663,7 +735,7 @@ async def topic_answer(grounded, command, question, hits):
     if rows:
         return Found(rows=tuple(rows))
     # Asked for a list there is none of, a part that is only about something alike is no answer.
-    found = [part for name in await _meant(grounded, command, asked.topics, list(headed), asked.kind == 'LIST', title) for part in headed[name]]
+    found = [part for name in await _meant(grounded, command, asked.topics, list(headed), asked.kind == 'LIST', title, near=asked.kind == 'SHOW' and bool(_EXPLAIN.search(question.casefold()))) for part in headed[name]]
     # "Chức vụ của Minh Khoa Lê" asks about a person, not for the "Contacts" the name stands in.
     found = [part for part in found if all(name in part.section.label for name in _PROPER.findall(question))]
     found = [part for part in found if not any(other is not part and part.section.above[:len(other.section.above) + 1] == (*other.section.above, other.section.label) for other in found)]

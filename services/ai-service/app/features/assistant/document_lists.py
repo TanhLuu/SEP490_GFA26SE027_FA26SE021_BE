@@ -38,6 +38,7 @@ _CONCEPTS = {name: re.compile(rf'\b(?:{words})\b') for name, words in dict(
 _PROS, _CONS = 'uu diem|diem manh|mat manh|pros|advantages?|strengths?', 'nhuoc diem|diem yeu|mat yeu|cons|disadvantages?|weakness(?:es)?'
 
 _WANTS = re.compile(r'\b(?:liet ke|danh sach|ke(?: ten| ra| het)?|neu|trinh bay|dua ra|chi ra|tat ca|toan bo|day du|tung|lan luot|bao gom|gom|(?:co|nhung|cac|may|moi)\b.*\b(?:nao|gi)|nhung|cac|list|bao nhieu|may|la gi|lam duoc|duoc lam)\b')
+_NAMES = re.compile(r'\b(?:liet ke|ke(?: ten| ra)?|danh sach|ten|list|(?:nhung|cac) .*\b(?:nao|gi))\b')  # What they are called, not what is said about each.
 _COUNTS = re.compile(r'\b(?:(?:co |gom |tong cong |tong )*(?:bao nhieu|may)(?= \w)|so luong|tong so|dem(?: so)?|(?:sua|thay doi|cap nhat|chinh sua)(?: doi)? (?:may|bao nhieu) lan)\b')
 _ASKING = frozenset(
     'liet ke danh sach loai neu ten ra het trinh bay dua chi tat ca toan bo day du tung lan luot bao gom nhung cac may nao gi la list nhieu so luong tong cong dem '
@@ -80,20 +81,38 @@ def _mark(line):
     return None, None
 
 
+def _openings(lines):
+    """{line: name} of the short lines that each open a list of their own: "Hạng Đồng" and "Hạng Bạc" above their points."""
+    written = [(index, line.strip()) for index, line in enumerate(lines) if line.strip()]
+    marked, found = [_mark(line)[0] for _, line in written], {}
+    for at, (index, line) in enumerate(written):
+        below = next((count for count, mark in enumerate(marked[at + 1:]) if not mark), len(written) - at - 1)
+        if not marked[at] and below > 1 and marked[at + 1] != 'row' and ' | ' not in line and len(line.split()) <= 8 and line[0].isupper() and line[-1] not in '.;,!?':
+            found[index] = line
+    first = next((index for (index, _), mark in zip(written, marked) if mark), -1)
+    return found if len(found) > 1 and min(found) < first else {}
+
+
 def _lists_of(section, path):
     """The lists written in one section, below its heading; sub-headings end a list."""
     text = _written(section)
-    found, items, kind, lead, before, position = [], [], None, '', '', 0
+    found, items, kind, lead, before, position, named = [], [], None, '', '', 0, []
 
     def close():
         if len(items) > 1:
             found.append(_List(kind, tuple(filter(None, (lead if set(section_text(lead).split()) - _ASKING - _BESIDES - _BELOW else '', caption(path[-1]) if path else ''))), tuple(items), text, path, section.hits))
     lines = text.value.splitlines(keepends=True)
+    openings = _openings(lines)
     for index, line in enumerate(lines):
         written = line.strip()
         begin = position + line.find(written)
         position += len(line)
         if not written:
+            continue
+        if index in openings:
+            close()
+            items, kind, before = [], None, written
+            named.append((begin, written))
             continue
         found_kind, match = _mark(written)
         code = match['code'].upper() if found_kind == 'code' else ''
@@ -106,7 +125,7 @@ def _lists_of(section, path):
             items[-1] = _Item(last.start, begin + len(written), f'{last.text}\n  {written}', last.code)
         elif found_kind:
             close()
-            items, kind, lead = [_Item(begin, begin + len(written), written[match.end():], code)], found_kind, before if before.endswith(':') else ''
+            items, kind, lead = [_Item(begin, begin + len(written), written[match.end():], code)], found_kind, before if before.endswith(':') or named and before == named[-1][1] else ''
         elif items and kind != 'row' and (written[0].islower() or not written.endswith(':') and _goes_on(items[-1], kind, lines[index + 1:], text.value)):
             last = items[-1]
             items[-1] = _Item(last.start, begin + len(written), f"{last.text}{' ' if written[0].islower() else chr(10) + '  '}{written}", last.code)
@@ -115,6 +134,9 @@ def _lists_of(section, path):
             items, kind = [], None
         before = written
     close()
+    if named:  # The names are a list as well: "có mấy hạng hội viên".
+        ends = [max((item.end for one in found for item in one.items if begin < item.start < following), default=begin + len(name)) for (begin, name), (following, _) in zip(named, [*named[1:], (len(text.value) + 1, '')])]
+        found.append(_List('named', (caption(path[-1]),) if path else (), tuple(_Item(begin, end, name.rstrip(': ')) for (begin, name), end in zip(named, ends)), text, path, section.hits))
     return found
 
 
@@ -341,7 +363,7 @@ def list_sections(hits, question):
         if names and not all(re.search(rf'\b{names[0]}\b', title, re.I) for title in one.titles[:1]):
             items = tuple(item for item in items if re.search(rf'\b{names[0]}\b', item.text))
         if items:
-            sections.append(_shown(one, items, counting and not names, names[0] if len(items) < len(one.items) else ''))
+            sections.append(_shown(one, items, counting and not names, names[0] if len(items) < len(one.items) else '', counting or _NAMES.search(text)))
     if len(sections) != len(best):
         return None
     return sections[:4] or None
@@ -396,7 +418,7 @@ def _doing(lists, name, topic, text):
         return None
     documents = {}
     for one in lists:
-        if one.kind in ('row', 'heading'):
+        if one.kind in ('row', 'heading', 'named'):
             continue
         for item in one.items:
             if said := _clauses(item, name):
@@ -421,15 +443,20 @@ def _first(text):
     return re.split(r'(?<=[a-zà-ỹ0-9)])[.;](?:\s|$)|\n', text, maxsplit=1)[0].rstrip('.;') + '.'
 
 
-def _shown(one, items, counting, name):
+def _shown(one, items, counting, name, names=True):
     headed = len(one.titles) == 1 and one.above
     where = f"{'Mục ' if headed else ''}“{_tidy(one.above[-1] if headed else one.titles[0]).rstrip(':')}”"
     codes = f' ({items[0].code} đến {items[-1].code})' if items[0].code else ''
-    unit = 'dòng' if one.kind == 'row' else 'mục' if one.kind == 'heading' else 'ý'
+    unit = 'dòng' if one.kind == 'row' else 'mục' if one.kind in ('heading', 'named') else 'ý'
     count = f"{where} có {len(items)} {unit}{f' nhắc tới {name}' if name else codes}"
     proof = [EvidenceQuote(hit, _path(hit)[len(one.above)]) for hit in one.hits] if one.kind == 'heading' else (
         [quote for item in items for quote in _quotes(one.text, item.start, item.end)] if len(items) < 12 or name
         else _quotes(one.text, items[0].start, items[-1].end))[:_MAX_QUOTES]
+    if one.kind == 'named':
+        # "Nêu quyền và nghĩa vụ" wants what stands below the two names.
+        below = [one.text.value[item.start:item.end].strip() for item in items]
+        whole = not names and sum(map(len, below)) <= _MAX_CHARS
+        return one.hits[0], f'{count}:\n' + '\n'.join(below if whole else (_line(item, item.text) for item in items)), proof
     short = [_first(item.text) for item in items]
     if counting and sum(map(len, short)) > 900:
         return one.hits[0], count + '.', proof

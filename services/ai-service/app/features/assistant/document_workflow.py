@@ -32,6 +32,7 @@ from app.features.assistant.grounded_reader import read_answer
 from app.features.assistant.document_outline import code_sections, model_sections, name_sections, outline_sections
 from app.features.assistant.numbered_sections import OUTLINED, read_numbered_sections
 from app.features.assistant.document_lists import list_sections
+from app.features.assistant.each_item import counted_things, each_answer, left_out, only_names
 from app.features.assistant.people_roster import groundless_person, owner_sections, roster_sections
 from app.features.assistant.person_details import detail_sections
 from app.features.assistant.role_evidence import another_post, right_posts, role_sections
@@ -294,8 +295,18 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         listed = listed or await people_listed(grounded, command, wording, hits, detail_sections)
     if not listed and not summary and not topic_question:
         listed = await people_listed(grounded, command, question, hits)
+    # "Nêu chi tiết từng loại vé", "mục tiêu của từng loại kiểm thử": every thing of a list with what is said about it.
+    for wording in dict.fromkeys((*(queries[:1] if topic_question and queries else ()), question)) if not listed and not summary else ():
+        if each := await each_answer(grounded, command, wording, hits):
+            listed = await people_listed(grounded, command, wording, hits, lambda *_: [row[:3] for row in each])
+            for section, row in zip(listed[0], each):
+                section['about'] = row[3]
+            listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+            break
     if not listed and not summary:
         listed = await people_listed(grounded, command, question, hits, list_sections)
+        if listed and len(listed[0]) == 1 and only_names(question, hits, listed[0][0]['text']) and (whole := await left_out(grounded, command, question, hits, '')):
+            listed = await people_listed(grounded, command, question, hits, lambda *_: [row[:3] for row in whole])  # The machines do not say what they are for.
         if listed:
             listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
         listed = listed or await people_listed(grounded, command, question, hits, scattered_sections)
@@ -311,6 +322,9 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         else:
             listed = await people_listed(grounded, command, question, hits, lambda *_: found.rows)
             listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+    if not found and not listed and not summary and (counted := await counted_things(grounded, command, queries[0] if topic_question and queries else question, hits)):
+        listed = await people_listed(grounded, command, question, hits, lambda *_: counted)
+        listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
     if not listed and roster_request(question):
         return None
     asked = question
@@ -319,14 +333,18 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         asked = f'{question}\n(Đang hỏi tiếp về: {queries[0]})'
     found = listed or await read_answer(grounded, command, asked, hits, whole=about_each,
         separate=selected and len(command.association_document_ids or ()) <= settings.document_read_max_citations)
+    if found and not listed and not topic_question and (any(
+            check(hits, question, ' '.join(section['text'] for section in found[0])) for check in (another_post, groundless_person))
+            or len(found[0]) == 1 and unfounded(hits, question, found[0][0]['text'], found[1])):
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
+    if not listed and not summary and (whole := await left_out(grounded, command, queries[0] if topic_question and queries else question, hits,
+                                                               ' '.join(section['text'] for section in found[0]) if found else '')):
+        # "Trưởng khu của từng khu" answered for one of three: the text of all of them says it.
+        listed = await people_listed(grounded, command, question, hits, lambda *_: [row[:3] for row in whole])
+        found = listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
     if found is None:
         return None
-    if not listed and not topic_question and any(
-            check(hits, question, ' '.join(section['text'] for section in found[0])) for check in (another_post, groundless_person)):
-        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     sections, quotes, passages, calls, usage = found
-    if not listed and len(sections) == 1 and not topic_question and unfounded(hits, question, sections[0]['text'], quotes):
-        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     for section in sections if not listed else ():
         section['text'] = right_posts(hits, section['text'])
     if len(sections) > 1:

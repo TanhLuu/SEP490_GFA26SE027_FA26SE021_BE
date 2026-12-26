@@ -7,6 +7,7 @@ import re
 
 from app.features.assistant.assistant_policy import document_history
 from app.features.assistant.document_lists import list_followup
+from app.features.assistant.each_item import each_followup
 from app.features.assistant.people_roster import _GUIDE, _LISTING, _MEMBER, _ONE, _PEOPLE, _SEVERAL, _TEAM, _TOGETHER, _WHO, _table
 from app.features.assistant.person_details import _REACHING, _asked_fields, _asked_names, _named, _tokens, folded_words, meant_fields
 from app.features.assistant.question_followup import question_followup
@@ -118,4 +119,4 @@ async def people_followup(grounded, request, message, history):
     hits = await document_hits(grounded.execution.database, base)
     turns = [(user.content, assistant.content) for assistant, user in zip(history[::2], history[1::2])]
     earlier = [asked for asked, _ in turns]
-    return completed(hits, message, turns) or list_followup(hits, message, earlier) or question_followup(hits, message, earlier)
+    return completed(hits, message, turns) or each_followup(hits, message, earlier) or list_followup(hits, message, earlier) or question_followup(hits, message, earlier)

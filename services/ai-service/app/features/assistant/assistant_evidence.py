@@ -86,8 +86,10 @@ def needs_previous_context(message, *, same_subject_only=False):
         or any(' '.join(folded_words(value)) in context_text for value in _REFERENCE_PHRASES)
         or (not has_accents(context_message) and bool(re.search(
             r'\b(?:goi|hang|muc|phan|chuong trinh|su kien|ho so|tai lieu|van ban) (?:do|nay|kia|ay|day)\b', context_text)))
+        # "Nói rõ hơn từng vị trí" says of what.
         or any(value in context_text for value in ('biet them','noi ro hon','chi tiet hon','lan truoc',
-            'tell me more','more details','please elaborate'))
+            'tell me more','more details','please elaborate')) and not re.search(
+            r'\b(?:noi ro|chi tiet) hon (?:ve )?(?:tung|moi) (?!(?:cai|loai|muc|y|phan|thu|dang|kieu)(?: (?:mot|do|nay|tren))*$)\w', context_text)
         or bool(re.fullmatch(r'(?:(?:chon|choose) )?(?:(?:tai lieu|so|document|number) )?\d+',context_text))
         or bool(re.fullmatch(r'(?:(?:bang|sang|in|into) )?(?:tieng anh|tieng viet|english|vietnamese)',context_text))
         or bool(re.fullmatch(r'(?:tom tat|giai thich|viet|noi) lai',context_text)))
