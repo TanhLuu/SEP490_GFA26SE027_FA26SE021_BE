@@ -73,4 +73,21 @@ Nguồn vượt ngân sách được báo partial; không cam kết đọc hết
 Các helper đọc một tài liệu/tóm tắt cũ và luồng retrieval trùng lặp đã được gỡ.
 DOCX upload mới giữ hàng bảng cùng nhãn cột; tài liệu cũ cần upload phiên bản mới, không sửa chunk ngầm.
 
-Ngân sách thích ứng: tra cứu tối đa 3 lô, giải thích/tóm tắt một mục tối đa 4 lô, so sánh hoặc tóm tắt toàn tài liệu tối đa 8 lô; vẫn bị chặn bởi trần triển khai. Planner bị cắt/hỏng JSON dùng truy vấn gốc trong allowlist hiện tại; trường hợp này operation có thể quay về tra cứu và phải giữ báo cáo partial, không giả định đã đọc hết.
+Ngân sách thích ứng: tra cứu tối đa 3 lô, giải thích một mục tối đa 4 lô, so sánh tối đa 8 lô; vẫn bị chặn bởi trần triển khai. Planner bị cắt/hỏng JSON dùng truy vấn gốc trong allowlist hiện tại; trường hợp này operation có thể quay về tra cứu và phải giữ báo cáo partial, không giả định đã đọc hết.
+
+## Tóm tắt tài liệu và nguồn trích dẫn — 25/12/2026
+
+Bản tóm tắt gồm ba phần: **Tài liệu này nói về gì?** (2–3 câu), **Các ý chính** (tối đa 8 ý, mỗi ý có tên và 1–3 câu) và
+**Cần lưu ý** (chỉ khi tài liệu có điều cấm, hạn chót, mức phạt).
+
+- Máy chủ chia tài liệu thành các phần đều nhau theo đề mục, nên chương cuối cũng có mặt như chương đầu. Model chỉ đọc từng phần
+  (khoảng 5.000 ký tự) và viết vài câu, mỗi câu kèm số dòng nguồn.
+- Từng câu được đối chiếu với đúng dòng nguồn của nó: con số, tên riêng, người thực hiện, đơn vị thời gian, mức tối thiểu/tối đa, phủ định. Câu sai được viết lại một lần, vẫn sai thì chỉ
+  bỏ câu đó. Điều cấm, bảng và nhật ký do máy chủ ghi bằng lời của tài liệu.
+- 2–5 tài liệu: mỗi tài liệu một khối riêng, ít ý hơn, có nguồn riêng. Câu hỏi nêu tên tài liệu thì chỉ tóm tắt tài liệu đó.
+- Tóm tắt một mục: mục ngắn hiện nguyên văn hoặc bản dịch, mục dài được tóm tắt.
+- Thời gian tối đa 110 giây. Tài liệu quá dài thì đọc phần đầu của từng mục và ghi rõ là chưa bao quát toàn bộ.
+
+Nguồn của câu trả lời thường: mỗi ý trong câu trả lời có dòng chứng minh riêng (tối đa 12 dòng cho một tài liệu), kèm tên mục ở
+dòng đầu (`Mục “…”:`). Các dòng liền nhau được gộp lại, mục con của danh sách đi cùng câu mở đầu danh sách. Hợp đồng với Company
+không đổi: tối đa 32 nguồn, mỗi nguồn tối đa 8 đoạn trả lời; không cần migration hay cập nhật ứng dụng.

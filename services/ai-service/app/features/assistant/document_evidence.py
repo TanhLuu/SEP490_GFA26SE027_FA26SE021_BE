@@ -68,6 +68,56 @@ class EvidenceQuote:
         return source
 
 
+_SECTION_CHARS = 120
+_JOINED_CHARS = 700
+_MAX_SUPPORTS = 8  # Of one source; the back end refuses more.
+
+
+def cited_excerpt(quote):
+    """The quoted lines under the name of the section they stand in, so that a reader can find them in the document."""
+    header, newline, _ = quote.hit.content.partition('\n')
+    title = ' '.join((getattr(quote.hit, 'title', None) or '').split())
+    if not newline or not (header.startswith('[') and header.endswith(']')):
+        return quote.quote
+    path = header[1:-1].split(' › ')
+    if title and path[0] and title.startswith(path[0]):
+        path = path[1:]
+    section = ' › '.join(path[-2:])
+    if not path or not section or len(section) > _SECTION_CHARS or ' | ' in section or '\n' in section or path[-1] in quote.quote.split('\n', 1)[0]:
+        return quote.quote
+    return f'Mục “{section}”:\n{quote.quote}'
+
+
+def _joined(cited):
+    """[(quote, supports)]: lines that follow each other are shown as one, a line inside another only once."""
+    found = []
+    for quote, supports in cited:
+        same = [i for i, (other, _) in enumerate(found) if other.hit.external_document_id == quote.hit.external_document_id]
+        for i in same:
+            other, told = found[i]
+            both = tuple(dict.fromkeys((*told, *supports)))
+            if len(both) > _MAX_SUPPORTS:
+                continue
+            if quote.quote in other.quote or other.quote in quote.quote:
+                found[i] = max(other, quote, key=lambda one: len(one.quote)), both
+                break
+            start = other.hit.content.find(other.quote)
+            after = start + len(other.quote)
+            gap = other.hit.content.find(quote.quote, after) if other.hit.chunk_id == quote.hit.chunk_id and told == supports else -1
+            whole = other.hit.content[start:gap + len(quote.quote)] if start >= 0 and gap >= 0 else ''
+            if whole and not other.hit.content[after:gap].strip() and len(whole) <= _JOINED_CHARS:
+                found[i] = EvidenceQuote(other.hit, whole), told
+                break
+        else:
+            found.append((quote, supports))
+    return found
+
+
+def without_section(excerpt):
+    """The exact text of the document again."""
+    return re.sub(r'\AMục “[^\n]*”:\n', '', excerpt)
+
+
 @dataclass(frozen=True)
 class QuoteSelectionValidator:
     passages: tuple
@@ -250,11 +300,13 @@ def answer_material(value, quotes, *, label_sources=False):
                 text = section['text'].removeprefix('Theo tài liệu: ')
                 section['text'] = f'Nguồn {labels} — {text}'
     content = '\n\n'.join(section['text'] for section in sections)
-    citations = []
+    citations, cited = [], []
     for index, quote in enumerate(quotes, 1):
         supports = tuple(section['text'] for section in sections if index in section['sources'])
         if supports:
-            hit = quote.hit
-            citations.append(ContextCitation(hit.source_type, hit.external_source_id, hit.external_document_id,
-                hit.title, quote.quote, hit.score, hit.source_version, supports))
+            cited.append((quote, supports))
+    for quote, supports in cited if label_sources else _joined(cited):
+        hit = quote.hit
+        citations.append(ContextCitation(hit.source_type, hit.external_source_id, hit.external_document_id,
+            hit.title, cited_excerpt(quote), hit.score, hit.source_version, supports))
     return content, tuple(citations)

@@ -62,7 +62,7 @@ nothing about the subject of the document. Whole-document overviews, numbered se
    contribute here), the lowest or highest figure of a named column.
 4. The model returns only a source number and an answer. The server rejects figures that are not in the passages,
    foreign-language output and answers without the requested contact detail, restores misspelled names, removes
-   "not mentioned" sentences and picks the verbatim lines shown as citations. One repair is allowed.
+   "not mentioned" sentences and picks the verbatim lines shown as citations (see "Sources of an answer"). One repair is allowed.
 5. No answer in the passages means the no-evidence reply at once. The older readers run only when the model
    gives no usable output.
 
@@ -170,6 +170,43 @@ questions after the safeguards; it should not be treated as quality-qualified by
 The single-document evidence check adds one bounded model call per generated answer;
 negative scope decisions can add one more. Retry bounds and existing timeouts stay in force.
 
+## Whole-document summaries (`summary_answer.py`, `document_summary.py`, `summary_outline.py`)
+
+"Tóm tắt tài liệu này", "tài liệu này nói về gì", "tóm tắt Report 1" and "tóm tắt phần Hỗ trợ" get an opening (what the document
+is), its main points (a name and one to three sentences each) and, when there is something, what to watch out for.
+
+- The server, not the model, decides what is covered. `summary_outline.py` puts the lines of the document under their headings
+  and cuts it into at most eight parts of similar size, so the last chapter is as present as the first. Tables of contents,
+  reference lists, page headers and entries that only differ in a number or a name are left out or told as one example with
+  their count. Sentences that only begin alike ("a) Quyết định …" in every article) are all kept.
+- The model reads one part at a time (about 5,000 characters) and writes a few sentences, each with the number of the line it
+  comes from. A sentence with a figure, a name, a person ("người lao động"), a time unit or a limit ("ít nhất") its line does not
+  have, with a turned negation, or that only repeats a heading is asked for once more and then left out alone; the others stay. Bans, short parts, tables and logs are told by the
+  server in the document's own words.
+- The opening tells what a document deals with. When something in it was voted down or rejected, the opening may not say what was
+  decided: it is written from the names of the points, and "đã thống nhất tăng phí" of a rejected proposal is the worst mistake there is.
+- Names of points: the document's own headings (translated when they are English), otherwise one model call per point. Asked for
+  a list of names, a 3B model gives a point the name of its neighbour.
+- Two to five documents share the time and the space: fewer points each, one block with its own sources per document. "Mỗi tài
+  liệu nói về gì" and "trong 3 câu" get only the opening.
+- Time: at most 110 seconds, less when the turn has waited in the queue. A part that does not fit in the time is read from the
+  beginning of every section and the answer says so (partial coverage).
+- A document named in the question ("tóm tắt file Report1", "tóm tắt luật thuế") is the only one summarised. A section that is
+  short enough is shown in full; a longer one is summarised instead of having its headings listed.
+- A summary of a topic ("tóm tắt các biện pháp phòng bệnh") is a question for the general reader.
+- The prompts run under the capability `assistant.understanding`: `execution/service.py` writes with temperature 0 only for that
+  key and `assistant.intent`. Under a key of their own the same document got another, weaker summary every time.
+
+## Sources of an answer (`answer_sources.py`)
+
+- Every idea of an answer gets the line it stands on: ideas are runs of words the answer shares with a line, weighed by how rare
+  they are in the passages. Lines are added while they show something the answer says and the chosen lines do not.
+- Neighbouring lines are shown as one source, an item of a list together with the line that opens the list. A source begins with
+  the section it stands in (`Mục “…”:`) followed by the exact text; `without_section` gives the exact text back for checks.
+- An English line is compared with the Vietnamese answer by meaning (embedding) and by shared names and figures. A name that is in
+  the title says nothing about a line. Two statements joined by "và" are compared apart, and a short item of a list with and without
+  its bullet, so "không lưu ảnh và không gửi hóa đơn" shows both items.
+
 ## Multiple documents
 
 - Reading batches rotate between documents, including when the first document is long.
@@ -177,7 +214,7 @@ negative scope decisions can add one more. Retry bounds and existing timeouts st
   existing configured call limit. Input/output/context limits are not removed.
 - Two passages is a per-document/batch selection limit, not a limit for the entire
   answer. Exact facts duplicated in different documents retain both provenances.
-- For a requested multi-document overview/comparison, the entire short source corpus
+- For a requested multi-document comparison, the entire short source corpus
   is kept when all available chunks fit the citation/context limits and each body is
   at most 700 characters. It is not passed through a lossy relevance selector. The
   synthesis receives every original body; omitted-source drafts fall back to labelled
@@ -187,7 +224,7 @@ negative scope decisions can add one more. Retry bounds and existing timeouts st
 - Source selection and verbatim validation happen once before multi-source synthesis.
   Existing valid reading results are reused. Question-specific direct retrieval chunks
   or invalid-reading fallback chunks require the independent per-document selector;
-  the complete short overview/comparison path retains its entire original evidence.
+  the complete short comparison path retains its entire original evidence.
 - That selector uses the existing read-call setting as its bounded recovery budget;
   it does not retry a whole conversation. Timeout, entitlement and quota errors remain
   errors. A malformed source review may be omitted with partial coverage when other
@@ -233,10 +270,8 @@ prove exhaustive accuracy on an arbitrary number of real documents, OCR or concu
   inside sentences/numbers to satisfy a character limit. An overly long sentence or weak
   incidental keyword match is left to the bounded reader, not presented as proven evidence.
   The original chunk ID/hash remains unchanged and is revalidated before publication.
-- General overviews instead sample eight regions of each document. The first and actual
-  last chunks are prioritized, followed by middle regions; source metadata/IDs are ranked
-  in SQL before fetching bounded original text. Sampling is not a claim to have read every
-  page, and omitted chunks/read batches keep partial coverage visible.
+- Whole-document summaries read every chunk in order; see "Whole-document summaries" for what happens
+  when there is not enough time for all of a long document.
 - A multi-source draft must cover every selected proof, including a second qualifying
   clause from the same document. An explicit empty answer is treated as missing evidence,
   rather than replaced with unrelated raw excerpts.

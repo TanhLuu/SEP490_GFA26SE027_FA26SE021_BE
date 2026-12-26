@@ -13,7 +13,7 @@ from app.features.assistant.assistant_turn import role_question
 from app.features.assistant.reference_evidence import (
     code_evidence, compare_code, field_passages, reference_passages, table_followup)
 from app.features.assistant.document_sections import section_request
-from app.features.assistant.document_reading import named_overview, without_repeated_titles
+from app.features.assistant.document_reading import titled_documents, without_repeated_titles
 from app.features.assistant.multi_document_evidence import literal_part_quote, matches_responsibility, summary_point
 from app.features.assistant.table_evidence import role_followup, table_passages
 from app.features.assistant.policy_evidence import contract_rate_answer, exact_policy_passages, replacement_fee_answer
@@ -271,11 +271,12 @@ def test_review_can_focus_on_prose_next_to_a_table():
     assert tuple(ranked_paragraphs([EvidenceQuote(source, source.content)], 'Vật có nhiệt độ cao truyền nhiệt cho ai?')) == (EvidenceQuote(source, sentence),)
 
 
-def test_named_overview_excludes_partial_topics_and_ambiguous_titles():
-    source = hit('Nội dung')
-    assert named_overview('Tóm tắt tài liệu Sổ kho.', [source])
-    assert not named_overview('Tóm tắt chương cuối của Sổ kho.', [source])
-    assert not named_overview('Tóm tắt Sổ kho.', [source, hit('Khác')])
+def test_a_named_summary_excludes_topics_and_other_documents():
+    titles = {1: 'Sổ kho', 2: 'Khác'}
+    assert titled_documents('Tóm tắt tài liệu Sổ kho.', titles) == (1,)
+    assert not titled_documents('Tóm tắt chương cuối của Sổ kho.', titles)
+    assert not titled_documents('Tóm tắt Sổ quỹ.', titles)
+    assert titled_documents('Tóm tắt Metformin', {1: 'Metformin'}) == (1,)
 
 
 def test_cover_page_is_not_repeated_or_dropped_from_a_different_document():

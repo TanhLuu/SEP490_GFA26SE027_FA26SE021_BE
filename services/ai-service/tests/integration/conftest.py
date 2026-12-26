@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import re
 import time
 from uuid import uuid4
 
@@ -62,6 +63,18 @@ def postgres():
         yield host, port
 
 
+def summary_output(schema, content):
+    """What a careful model writes for a summary: the first sentence of the lines it is shown, no name, no caution."""
+    if "notes" in schema:
+        lines = re.findall(r"^\[(\d+)\] (.+)$", content, re.M)
+        return {"notes": [{"source": int(number), "text": re.split(r"(?<=[.!?])\s", line)[0]}
+                          for number, line in lines[:schema["notes"]["minItems"]]]}
+    if "about" in schema:
+        title = content.split("\n", 1)[0].removeprefix("TÀI LIỆU: ")
+        return {"about": f"Đây là tài liệu {title} dành cho người đọc. Tài liệu cho biết các nội dung chính trong từng phần."}
+    return {name: [] if "s" == name[-1] else "" for name in schema}
+
+
 class ModelHttp:
     def __init__(self):
         self.calls = []
@@ -87,6 +100,8 @@ class ModelHttp:
         elif set(properties) in ({"rule", "reason", "verdict"}, {"rule", "expression", "unit", "label"}, {"text"}, {"asked", "row", "same"}):
             # The separate look at yes/no questions and calculations decides nothing here, so the reader answers.
             content = {name: "" for name in properties} | ({"verdict": "KHONG_RO"} if "verdict" in properties else {})
+        elif set(properties) in ({"notes"}, {"label"}, {"labels"}, {"about"}, {"items"}):
+            content = summary_output(properties, body["messages"][-1]["content"])
         elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:

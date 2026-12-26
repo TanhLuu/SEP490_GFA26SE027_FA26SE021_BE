@@ -39,6 +39,7 @@ class GroundedAssistantService:
         from copy import copy
         from app.features.execution.runtime_settings import pin_settings
         from app.features.assistant.admission import admit_turn
+        from app.features.assistant.assistant_progress import turn_ends
         runtime = pin_settings(self.settings)
         grounded = copy(self.grounded)
         grounded.settings = runtime
@@ -46,7 +47,8 @@ class GroundedAssistantService:
         grounded.execution.settings = runtime
         service = GroundedAssistantService(grounded, runtime)
         try:
-            async with asyncio.timeout(runtime.document_workflow_timeout_seconds):
+            async with asyncio.timeout(runtime.document_workflow_timeout_seconds) as limit:
+                turn_ends(limit.when())
                 async with admit_turn(grounded.execution.database, runtime, getattr(request, 'tenant_id', None),
                                       getattr(request, 'user_message', None)):
                     result = await service._answer(request, service_subject=service_subject)
