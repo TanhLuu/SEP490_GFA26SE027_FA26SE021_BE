@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import re
 
 from app.features.assistant.assistant_grounding import body, words
+from app.features.assistant.document_evidence import without_section
 from app.features.assistant.policy_evidence import has_private_fields
 
 
@@ -171,6 +172,7 @@ def recalled_field(message, history, document):
         if not isinstance(c, dict) or c.get('source_type') != 'ASSOCIATION_DOCUMENT':
             continue
         excerpt = c.get('excerpt') or ''
+        excerpt = without_section(excerpt) if isinstance(excerpt, str) else excerpt
         if (not isinstance(excerpt, str) or not 6 <= len(excerpt) <= 420 or has_private_fields(excerpt)
                 or not c.get('source_version') or c.get('source_version') != document.get('source_version')
                 or c.get('external_document_id') != document.get('document_id')):

@@ -16,18 +16,20 @@ from app.features.assistant.assistant_scope import CLARIFICATION_HEADS
 def overview_plan(state, selected_ids=None):
     """A literal whole-document summary needs no model to rediscover its intent.
 
-    Only generic overview requests qualify. Named topics, negation and follow-ups
-    still use semantic planning. The catalog never expands the caller's allowlist.
+    Only generic overview requests qualify, or the name of documents of the catalog. Named topics, negation and
+    follow-ups still use semantic planning. The catalog never expands the caller's allowlist.
     """
     from app.features.assistant.assistant_planner import TurnPlan
-    from app.features.assistant.document_reading import overview_request
+    from app.features.assistant.document_reading import titled_documents, summary_request
     data = json.loads(state)
     message = data['current_message']
-    normalized = normalized_phrase(message)
     documents = data['state'].get('documents', [])
-    if (not documents or len(message) > 200 or not overview_request(message)
-            or not re.search(r'\b(?:tom tat|tong hop|khai quat|noi dung chinh (?:cua )?tai lieu|summarize|summarise|summary|overview)\b', normalized)):
+    if not documents or len(message) > 200:
         return None
+    if not summary_request(message):
+        named = titled_documents(message, {document['index']: document['title'] for document in documents})
+        return TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message, operation='SUMMARIZE_DOCUMENT',
+                        document_scope='SEARCH', document_indices=named) if named else None
     if len(documents) != 1 and not selected_ids and not all_documents_requested(message):
         return None
     return TurnPlan('SEARCH_ASSOCIATION_DOCUMENTS', (message,), subject=message,

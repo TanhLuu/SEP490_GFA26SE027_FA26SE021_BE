@@ -26,8 +26,6 @@ class ClassifyBody(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
     tenant_id: UUID
     members: tuple[MemberSignals, ...] = Field(min_length=1, max_length=500)
-    # The Super Admin's shared alert threshold; None uses the one suggested by training.
-    threshold: float | None = Field(default=None, ge=0.05, le=0.95)
 
     @field_validator("members")
     @classmethod
@@ -53,7 +51,6 @@ class ClassifiedMember(BaseModel):
 class ModelInfo(BaseModel):
     model_version: str
     threshold: float
-    applied_threshold: float
     synthetic: bool
     trained_at: datetime
     training_rows: int
@@ -68,7 +65,6 @@ class ModelView(BaseModel):
     synthetic: bool
     trained_at: datetime
     threshold: float
-    threshold_curve: list[dict[str, float]]
     metrics: dict
     parameters: dict
     training_rows: int

@@ -13,14 +13,13 @@ public sealed record FlagFeatures(IReadOnlyList<FlagActivity> Activities, int Pr
 public sealed record ClassifierReason(string Feature, string Effect, double Weight);
 public sealed record ClassifiedMember(Guid CompanyId, EngagementClassification Classification, double? Probability, IReadOnlyList<ClassifierReason> Reasons);
 public sealed record EngagementModelView(string ModelVersion, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
-    int TrainingRows, IReadOnlyDictionary<string, double> TestMetrics, double? AppliedThreshold = null);
+    int TrainingRows, IReadOnlyDictionary<string, double> TestMetrics);
 public sealed record ClassificationBatch(EngagementModelView Model, IReadOnlyList<ClassifiedMember> Members);
 
 /// <summary>The trained Logistic Regression classifier of the AI service.</summary>
 public interface IEngagementClassifier
 {
-    /// <param name="threshold">The Super Admin's shared alert threshold; null uses the one suggested by training.</param>
-    Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct);
+    Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, CancellationToken ct);
 }
 
 public interface IEngagementFlagStore
@@ -49,17 +48,17 @@ public interface IEngagementAlerts
 public sealed record EngagementEvaluationResult(Guid TenantId, DateTimeOffset EvaluatedAt, int Members, int NeedsAttention,
     int InsufficientData, int Skipped, int NewlyFlagged, string? ModelVersion);
 
-/// <summary>
-/// Result of "Làm mới dữ liệu". <c>Refreshed</c> is false when the data was refreshed less than 30 seconds ago (or another
-/// refresh of the association is running); <c>EvaluatedAt</c> then says when. <c>Evaluation</c> is set for the association.
-/// </summary>
 /// <summary>How many members an evaluation reads at once from the owner services (1 = one after another).</summary>
 public sealed record EngagementEvaluationOptions(int MaxParallelReads)
 {
     public static readonly EngagementEvaluationOptions Sequential = new(1);
 }
 
-public sealed record EngagementRefreshResult(bool Refreshed, DateTimeOffset? EvaluatedAt, EngagementEvaluationResult? Evaluation = null);
+/// <summary>
+/// Result of "Làm mới dữ liệu" for one member. <c>Refreshed</c> is false when that member was refreshed less than
+/// 30 seconds ago; <c>EvaluatedAt</c> then says when.
+/// </summary>
+public sealed record EngagementRefreshResult(bool Refreshed, DateTimeOffset? EvaluatedAt);
 
 public sealed record EngagementFlagView(EngagementClassification Classification, double? Probability, IReadOnlyList<FlagReason> Reasons,
     IReadOnlyList<FlagActivity> Activities, int? DaysToTermEnd, bool AlreadyRenewed, DateTimeOffset EvaluatedAt)

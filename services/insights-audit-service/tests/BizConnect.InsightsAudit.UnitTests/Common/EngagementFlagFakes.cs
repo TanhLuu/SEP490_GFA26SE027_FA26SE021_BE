@@ -77,10 +77,8 @@ public sealed class FakeClassifier : IEngagementClassifier
     public static readonly EngagementModelView Model = new("renewal-test", 0.5, true, TestData.T0, 1998,
         new Dictionary<string, double> { ["auc"] = 0.72 });
 
-    public double? Threshold { get; private set; }
-    public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
+    public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, CancellationToken ct)
     {
-        Threshold = threshold;
         if (Down) throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_CLASSIFIER_UNAVAILABLE");
         Calls++;
         Seen.AddRange(members);
@@ -138,7 +136,7 @@ public sealed class FakeAlerts : IEngagementAlerts
     }
 }
 
-/// <summary>The platform's single row of schedule and shared threshold, in memory.</summary>
+/// <summary>The platform's single schedule row, in memory.</summary>
 public sealed class FakeScheduleStore : IEngagementScheduleStore
 {
     public EngagementScheduleSettings Row { get; } = new() { Enabled = true, IntervalHours = 24, RunAtHour = 2, Version = 1 };

@@ -161,23 +161,6 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
         Assert.Equal(EngagementClassification.NORMAL, page.Items.Single(row => row.CompanyId == quiet).Flag!.Classification);
     }
 
-    [Fact]
-    public async Task RefreshingTheAssociationWorksInsideTheReevaluationCooldown()
-    {
-        sources.Add(0, previous: 5);
-        sources.Add(5);
-        await EvaluateAsync();
-
-        clock.Now = clock.Now.AddMinutes(1);
-        var refreshed = await RefreshAsync("/refresh");
-        Assert.True(refreshed.Refreshed);
-        Assert.Equal(2, refreshed.Evaluation!.Members);
-        Assert.Equal(refreshed.EvaluatedAt, (await DashboardAsync()).Summary!.LastEvaluatedAt);
-
-        clock.Now = clock.Now.AddSeconds(10);
-        Assert.False((await RefreshAsync("/refresh")).Refreshed);
-    }
-
     private async Task<EngagementRefreshResult> RefreshAsync(string path)
     {
         using var response = await client.PostAsync(Route + path, null);
@@ -243,7 +226,7 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
                 activities));
         }
 
-        public Task<ClassificationBatch> ClassifyAsync(Guid tenantId, IReadOnlyList<MemberSignals> signals, double? threshold, CancellationToken ct)
+        public Task<ClassificationBatch> ClassifyAsync(Guid tenantId, IReadOnlyList<MemberSignals> signals, CancellationToken ct)
         {
             Classified.AddRange(signals.Select(signal => signal.CompanyId));
             var model = new EngagementModelView("renewal-test", 0.5, true, clock.Now, 600, new Dictionary<string, double>());

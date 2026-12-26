@@ -65,8 +65,9 @@ def _spaced(text, source):
         word = match[0]
         if vietnamese_word(word) or word.casefold() in known:
             return word
-        return next((f'{word[:i]} {word[i:]}' for i in range(2, len(word) - 2)
-                     if word[i:].casefold() in known and vietnamese_word(word[:i])), word)
+        # "thànhviên": two Vietnamese words written as one.
+        return next((f'{word[:i]} {word[i:]}' for i in range(2, len(word) - 1) if vietnamese_word(word[:i])
+                     and (len(word) - i > 2 and word[i:].casefold() in known or not word.isascii() and vietnamese_word(word[i:]))), word)
     return _WORDS.sub(apart, text)
 
 

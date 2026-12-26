@@ -378,11 +378,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("run_at_hour");
 
-                    b.Property<decimal?>("Threshold")
-                        .HasPrecision(3, 2)
-                        .HasColumnType("numeric(3,2)")
-                        .HasColumnName("threshold");
-
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("integer")
@@ -397,8 +392,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_engagement_schedule_interval", "interval_hours BETWEEN 1 AND 168");
 
                             t.HasCheckConstraint("ck_engagement_schedule_singleton", "settings_id = 1");
-
-                            t.HasCheckConstraint("ck_engagement_schedule_threshold", "threshold BETWEEN 0.05 AND 0.95");
                         });
                 });
 

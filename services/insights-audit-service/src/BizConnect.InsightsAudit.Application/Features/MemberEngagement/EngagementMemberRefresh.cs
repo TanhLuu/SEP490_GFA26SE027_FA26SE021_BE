@@ -9,8 +9,7 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement;
 /// The classifier is local arithmetic; no AI text is generated.
 /// </summary>
 public sealed class EngagementMemberRefresh(IInsightsPackagePolicy policy, IEngagementTenantMembers roster, IEngagementAssessmentFacts facts,
-    IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts, TimeProvider clock,
-    IEngagementScheduleStore settings)
+    IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts, TimeProvider clock)
 {
     public async Task<EngagementRefreshResult> RefreshAsync(Guid tenant, Guid company, CancellationToken ct) =>
         (await RefreshWithFactsAsync(tenant, company, false, ct)).Result;
@@ -39,8 +38,7 @@ public sealed class EngagementMemberRefresh(IInsightsPackagePolicy policy, IEnga
         var collectingOnly = false;
         if (decision is null)
         {
-            var threshold = (await settings.GetAsync(ct)).Threshold;
-            try { result = (await classifier.ClassifyAsync(tenant, [signals], (double?)threshold, ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
+            try { result = (await classifier.ClassifyAsync(tenant, [signals], ct)).Members.FirstOrDefault(m => m.CompanyId == company); }
             catch (InsightsFailure failure) when (failure.Code == "AI_MODEL_NOT_READY") { collectingOnly = true; }
         }
         var outcome = EngagementFlagRow.Outcome(decision, result, collectingOnly, features)

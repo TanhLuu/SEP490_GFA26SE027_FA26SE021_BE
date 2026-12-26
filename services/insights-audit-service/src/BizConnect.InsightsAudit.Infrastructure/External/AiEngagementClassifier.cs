@@ -16,16 +16,15 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
     private sealed record Reason(string Feature, string Effect, double Weight);
     private sealed record Member(Guid SubjectId, string Classification, double? Probability, Reason[] Reasons);
     private sealed record Model(string ModelVersion, double Threshold, bool Synthetic, DateTimeOffset TrainedAt,
-        int TrainingRows, Dictionary<string, double> TestMetrics, double? AppliedThreshold = null);
+        int TrainingRows, Dictionary<string, double> TestMetrics);
     private sealed record Result(Model Model, Member[] Members);
     private sealed record Failure(string Code);
 
-    public async Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct)
+    public async Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, CancellationToken ct)
     {
         var body = new
         {
             tenant_id = tenant,
-            threshold,
             members = members.Select(m => new
             {
                 subject_id = m.CompanyId, events_attended = m.EventsAttended, community_participations = m.CommunityParticipations,
@@ -58,8 +57,7 @@ public sealed class AiEngagementClassifier(HttpClient http, OwnerProjectionSync 
                     && m.Reasons.Length <= 3 && m.Reasons.All(r => Features.Contains(r.Feature) && r.Effect is "RAISES" or "LOWERS")),
                 "AI_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
             var model = result!.Model;
-            return new(new(model.ModelVersion, model.Threshold, model.Synthetic, model.TrainedAt, model.TrainingRows, model.TestMetrics,
-                    model.AppliedThreshold ?? threshold ?? model.Threshold),
+            return new(new(model.ModelVersion, model.Threshold, model.Synthetic, model.TrainedAt, model.TrainingRows, model.TestMetrics),
                 result.Members.Select(m => new ClassifiedMember(m.SubjectId, Enum.Parse<EngagementClassification>(m.Classification), m.Probability,
                     m.Reasons.Select(r => new ClassifierReason(r.Feature, r.Effect, r.Weight)).ToArray())).ToArray());
         }

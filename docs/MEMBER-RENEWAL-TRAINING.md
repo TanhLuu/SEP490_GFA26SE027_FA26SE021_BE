@@ -48,9 +48,10 @@ Muốn quay lại bản cũ thì hoàn tác file mô hình trong git và triển
 
 ## Khi hệ thống chạy
 
-SA đặt lịch và **một ngưỡng chung cho mọi hiệp hội** tại *Quản trị AI → Phân loại hội viên*
-(`PUT /api/admin/insights/engagement-schedule`, `threshold` 0,05–0,95 hoặc null = mức mô hình đề xuất).
-Ngưỡng mới áp dụng từ lần phân loại tiếp theo; kết quả cũ giữ nguyên.
+SA đặt lịch chạy tại *Quản trị AI → Phân loại hội viên* (`PUT /api/admin/insights/engagement-schedule`).
+Ngưỡng gắn cờ nằm trong file mô hình, **dùng chung cho mọi hiệp hội** và không chỉnh trên giao diện. Muốn đổi ngưỡng thì
+huấn luyện lại rồi triển khai ai-service; kết quả cũ giữ nguyên, ngưỡng mới áp dụng từ lần phân loại tiếp theo.
+Bảng `threshold_curve` trong file mô hình ghi kết quả ở từng ngưỡng, là căn cứ chọn ngưỡng.
 
 ai-service đọc và kiểm tra file mô hình một lần khi dùng lần đầu. Nếu file thiếu hoặc hỏng, ai-service trả
 `AI_ENGAGEMENT_MODEL_UNAVAILABLE`; Insights vẫn lưu số liệu với xác suất null, lý do `MODEL_NOT_READY` và không cảnh báo mới.
@@ -59,6 +60,7 @@ Các quy tắc có bằng chứng trực tiếp như đã gia hạn vẫn áp d�
 ## Nâng cấp từ bản có trang huấn luyện
 
 Sao lưu `ai_db` và `insights_audit_db` trước. Migration bỏ bảng `ai_engagement_models` và `engagement_tenant_settings`;
-các bản huấn luyện cũ, ngưỡng riêng và lựa chọn chia sẻ của hiệp hội không được chuyển sang. Ngưỡng chung bắt đầu ở mức mô hình đề xuất.
+các bản huấn luyện cũ, ngưỡng riêng và lựa chọn chia sẻ của hiệp hội không được chuyển sang.
+Migration `DropEngagementThreshold` của Insights bỏ cột `threshold` trong `engagement_schedule_settings`.
 Kết quả phân loại đã lưu không đổi. Cấu hình `EngagementTraining__*` của Platform không còn tác dụng, có thể xóa.
 Triển khai ai-service, Insights, Company-Membership, Platform và Web cùng đợt.
