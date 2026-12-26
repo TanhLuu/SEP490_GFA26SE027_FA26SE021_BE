@@ -13,7 +13,9 @@ from app.features.assistant.numbered_sections import (
 from app.features.assistant.table_evidence import fold
 
 _MAX_LINES = 45
-_MAX_QUOTES = 16  # Per answer the back end accepts 32.
+_MAX_QUOTES = 16  # For one document.
+_ANSWER_QUOTES = 32  # The back end accepts no more in one answer.
+_LEAD_CHARS = 140  # "Theo “…”: Tài liệu có 7 phần chính:"
 _PART = r'(?:phan|chuong|muc lon|muc nho|de muc|tieu muc|muc|dieu|bai|noi dung chinh|section|chapter)'
 _LISTING = (
     re.compile(rf'\b(?:nhung|cac|may|bao nhieu|tat ca cac|toan bo cac|ten cac|day du cac) (?P<kind>{_PART})(?: (?:chinh|lon|nho|con))?(?: (?:nao|gi))?\b(?! (?:mem|cung|tram|thuong|loi|viec)\b)'),
@@ -39,17 +41,35 @@ def _tree(paths, depth, deepest):
     return lines
 
 
-def branch_outline(paths, depth):
+def _fits(lines, room):
+    return len(lines) <= _MAX_LINES and (room is None or sum(map(len, lines)) + len(lines) <= room)
+
+
+def branch_outline(paths, depth, room=None):
     """The headings below one heading (depth 0: of the document), as deep as fits."""
     deepest = max(map(len, paths), default=0)
     for level in range(deepest, depth, -1):
         lines = _tree(paths, depth, level)
-        if len(lines) <= _MAX_LINES:
+        if _fits(lines, room):
             return lines
     return []
 
 
-def outline_sections(hits, question):
+def _first_headings(paths, depth, room):
+    """The main headings that fit and how many more there are, when even those are too many."""
+    lines = _tree(paths, depth, depth + 1)
+    for count in range(len(lines) - 1, 0, -1):
+        if _fits(shown := [*lines[:count], f'- … và {len(lines) - count} mục nữa'], room):
+            return shown
+    return []
+
+
+def _headings(path):
+    # A table whose first column is called "#" was once stored as the heading "| Risk | Impact".
+    return tuple(label for label in path if not label.startswith('|'))
+
+
+def outline_sections(hits, question, *, maximum=4000):
     """"Báo cáo có những phần nào", "phần II gồm những mục nào". None when the question asks for anything else."""
     text = document_reference(section_text(question))
     match = next((found for pattern in _LISTING if (found := pattern.search(text))), None)
@@ -65,33 +85,45 @@ def outline_sections(hits, question):
     documents = {}
     for hit in hits:
         documents.setdefault(hit.document_id, []).append(hit)
-    sections = []
+    # Several documents share one answer, so each lists its main headings rather than one of them being left out.
+    room, proofs = maximum // max(1, len(documents)) - _LEAD_CHARS, min(_MAX_QUOTES, _ANSWER_QUOTES // max(1, len(documents)))
+    sections, listed = [], 0
     for rows in documents.values():
         above, branches = (), _outline(rows)
         if inside:
             keys = _named(branches, inside.places[0], inside.roman)
             if not keys or len(keys) != 1:
                 continue
-            above = keys[0][1]
-        paths = list(dict.fromkeys(path for hit in rows if (path := _path(hit))[:len(above)] == above and len(path) > len(above)))
-        lines = branch_outline(paths, len(above))
-        if len(lines) < (1 if above else 2):
+            above = _headings(keys[0][1])
+        placed = [(path, hit) for hit in rows if (path := _headings(_path(hit)))[:len(above)] == above and len(path) > len(above)]
+        if not inside and len({path[0] for path, _ in placed}) == 1 and len({path[1] for path, _ in placed if len(path) > 1}) > 1:
+            # The title of the document, written as a heading, is not its only part.
+            above = placed[0][0][:1]
+            placed = [(path, hit) for path, hit in placed if len(path) > 1]
+        paths = list(dict.fromkeys(path for path, _ in placed))
+        lines = branch_outline(paths, len(above), room) or _first_headings(paths, len(above), room)
+        if len(lines) < (1 if inside else 2):
+            if not inside and len(documents) > 1:
+                sections.append((rows[0], 'Tài liệu không chia thành các mục có tiêu đề.', []))
             continue
         top = list(dict.fromkeys(path[len(above)] for path in paths))
         same = [path for path in dict.fromkeys(path[:level] for path in paths for level in range(len(above) + 1, len(path) + 1))
                 if (heading := _heading(path[-1])) and heading[0] == kind]
-        name = f'“{_label(above[-1])}”' if above else 'Tài liệu'
-        what = f'{len(same)} {_KINDS[kind]}' if same and kind in _KINDS else f"{len(top)} {'mục' if above else 'phần chính'}"
+        if len(documents) > 5:
+            # Too few sources are left for every heading; the marks tell that these are the document's own words.
+            lines = [re.sub(r'^( *- )(?!… và )(.+)$', r'\1“\2”', line) for line in lines]
+        name = f'“{_label(above[-1])}”' if inside else 'Tài liệu'
+        what = f'{len(same)} {_KINDS[kind]}' if same and kind in _KINDS else f"{len(top)} {'mục' if inside else 'phần chính'}"
         # One line of proof per listed heading, the main ones first.
         first = {}
-        for hit in rows:
-            if len(path := _path(hit)) > len(above) and path[:len(above)] == above:
-                for level in range(len(above), len(path)):
-                    first.setdefault((level, path[level]), hit)
-        quotes = [EvidenceQuote(hit, label) for (_, label), hit in sorted(first.items(), key=lambda item: item[0][0]) if label in hit.content][:_MAX_QUOTES]
+        for path, hit in placed:
+            for level in range(len(above), len(path)):
+                first.setdefault((level, path[level]), hit)
+        quotes = [EvidenceQuote(hit, label) for (_, label), hit in sorted(first.items(), key=lambda item: item[0][0]) if label in hit.content][:proofs]
         if quotes:
             sections.append((quotes[0].hit, f'{name} có {what}:\n' + '\n'.join(lines), quotes))
-    return sections[:4] or None
+            listed += 1
+    return sections if listed else None
 
 
 # ---- the name of the project in one language ----
