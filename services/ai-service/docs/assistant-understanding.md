@@ -97,6 +97,8 @@ what it can compare itself, and leaves everything unclear to the model:
 - The document itself: "Report 1 có những phần nào", "phần II gồm những mục nào", "tên tiếng Anh của đề tài", "đang học theo
   chương trình nào" are read from the headings and the labelled lines (`document_outline.py`). A title is copied, never
   translated, and every system under a heading such as "Existing Systems" is listed.
+  With several documents each one lists its headings, as deep as its share of the answer allows, and at most 32 sources are
+  cited in all. A document without headings is named as such. The title of a document written as a heading is not a part of it.
 - A numbered or named section of an English document ("mục 3.1", "phần Project Team") is shown like a Vietnamese one and
   translated line by line (`section_translation.py`). A line whose numbers, product names or wording do not survive the
   translation stays in English. The final Vietnamese-only check skips what is copied from the cited source (`own_words`).
