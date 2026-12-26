@@ -102,7 +102,7 @@ STAFF_ROLES = [
 PACKAGES = [
     ("CO_BAN", "Hội viên Cơ bản", "Quyền lợi hội viên cơ bản: nhận bản tin, tham gia sự kiện, đăng tối đa 5 nhu cầu mua bán.", "YEARLY", 20, 10, 5, 5),
     ("TIEU_CHUAN", "Hội viên Tiêu chuẩn", "Thêm lượt kết nối và hẹn gặp đối tác, ưu tiên xuất hiện trong gợi ý ghép nối.", "YEARLY", 50, 30, 15, 10),
-    ("VANG", "Hội viên Vàng", "Gói đầy đủ cho doanh nghiệp giao thương nhiều: hỏi đáp AI không giới hạn trong hạn mức hiệp hội.", "YEARLY", 100, 60, 30, 20),
+    ("VANG", "Hội viên Vàng", "Gói đầy đủ cho doanh nghiệp giao thương nhiều: nhiều lượt hỏi đáp AI nhất.", "YEARLY", 100, 60, 30, 20),
     ("THANG", "Hội viên theo tháng", "Gói linh hoạt theo tháng dành cho doanh nghiệp mới tham gia.", "MONTHLY", 10, 5, 3, 3),
 ]
 

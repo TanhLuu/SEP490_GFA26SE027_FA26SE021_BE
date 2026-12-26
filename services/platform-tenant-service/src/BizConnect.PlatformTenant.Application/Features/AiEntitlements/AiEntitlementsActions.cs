@@ -47,9 +47,8 @@ public sealed class AiEntitlementsActions(IAiEntitlementStore store, IAiEntitlem
                         entitled = false;
                 }
 
-                if (capabilityCode == "AI_ACCESS" && Limit("AI_QUESTIONS_PER_MEMBER_MONTH")is null or 0)
-                    entitled = false;
-                // B2B matching has no monthly allowance; its own operational capability grants access.
+                // The assistant and B2B matching have no platform allowance: the plan only switches them on or off.
+                // Each association sets the monthly questions in its own membership packages.
                 if (versions.Single().EffectiveTo is { } boundary && boundary > at && boundary < until)
                     until = boundary;
             }

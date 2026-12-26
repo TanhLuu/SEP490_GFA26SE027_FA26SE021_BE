@@ -27,7 +27,7 @@ Action: `Get`.
 | Route tại service | `/api/internal/package-capabilities/tenants/{tenantId:guid}/{code}` |
 | URL service (Compose Development) | `http://localhost:5201/api/internal/package-capabilities/tenants/{tenantId}/{code}` |
 | URL Gateway | Không qua public Gateway; dùng địa chỉ service nội bộ |
-| Xác thực / permission | Yêu cầu xác thực; scheme: `CommunityLookup,B2BLookup,InsightsRead` |
+| Xác thực / permission | Yêu cầu xác thực; scheme: `CommunityLookup,B2BLookup,InsightsRead,CompanyQuota` (Company chỉ đọc được `AI_ACCESS`) |
 | Content-Type request | Không có body JSON |
 | HTTP thành công | 200 |
 | Response | JSON / DTO |

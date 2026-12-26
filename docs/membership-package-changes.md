@@ -12,8 +12,10 @@ Every route rechecks the authenticated Business owner of the exact company and m
 | POST `/change-plan` | `{packageVersionId,clientRequestId,acceptRemainingTimeLoss:true}` | Different version, effective active membership required; replaces current term only after verified payment |
 
 Purchase/renew/change return `{purchase:{subscription,packageVersion},invoiceProvisioningStatus,warnings}`.
-Warnings contain `{fieldName,name,used,targetLimit}` when current usage exceeds the new package limit.
-Usage is retained across immediate changes; monthly counters are not reset.
+Warnings contain `{fieldName,name,used,targetLimit}` when the B2B posts still open exceed the new package limit;
+those posts stay open and no new one can be opened until the count is back under the limit.
+Monthly counters (AI questions, connection and meeting requests) restart at the start of each paid term
+and on the first day of each calendar month in Vietnam time. An early renewal restarts them only when its term begins.
 Subscriptions add `operation: PURCHASE|RENEW|CHANGE_PLAN` and nullable `replacedAt`.
 The original paid dates/invoice of the replaced term remain for history; effective entitlement,
 restore, scheduled activation and AI readers exclude replaced terms. Historical audit windows end at `replacedAt`.

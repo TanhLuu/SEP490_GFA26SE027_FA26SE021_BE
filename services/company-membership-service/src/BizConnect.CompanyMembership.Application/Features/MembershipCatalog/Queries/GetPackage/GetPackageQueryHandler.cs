@@ -9,7 +9,7 @@ public sealed class GetPackageQueryHandler(MembershipCatalogActions actions, IPl
     public async Task<MembershipPackageView> Handle(GetPackageQuery request, CancellationToken cancellationToken)
     {
         var r = await HandleCoreAsync(request, cancellationToken);
-        return MembershipPackageView.From(r, await MembershipPackageView.QuestionCeilingAsync(platformQuota, request.TenantId, cancellationToken));
+        return MembershipPackageView.From(r, await MembershipPackageView.AssistantEnabledAsync(platformQuota, request.TenantId, cancellationToken));
     }
 
     private Task<MembershipPackage> HandleCoreAsync(GetPackageQuery request, CancellationToken cancellationToken)

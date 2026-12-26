@@ -18,11 +18,7 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
     private readonly ITargetTenantValidation tenants = tenants;
     private readonly IPlatformMembershipQuota? platformQuota = platformQuota;
     private readonly IAiAssistantClient? assistant = assistant;
-    public async Task<long> EffectiveQuestionLimitAsync(Guid tenant, long? packageLimit, CancellationToken ct)
-    {
-        var ceiling = await this.AllowanceQuestionLimitAsync(tenant, ct);
-        return Math.Min(packageLimit ?? ceiling, ceiling);
-    }
+    private Task<bool> AssistantEnabledAsync(Guid tenant, CancellationToken ct) => platformQuota is not null ? platformQuota.AiAssistantEnabledAsync(tenant, ct) : throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
 
     public async Task<(Membership Member, MembershipPackageSubscription Term)> ActiveAsync(Guid tenant, Guid company, CancellationToken ct)
     {
@@ -41,28 +37,27 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
         Rules.Require(input.TenantId != Guid.Empty && input.CompanyId != Guid.Empty && input.Quantity > 0 && !string.IsNullOrWhiteSpace(input.BenefitCode) && input.BenefitCode.Length <= 80 && !string.IsNullOrWhiteSpace(input.IdempotencyKey) && input.IdempotencyKey.Length <= 128 && !string.IsNullOrWhiteSpace(input.SourceReference) && input.SourceReference.Length <= 200 && !string.IsNullOrWhiteSpace(input.SourceService) && input.SourceService.Length <= 100, 400, "INVALID_BENEFIT_REQUEST");
     }
 
-    /// <summary>Formerly the internal request AllowanceQuestionLimitQuery.</summary>
-    public async Task<long> AllowanceQuestionLimitAsync(Guid tenant, CancellationToken ct){
-        return platformQuota is not null ? await platformQuota.AiQuestionsAsync(tenant, ct) : throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
-    }
+    /// <summary>What a member holds open under a concurrent benefit; it stays open across package terms.</summary>
+    public async Task<long> OpenUsageAsync(Membership member, PackageAllowanceRule rule, CancellationToken ct) =>
+        (await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId && x.BenefitCode == rule.Code && x.PeriodStart == member.CreatedAt, ct)).Sum(x => x.Quantity);
 
-    /// <summary>Usage of the active package term, for allowance checks and package changes.</summary>
+    /// <summary>Usage of the active package term, for allowance checks.</summary>
     public async Task<MembershipAllowancesView> AllowanceReadUsageAsync(Guid tenant, Guid company, CancellationToken ct){
         var(member, term) = await ActiveAsync(tenant, company, ct);
         var version = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct) ?? throw new BusinessException(503, "PACKAGE_VERSION_NOT_FOUND");
         var entries = await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId, ct);
-        var questionCap = await this.AllowanceQuestionLimitAsync(tenant, ct);
+        var assistantEnabled = await AssistantEnabledAsync(tenant, ct);
         var views = PackageAllowances.Rules.Select(rule =>
         {
-            var limit = rule.Code == PackageAllowances.AiQuestions ? Math.Min(version.AiQuestionsPerMonth ?? questionCap, questionCap) : rule.Limit(version);
-            var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
+            var limit = rule.Code == PackageAllowances.AiQuestions && !assistantEnabled ? 0 : rule.Limit(version);
+            var period = MembershipAllowanceFields.Period(rule, member, term, clock.GetUtcNow());
             var matching = entries.Where(x => x.BenefitCode == rule.Code);
             var used = rule.IsConcurrent
                 ? matching.Where(x => x.PeriodStart == period.Start).Sum(x => x.Quantity)
                 : MonthlyAllowanceUsage.Count(matching.ToArray(), period.Start, period.End!.Value);
             return new MembershipAllowanceView(rule.FieldName, rule.Name, rule.Unit, limit, used, limit is { } maximum ? Math.Max(0, maximum - used) : null, period.End);
         }).ToArray();
-        return new(tenant, company, member.MembershipId, term.SubscriptionId, views, assistant is not null && questionCap > 0 && version.AiQuestionsPerMonth is not 0 ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
+        return new(tenant, company, member.MembershipId, term.SubscriptionId, views, assistant is not null && assistantEnabled && version.AiQuestionsPerMonth is not 0 ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
     }
 
     /// <summary>Formerly the internal request AllowanceConsumeCommand.</summary>
@@ -89,14 +84,11 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
             var rule = PackageAllowances.Find(input.BenefitCode) ?? throw new BusinessException(400, "INVALID_PACKAGE_ALLOWANCE");
             Rules.Require(rule.SourceService == input.SourceService, 403, "BENEFIT_CALLER_FORBIDDEN");
             var version = await store.FindAsync<MembershipPackageVersion>(x => x.PackageVersionId == term.PackageVersionId, ct) ?? throw new BusinessException(503, "PACKAGE_VERSION_NOT_FOUND");
-            var limit = rule.Limit(version);
-            if (rule.Code == PackageAllowances.AiQuestions)
-                limit = await EffectiveQuestionLimitAsync(input.TenantId, limit, ct);
+            var limit = rule.Code == PackageAllowances.AiQuestions && !await AssistantEnabledAsync(input.TenantId, ct) ? 0 : rule.Limit(version);
             var included = limit != 0;
-            var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
+            var period = MembershipAllowanceFields.Period(rule, member, term, clock.GetUtcNow());
             var used = rule.IsConcurrent
-                ? (await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId &&
-                    x.BenefitCode == rule.Code && x.PeriodStart == period.Start, ct)).Sum(x => x.Quantity)
+                ? await OpenUsageAsync(member, rule, ct)
                 : await MonthlyAllowanceUsage.ReadAsync(store, input.TenantId, member.MembershipId,
                     period.Start, period.End!.Value, rule.Code, ct);
             Rules.Require(used >= 0, 503, "BENEFIT_USAGE_INVALID");
