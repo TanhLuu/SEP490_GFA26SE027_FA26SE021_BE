@@ -91,15 +91,6 @@ class Settings(BaseSettings):
     runtime_embedding_provider: str | None = Field(default=None, validation_alias="AI_EMBEDDING_PROVIDER_CODE")
     runtime_embedding_model: str | None = Field(default=None, validation_alias="AI_EMBEDDING_MODEL_CODE")
     runtime_selection_override: dict | None = Field(default=None, exclude=True)
-    # Optional dedicated chat model for member assessment; assistant and matching keep the shared model.
-    flag_chat_model_code: str | None = Field(default=None, pattern=r'^[A-Za-z0-9._:-]{1,64}$',
-        validation_alias="AI_FLAG_CHAT_MODEL_CODE")
-
-    @field_validator("flag_chat_model_code", mode="before")
-    @classmethod
-    def empty_flag_model(cls, value):
-        return value.strip() or None if isinstance(value, str) else value
-
     embedding_reconcile_enabled: bool = Field(default=True, validation_alias="AI_EMBEDDING_RECONCILE_ENABLED")
     embedding_reconcile_seconds: int = Field(default=15, ge=5, le=3600, validation_alias="AI_EMBEDDING_RECONCILE_SECONDS")
     assistant_max_input_chars: int = Field(default=2000, ge=50, le=8000, validation_alias='AI_QUESTION_MAX_CHARS')

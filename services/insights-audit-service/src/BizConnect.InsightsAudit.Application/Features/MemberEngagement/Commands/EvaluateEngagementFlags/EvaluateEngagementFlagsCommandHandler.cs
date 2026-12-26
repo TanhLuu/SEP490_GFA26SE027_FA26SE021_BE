@@ -8,7 +8,7 @@ namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement.Command
 
 public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy policy, IEngagementTenantMembers roster,
     IEngagementAssessmentFacts facts, IEngagementClassifier classifier, IEngagementFlagStore flags, IEngagementAlerts alerts,
-    TimeProvider clock, IEngagementScheduleStore settings, EngagementEvaluationOptions? options = null)
+    TimeProvider clock, EngagementEvaluationOptions? options = null)
     : IRequestHandler<EvaluateEngagementFlagsCommand, EngagementEvaluationResult>
 {
     private sealed record Observed(EngagementMember Member, string? Name, MemberSignals Signals, FlagFeatures Features,
@@ -44,7 +44,6 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         if (observed.Count > 0) (start, end) = (observed[^1].WindowStart, observed[^1].WindowEnd);
         ReportingRules.Require(members.Count == 0 || observed.Count > 0, "SOURCE_UNAVAILABLE", InsightsFailureKind.Unavailable);
 
-        var threshold = (double?)(await settings.GetAsync(ct)).Threshold;
         var classified = new Dictionary<Guid, ClassifiedMember>();
         EngagementModelView? model = null;
         var collectingOnly = false;
@@ -52,7 +51,7 @@ public sealed class EvaluateEngagementFlagsCommandHandler(IInsightsPackagePolicy
         {
             foreach (var chunk in observed.Where(o => o.Decision is null).Select(o => o.Signals).Chunk(EngagementFlagRules.MaxMembersPerClassification))
             {
-                var batch = await classifier.ClassifyAsync(tenant, chunk, threshold, ct);
+                var batch = await classifier.ClassifyAsync(tenant, chunk, ct);
                 model = batch.Model;
                 foreach (var member in batch.Members) classified[member.CompanyId] = member;
             }

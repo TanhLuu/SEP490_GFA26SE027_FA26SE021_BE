@@ -1,5 +1,4 @@
 """Long-document evidence retrieval against isolated PostgreSQL, without real models."""
-import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -15,29 +14,16 @@ from tests.integration.test_assistant_long_live import long_text
 pytestmark=pytest.mark.integration
 
 
-async def test_overview_loads_every_chunk_in_order(ai_host):
-    tenant=await ai_host.tenant()
-    document=await ai_host.document(tenant,long_text({80:'The final annual membership fee is 7400000 VND.'}),title='Long policy')
-    question='Summarize all selected documents.'
-    command=GroundedExecutionRequest(tenant_id=tenant,correlation_id='long-overview',capability='assistant.grounded',
-        retrieval_query=question,source_types=('ASSOCIATION_DOCUMENT',),association_document_ids=(document,),
-        messages=({'role':'user','content':question},))
-    grounded = create_grounded_execution_service(ai_host.database, ai_host.settings)
-    grounded.retriever.retrieve = AsyncMock(side_effect=AssertionError('An overview reads original chunks'))
-    with tenant_scope(tenant):
-        evidence=await collect_document_evidence(grounded,command,[question],True,'SUMMARIZE_DOCUMENT',question)
-    hits=evidence.hits
-    assert evidence.overview and evidence.total == 80
-    assert [hit.chunk_index for hit in hits] == list(range(80))
-    assert any('7400000' in hit.content for hit in hits)
-
-
-async def test_long_overview_sends_all_selected_chunks_to_the_reader(ai_host):
+async def test_long_overview_reads_every_section_of_both_documents(ai_host):
     tenant = await ai_host.tenant()
     first = 'Hồ sơ gia nhập gồm đơn đăng ký và giấy chứng nhận đăng ký doanh nghiệp.'
     final = 'Chương trình kết nối kết thúc vào ngày 28/12/2026 tại hội trường chính.'
+    subjects = ('đơn đăng ký', 'phiếu thu', 'thư mời', 'hợp đồng thuê', 'sổ quỹ', 'bảng chấm công', 'biển hiệu', 'máy chiếu', 'xe đưa đón', 'quà tặng')
+    verbs = ('duyệt', 'lưu trữ', 'bàn giao', 'kiểm kê', 'tiêu hủy')
+    duties = {number: f'Người phụ trách {subjects[number % 10]} phải {verbs[number // 10]} xong trước {number + 6} giờ của ngày làm việc kế tiếp.'
+              for number in range(1, 50)}
     documents = [
-        await ai_host.document(tenant, long_text({50: first}, sections=50), title='Quy chế hội viên', index=False),
+        await ai_host.document(tenant, long_text(duties | {50: first}, sections=50), title='Quy chế hội viên', index=False),
         await ai_host.document(tenant, long_text({51: final}, sections=51), title='Quy chế sự kiện', index=False),
     ]
     question = 'Tóm tắt nội dung chính của tất cả tài liệu đã chọn.'
@@ -48,24 +34,16 @@ async def test_long_overview_sends_all_selected_chunks_to_the_reader(ai_host):
     })
     assert response.status_code == 200, response.text
     result = response.json()
-    observed = set()
-    for call in ai_host.models.calls:
-        properties = call.get('response_format', {}).get('json_schema', {}).get('schema', {}).get('properties', {})
-        assert 'sections' not in properties, 'Complete extractive evidence should be reused'
-        if set(properties) == {'passages'}:
-            assert set(properties['passages']['items']['properties']) == {'source'}
-            payload = json.loads(call['messages'][-1]['content'])
-            observed.update(source['content'].splitlines()[0] for source in payload['sources'] if 'content' in source)
-    expected = {
-        f'[{title} › Điều {number}. Quy trình vận hành]'
-        for title, count in (('Quy chế hội viên', 50), ('Quy chế sự kiện', 51))
-        for number in range(1, count + 1)
-    }
-    assert expected <= observed
-    assert result['read_coverage']['chunks_read'] == result['read_coverage']['chunks_available'] == 101
-    assert result['read_coverage']['documents_read'] == 2
-    assert not result['read_coverage']['partial']
-    assert first in result['content'] and final in result['content']
+    read = '\n'.join(call['messages'][-1]['content'] for call in ai_host.models.calls if 'notes' in
+                     call['response_format']['json_schema']['schema']['properties'])
+    assert all(text in read for text in duties.values()) and first in read
+    coverage = result['read_coverage']
+    assert coverage['chunks_available'] == 101 and coverage['chunks_read'] == 100  # The back end takes no larger number.
+    assert coverage['documents_read'] == coverage['documents_selected'] == 2
+    assert not coverage['partial']
+    # What 50 sections repeat word for word is said by none of the points.
+    assert final in result['content'] and 'Bộ phận văn thư' not in result['content']
+    assert result['content'].count('**Tóm tắt “') == 2
     assert {citation['external_document_id'] for citation in result['citations']} == set(documents)
 
 

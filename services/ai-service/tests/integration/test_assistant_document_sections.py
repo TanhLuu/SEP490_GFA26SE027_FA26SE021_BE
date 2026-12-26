@@ -23,7 +23,7 @@ NO_EVIDENCE = "Chưa tìm thấy thông tin phù hợp trong tài liệu đượ
 
 
 @pytest.mark.parametrize('citation_limit', [16, 2])
-async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_host, citation_limit):
+async def test_overview_gives_an_opening_and_every_article_within_any_source_limit(ai_host, citation_limit):
     facts = (
         'Doanh nghiệp nộp hồ sơ và xác nhận chấp hành quy chế hội viên.',
         'Mỗi doanh nghiệp được cử tối đa hai người tham dự chương trình.',
@@ -40,7 +40,6 @@ async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_hos
     tenant = await ai_host.tenant()
     document = await ai_host.document(tenant, policy, title='Quy chế hội viên')
     ai_host.settings.document_read_max_citations = citation_limit
-    ai_host.models.answer_outputs = [{'sections': []}]
     question = 'Tóm tắt nội dung chính của tài liệu giúp tôi.'
     response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
         'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
@@ -50,22 +49,22 @@ async def test_overview_reads_all_articles_and_labels_any_synthesis_limit(ai_hos
     answer = response.json()
     coverage = answer['read_coverage']
     assert coverage['chunks_read'] == coverage['chunks_available'] == 8
-    assert coverage['partial'] == (citation_limit == 2)
+    assert not coverage['partial']
+    title, opening, points = answer['content'].split('\n\n')
+    assert title == '**Tóm tắt “Quy chế hội viên”**'
+    assert opening.startswith('**Tài liệu này nói về gì?**\n')
+    assert points.startswith('**Các ý chính**\n- ')
+    assert all(fact in points for fact in facts)
+    # The line every article repeats is not one of its main points.
     assert detail not in answer['content']
-    if citation_limit == 2:
-        assert answer['content'].startswith('Đã đọc đủ các đoạn')
-        assert len(answer['citations']) == 2
-        assert facts[-1] in answer['content']
-    else:
-        assert 'Đây là tài liệu minh họa' in answer['content']
-        assert all(fact in answer['content'] for fact in facts)
-        assert len(answer['citations']) == 8
-        assert sum(line.startswith('- ') for line in answer['content'].splitlines()) == 8
-        assert answer['content'].count('**Tóm tắt “Quy chế hội viên”**') == 1
-        assert '**Quy định**' not in answer['content']
+    assert len(answer['citations']) == min(citation_limit, 8)
+    assert all(set(citation['supports']) <= {opening, points} for citation in answer['citations'])
+    if citation_limit == 16:
+        assert [citation['excerpt'].split('\n')[0] for citation in answer['citations']][1:] == [
+            f'Mục “Điều {number}. Quy định”:' for number in range(1, 8)]
 
 
-async def test_summary_preserves_figures_and_conditions_with_the_fixed_complete_style(ai_host):
+async def test_summary_preserves_figures_and_conditions(ai_host):
     tenant = await ai_host.tenant()
     fee = 'Phí tham dự là 350.000 đồng mỗi người.'
     cutoff = 'Nếu hủy từ ngày 20/12/2026 thì không được hoàn phí.'
@@ -74,7 +73,6 @@ async def test_summary_preserves_figures_and_conditions_with_the_fixed_complete_
     document = await ai_host.document(tenant, f'Điều 1. Phí tham dự\n{fee} {cutoff} {previous} {detail}',
                                       title='Quy chế tham dự')
     question = 'Tóm tắt nội dung chính của tài liệu giúp tôi.'
-    ai_host.models.answer_outputs = [{'sections': []}]
     response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
         'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
         'source_types': ['ASSOCIATION_DOCUMENT'], 'association_document_ids': [document],
@@ -84,8 +82,6 @@ async def test_summary_preserves_figures_and_conditions_with_the_fixed_complete_
     assert {citation['external_document_id'] for citation in answer['citations']} == {document}
     assert not answer['read_coverage']['partial']
     assert all(fact in answer['content'] for fact in (fee, cutoff, previous))
-    assert any('Answer style: STANDARD' in message['content'] for call in ai_host.models.calls
-               for message in call.get('messages', ()) if message['role'] == 'system')
 
 
 async def test_current_event_question_names_the_program_from_the_selected_document(ai_host):
@@ -146,7 +142,7 @@ async def test_short_named_section_uses_only_its_verified_text(ai_host):
     assert response.status_code == 200
     answer = response.json()
     assert SUPPORT in answer['content'] and HOURS not in answer['content']
-    assert [item['excerpt'] for item in answer['citations']] == [SUPPORT]
+    assert [item['excerpt'] for item in answer['citations']] == [f'Mục “Chương IV. Liên hệ › Điều 7. Hỗ trợ”:\n{SUPPORT}']
     assert not ai_host.models.calls
 
 
@@ -177,7 +173,9 @@ async def test_compact_summary_reads_the_selected_document_every_time(ai_host, m
     assert again.json()['read_coverage']['documents_read'] == 1
     assert SUPPORT not in other.json()['content']
     assert {item['external_document_id'] for item in other.json()['citations']} == {b}
-    assert not ai_host.models.calls
+    # Short sections are told in the document's own words: only the opening is written by the model.
+    assert len(ai_host.models.calls) == 3 and all('about' in call['response_format']['json_schema']['schema']['properties']
+                                                  for call in ai_host.models.calls)
 
 
 def answer_sources(host):

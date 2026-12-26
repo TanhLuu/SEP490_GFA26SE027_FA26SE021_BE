@@ -9,7 +9,6 @@ using BizConnect.InsightsAudit.Application.Features.Exports.Queries.DownloadExpo
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExport;
 using BizConnect.InsightsAudit.Application.Features.Exports.Queries.GetExports;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
-using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RefreshEngagementFlags;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RefreshMemberEngagement;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.RequestEngagementEvaluation;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.UpdateEngagementSchedule;
@@ -41,7 +40,7 @@ public sealed class ReportingController(ISender mediator) : ControllerBase
     public Task<IActionResult> AuditDownload(Guid tenantId,Guid id,CancellationToken ct)=>this.ExportFileAsync(mediator,tenantId,id,ct);
 }
 
-/// <summary>Super Admin: when the member classification runs, and its alert threshold, for every association.</summary>
+/// <summary>Super Admin: when the member classification runs, for every association.</summary>
 [ApiController,Authorize]
 [Route("api/admin/insights/engagement-schedule")]
 public sealed class AdminEngagementScheduleController(ISender mediator) : ControllerBase
@@ -97,9 +96,6 @@ public sealed class EngagementController(ISender mediator) : ControllerBase
     /// <summary>Classify every member now instead of waiting for the daily run (at most every 10 minutes).</summary>
     [HttpPost("evaluations")]
     public Task<EngagementEvaluationResult> Evaluate(Guid tenantId,CancellationToken ct)=>mediator.Send(new RequestEngagementEvaluationCommand(tenantId),ct);
-    /// <summary>"Làm mới dữ liệu": reclassifies every member from current activity, at most every 30 seconds, without AI text.</summary>
-    [HttpPost("refresh")]
-    public Task<EngagementRefreshResult> Refresh(Guid tenantId,CancellationToken ct)=>mediator.Send(new RefreshEngagementFlagsCommand(tenantId),ct);
     /// <summary>"Làm mới dữ liệu" in a member's detail: refreshes that member only, at most every 30 seconds, without AI text.</summary>
     [HttpPost("{companyId:guid}/refresh")]
     public Task<EngagementRefreshResult> RefreshMember(Guid tenantId,Guid companyId,CancellationToken ct)=>mediator.Send(new RefreshMemberEngagementCommand(tenantId,companyId),ct);

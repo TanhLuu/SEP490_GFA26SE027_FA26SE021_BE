@@ -16,7 +16,7 @@ class TrainedModel(BaseModel):
     model_version: str = Field(min_length=1, max_length=64)
     source: Literal["SYNTHETIC", "OBSERVED"]
     trained_at: datetime
-    # The threshold training suggests; the Super Admin's shared threshold (kept by Insights) replaces it per request.
+    # Chosen by training for every association; the curve records what the other thresholds would have given.
     threshold: float = Field(ge=0.05, le=0.95)
     threshold_curve: list[dict[str, float]]
     metrics: dict

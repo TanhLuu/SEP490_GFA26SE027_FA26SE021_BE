@@ -28,8 +28,6 @@ public static class DependencyInjection
         services.AddTenantSession();
         services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
-        // Association refreshes the whole service may run at once; others keep their last result until a slot is free.
-        services.AddSingleton(_ => new EngagementRefreshGate(Math.Clamp(config.GetValue("EngagementFlags:Refresh:MaxConcurrent", 2), 1, 16)));
         services.AddScoped<EngagementMemberRefresh>();
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
         services.AddScoped<IAuditStore, AuditStore>();

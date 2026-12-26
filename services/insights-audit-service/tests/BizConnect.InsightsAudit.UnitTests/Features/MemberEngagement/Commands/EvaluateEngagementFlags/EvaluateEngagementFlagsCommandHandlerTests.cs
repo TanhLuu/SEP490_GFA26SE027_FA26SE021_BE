@@ -10,8 +10,8 @@ namespace BizConnect.InsightsAudit.UnitTests.Features.MemberEngagement.Commands.
 
 /// <summary>
 /// The association-wide classification. Members the model need not see are decided by rule, the others are classified
-/// with the platform's shared threshold, an unavailable member keeps its earlier flag, and only members newly needing
-/// attention are alerted. A missing model collects facts without inventing a prediction.
+/// by the model, an unavailable member keeps its earlier flag, and only members newly needing attention are alerted.
+/// A missing model collects facts without inventing a prediction.
 /// </summary>
 [Trait("Scope", "Core")]
 public sealed class EvaluateEngagementFlagsCommandHandlerTests
@@ -21,11 +21,10 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
     private readonly FakeClassifier _classifier = new();
     private readonly FakeFlagStore _store = new();
     private readonly FakeAlerts _alerts = new();
-    private readonly FakeScheduleStore _settings = new();
     private readonly FixedClock _clock = new(TestData.T0);
 
     private EvaluateEngagementFlagsCommandHandler Handler(IEngagementClassifier? model = null) =>
-        new(_policy, new FakeRoster(Roster(_facts)), _facts, model ?? _classifier, _store, _alerts, _clock, _settings);
+        new(_policy, new FakeRoster(Roster(_facts)), _facts, model ?? _classifier, _store, _alerts, _clock);
     private Task<EngagementEvaluationResult> Run(IEngagementClassifier? model = null) => Handler(model).Handle(new(TestData.Tenant), default);
     private static EngagementMember[] Roster(FakeFacts facts) => facts.Members.Keys.Select(id => new EngagementMember(TestData.Tenant, id, id)).ToArray();
     private Guid Quiet() => _facts.Add([0, 0, 0, 0], [3, 2, 1, 0], TestData.T0.AddDays(10));
@@ -33,7 +32,7 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
 
     private sealed class MissingModel : IEngagementClassifier
     {
-        public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, double? threshold, CancellationToken ct) =>
+        public Task<ClassificationBatch> ClassifyAsync(Guid tenant, IReadOnlyList<MemberSignals> members, CancellationToken ct) =>
             throw new InsightsFailure(InsightsFailureKind.Unavailable, "AI_MODEL_NOT_READY");
     }
 
@@ -43,11 +42,9 @@ public sealed class EvaluateEngagementFlagsCommandHandlerTests
     {
         var quiet = Quiet();
         Active();
-        _settings.Row.Threshold = 0.35m;
 
         var result = await Run();
 
-        Assert.Equal(0.35, _classifier.Threshold);
         Assert.Equal((2, 1, 0, 0, 1, "renewal-test"),
             (result.Members, result.NeedsAttention, result.InsufficientData, result.Skipped, result.NewlyFlagged, result.ModelVersion));
         var evaluation = Assert.Single(_store.Evaluations);

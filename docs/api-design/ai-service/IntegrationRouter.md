@@ -1942,8 +1942,7 @@ Content-Type: application/json
       "previous_total": 10,
       "days_to_term_end": 15
     }
-  ],
-  "threshold": null
+  ]
 }
 ```
 
@@ -1958,7 +1957,6 @@ Content-Type: application/json
 | `members[].b2b_connections_made` | Kết nối mới trong 30 ngày; null khi không áp dụng | `integer / null` | Có thể bỏ qua; nhận null | ≥ 0; ≤ 1000000 | `0` |
 | `members[].previous_total` | Tổng hoạt động 30 ngày trước | `integer` | Bắt buộc | ≥ 0; ≤ 4000000 | `10` |
 | `members[].days_to_term_end` | Số ngày đến hết hạn hội viên; null khi chưa biết | `integer / null` | Có thể bỏ qua; nhận null | ≥ 0; ≤ 3650 | `15` |
-| `threshold` | Ngưỡng cảnh báo | `number / null` | Có thể bỏ qua; nhận null | ≥ 0.05; ≤ 0.95 | `null` |
 
 ### Response sample
 
@@ -1967,7 +1965,6 @@ Content-Type: application/json
   "model": {
     "model_version": "member-renewal-example-v1",
     "threshold": 0.5,
-    "applied_threshold": 0.5,
     "synthetic": true,
     "trained_at": "2026-11-22T02:00:00Z",
     "training_rows": 1600,
@@ -2000,7 +1997,6 @@ Content-Type: application/json
 | `model` | Thông tin model đã áp dụng | `object` | Bắt buộc | Xem Validation | `Xem JSON mẫu` |
 | `model.model_version` | Phiên bản model | `string` | Bắt buộc | Xem Validation | `"member-renewal-example-v1"` |
 | `model.threshold` | Ngưỡng cảnh báo | `number` | Bắt buộc | Xem Validation | `0.5` |
-| `model.applied_threshold` | Ngưỡng thực tế của lần phân loại | `number` | Bắt buộc | Xem Validation | `0.5` |
 | `model.synthetic` | Huấn luyện bằng dữ liệu mô phỏng | `boolean` | Bắt buộc | Xem Validation | `true` |
 | `model.trained_at` | Thời gian huấn luyện | `string (date-time)` | Bắt buộc | Xem Validation | `"2026-11-22T02:00:00Z"` |
 | `model.training_rows` | Số dòng huấn luyện | `integer` | Bắt buộc | Xem Validation | `1600` |
@@ -2016,7 +2012,7 @@ Content-Type: application/json
 
 ### Validation
 
-1–500 hội viên mỗi request. null biểu thị hoạt động không áp dụng, khác với 0 lượt. Nếu mọi nhóm hoạt động đều null, trả INSUFFICIENT_DATA với probability=null và reasons=[]. threshold nếu gửi chỉ áp dụng request hiện tại; bỏ qua/null dùng ngưỡng model. Có tối đa 3 lý do; xác suất là ước tính của model, không khẳng định ý định của doanh nghiệp.
+1–500 hội viên mỗi request. null biểu thị hoạt động không áp dụng, khác với 0 lượt. Nếu mọi nhóm hoạt động đều null, trả INSUFFICIENT_DATA với probability=null và reasons=[]. Ngưỡng gắn cờ lấy từ file model, request không gửi ngưỡng. Có tối đa 3 lý do; xác suất là ước tính của model, không khẳng định ý định của doanh nghiệp.
 
 Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chung được giải thích thêm ở [hướng dẫn AI](README.md).
 

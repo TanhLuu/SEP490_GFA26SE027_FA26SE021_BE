@@ -29,7 +29,6 @@
     <Folder Include="Features\MemberEngagement\Commands\" />
     <Folder Include="Features\MemberEngagement\Commands\EvaluateEngagementFlags\" />
     <Folder Include="Features\MemberEngagement\Commands\QueueEngagementNarrative\" />
-    <Folder Include="Features\MemberEngagement\Commands\RefreshEngagementFlags\" />
     <Folder Include="Features\MemberEngagement\Commands\RefreshMemberEngagement\" />
     <Folder Include="Features\MemberEngagement\Commands\RequestEngagementEvaluation\" />
     <Folder Include="Features\MemberEngagement\Commands\RunEngagementNarrativeJob\" />

@@ -17,7 +17,6 @@ public sealed class MemberRefreshWorld
     public FakeFlagStore Store { get; } = new();
     public FakeAlerts Alerts { get; } = new();
     public FixedClock Clock { get; } = new(TestData.T0);
-    public FakeScheduleStore Schedule { get; } = new();
     public EngagementEvaluation Evaluation { get; }
     public Guid Quiet { get; }
     public Guid Active { get; }
@@ -45,7 +44,7 @@ public sealed class MemberRefreshWorld
     /// <summary>The single-member refresh over the given roster (both members by default).</summary>
     public EngagementMemberRefresh Refresher(params Guid[] roster) =>
         new(Policy, new FakeRoster((roster.Length == 0 ? [Quiet, Active] : roster).Select(id => new EngagementMember(TestData.Tenant, id, id)).ToArray()),
-            Facts, Classifier, Store, Alerts, Clock, Schedule);
+            Facts, Classifier, Store, Alerts, Clock);
 
     public MemberEngagementFlag Latest(Guid company) =>
         Store.Flags.Where(f => f.CompanyId == company).OrderByDescending(f => f.PeriodDate).ThenByDescending(f => f.EvaluatedAt).First();

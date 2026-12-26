@@ -26,8 +26,8 @@ def member(**values):
     return MemberSignals(**{**base, **values})
 
 
-def classify(*members, threshold=None):
-    return handlers.ClassifyCommandHandler().handle(ClassifyCommand(ClassifyBody(tenant_id=uuid4(), members=members, threshold=threshold)))
+def classify(*members):
+    return handlers.ClassifyCommandHandler().handle(ClassifyCommand(ClassifyBody(tenant_id=uuid4(), members=members)))
 
 
 class TestClassifyCommandHandler:
@@ -58,12 +58,14 @@ class TestClassifyCommandHandler:
         assert not (await classify(member(days_to_term_end=None))).members[0].reasons
         assert (await classify(member(days_to_term_end=360))).members[0].reasons[0].feature == "months_to_term_end"
 
-    async def test_N_shared_threshold_is_applied(self, monkeypatch, trained):
-        use_model(monkeypatch, trained, threshold=0.95)
+    async def test_N_the_models_own_threshold_decides(self, monkeypatch, trained):
+        signals = member(previous_total=8, days_to_term_end=10)
+        for threshold, expected in ((0.05, "NEEDS_ATTENTION"), (0.95, "NORMAL")):
+            use_model(monkeypatch, trained, threshold=threshold)
 
-        result = await classify(member(previous_total=8, days_to_term_end=10), threshold=0.05)
+            result = await classify(signals)
 
-        assert (result.members[0].classification, result.model.applied_threshold) == ("NEEDS_ATTENTION", 0.05)
+            assert (result.members[0].classification, result.model.threshold) == (expected, threshold)
 
     async def test_B_scores_before_rounding(self, monkeypatch, trained):
         artifact = {"model": {"intercept": -0.00016, "coefficients": [0] * 6, "mean": [0] * 6, "scale": [1] * 6}}
@@ -91,11 +93,11 @@ class TestClassifyCommandHandler:
         assert sum(m.probability is not None for m in result.members) == 499
 
     async def test_N_explanations_follow_regression_coefficients(self, monkeypatch, trained):
-        use_model(monkeypatch, trained, model_artifact={"model": {
+        use_model(monkeypatch, trained, threshold=0.5, model_artifact={"model": {
             "intercept": 0, "coefficients": [0, 0.2, 0, 0, 0, 0],
             "mean": [0] * 6, "scale": [1] * 6,
         }})
-        result = await classify(member(community_participations=2), threshold=0.5)
+        result = await classify(member(community_participations=2))
         assert [(r.feature, r.effect, r.weight) for r in result.members[0].reasons] == [
             ("community_participations", "RAISES", round(0.2 * log1p(2), 4))]
 

@@ -5,6 +5,7 @@ import re
 from dataclasses import replace
 
 
+from app.features.assistant.document_evidence import without_section
 from app.features.execution.schemas import ExecutionRequest, Message
 from app.core.errors import ErrorCode, ExecutionError
 
@@ -103,7 +104,8 @@ def grounded_reference(history, budget):
                 continue
             for key in ('title', 'excerpt'):
                 value = citation.get(key)
-                if isinstance(value, str) and value.strip() and value not in sources:
+                value = without_section(value) if isinstance(value, str) else ''
+                if value.strip() and value not in sources:
                     sources.append(value)
         if sources:
             from app.features.assistant.assistant_topic import stored_topic, quoted_topic

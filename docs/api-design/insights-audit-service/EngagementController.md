@@ -709,8 +709,7 @@ Schema `EngagementDashboardPage` (ví dụ):
     "trainingRows": 1,
     "testMetrics": {
       "example": 1
-    },
-    "appliedThreshold": null
+    }
   }
 }
 ```
@@ -813,7 +812,6 @@ Schema `EngagementDashboardPage` (ví dụ):
 | `model.trainedAt` | Trường `TrainedAt` của `EngagementDashboardPage` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `model.trainingRows` | Trường `TrainingRows` của `EngagementDashboardPage` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `model.testMetrics` | Trường `TestMetrics` của `EngagementDashboardPage` | `object<string, number>` | Không nullable theo kiểu | Xem Validation | `{"example":1}` |
-| `model.appliedThreshold` | Trường `AppliedThreshold` của `EngagementDashboardPage` | `number` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 

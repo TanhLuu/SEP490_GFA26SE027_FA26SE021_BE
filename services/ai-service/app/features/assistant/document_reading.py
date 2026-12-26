@@ -86,7 +86,6 @@ class ExactMatches:
 class DocumentEvidence:
     hits: tuple[ContextHit, ...]
     total: int
-    overview: bool = False
     whole_section: bool = False
     matches: ExactMatches | None = None
     compound: tuple = ()
@@ -133,16 +132,64 @@ async def query_hits(grounded,request,queries,question,maximum, **options):
     return tuple({hit.chunk_id: hit for hit in round_robin(rankings)}.values())
 
 
+SUMMARY_WORDS = frozenset(words(
+    'tóm tắt tổng hợp tổng quan tóm lược sơ lược vắn tắt khái quát giới thiệu điểm qua đại ý ý chính nội dung chính cốt lõi toàn bộ đầy đủ tất cả các mỗi từng hai ba bốn năm '
+    'tài liệu văn bản file tệp đã đang được chọn giúp giùm hộ cho với tôi mình em anh chị bạn hãy nhé nha ạ đi vui lòng làm ơn muốn biết hiểu của này kia đó những trong từ và lại ra xem '
+    'một số vài thôi vậy thế 1 2 3 4 5 khoảng câu dòng đoạn điểm quan trọng nhất cần nắm là gì nói viết về đề cập đến trình bày cái điều vấn đề sao thế nào ngắn gọn dễ rõ ràng chi tiết đơn giản nhanh người chưa đọc có không '
+    'summary summarize summarise overview main points contents all selected documents document '
+    'the these this please give me an of from in important key what is about'))
+_KINDS = 'bien ban|bao cao|quy che|quy dinh|quy trinh|noi quy|hop dong|dieu le|ke hoach|huong dan|so tay|luat|nghi dinh|nghi quyet|thong tu|thong bao|danh sach|de an|cam nang|report'
+_ASKS_SUMMARY = re.compile(
+    r'\b(?:tom tat|tong hop|khai quat|tong quan|tom luoc|so luoc|van tat|dai y|(?:y|noi dung|diem) chinh|cot loi|summarize|summarise|summary|overview)\b'
+    rf'|\b(?:tai lieu|van ban|file|tep|(?:{_KINDS})(?= nay\b))\b.{{0,25}}\b(?:noi|viet|de cap|trinh bay)\b.{{0,8}}\bgi\b|\bnoi dung\b.{{0,30}}\bgi\b|\bgioi thieu\b.{{0,12}}\b(?:tai lieu|van ban)\b'
+    r'|\bwhat is\b.{0,20}\babout\b')
+
+
 def overview_request(question):
     """A general overview has no subject beyond the selected documents themselves."""
-    generic=set(words('tóm tắt tổng hợp nội dung chính khái quát toàn bộ đầy đủ tất cả các tài liệu văn bản '
-        'đã đang được chọn giúp tôi bạn hãy cho biết của này những trong từ và một số điểm quan trọng '
-        'summary summarize summarise overview main points contents all selected documents document '
-        'the these this please give me an of from in important key'))
     # Presentation wording must not turn a generic overview into a new topic.
-    normalized = ' '.join(words(question))
-    normalized = re.sub(r'\b(?:bang|sang) tieng viet\b', '', normalized)
-    return not (set(normalized.split())-generic)
+    normalized = re.sub(r'\b(?:bang|sang) tieng viet\b', '', ' '.join(words(question)))
+    normalized = re.sub(rf'\b(?:{_KINDS})(?= (?:nay|dang chon|da chon)\b)', '', normalized)  # "Tóm tắt hợp đồng này".
+    return not set(normalized.split()) - SUMMARY_WORDS
+
+
+def asks_summary(question):
+    return bool(_ASKS_SUMMARY.search(' '.join(words(question))))
+
+
+def summary_request(question):
+    """"Tóm tắt giúp mình", "tài liệu này nói về gì": the whole documents, whatever the wording."""
+    return asks_summary(question) and overview_request(question)
+
+
+def titled_documents(question, titles):
+    """The documents ({identity: title}) a request to summarise names, in full or from the beginning of the title.
+
+    () when it asks about something else as well: "tóm tắt mức phí trong Quy chế hội viên" is a question.
+    """
+    asked, found = words(question), []
+    for identity, title in titles.items():
+        title = words(title or '')
+        for size in range(len(title), max(min(1, len(title) - 1), (len(title) - 1) // 2), -1):
+            start = next((i for i in range(len(asked) - size + 1) if asked[i:i + size] == title[:size]), None)
+            if start is not None and not set(title[:size]) <= SUMMARY_WORDS:
+                found.append((identity, start, start + size))
+                break
+    # "Quy chế" begins three titles: only the longest name counts at one place.
+    found = [row for row in found if not any(other[1] <= row[1] and row[2] <= other[2] and other[2] - other[1] > row[2] - row[1] for other in found)]
+    covered = {index for _, start, end in found for index in range(start, end)}
+    left = ' '.join(word for index, word in enumerate(asked) if index not in covered)
+    if found:
+        # "Quy chế" is as much the beginning of "Quy chế quỹ học bổng Ánh Dương" as of "Quy chế hội viên".
+        spans = [asked[start:end] for _, start, end in found]
+        return tuple(identity for identity, title in titles.items() if any(words(title or '')[:len(span)] == span for span in spans)) if (
+            _ASKS_SUMMARY.search(left) and overview_request(left)) else ()
+    # "Tóm tắt file Report1", "tóm tắt luật thuế": everything it says beyond the request itself is part of one title.
+    text, named = ' '.join(asked), {word for word in asked if word not in SUMMARY_WORDS}
+    clear = (len(named) >= 3 or re.search(rf'\b(?:tai lieu|van ban|file|tep|{_KINDS})\b', text) or any(re.fullmatch(r'(?=.*\d)(?=.*[a-z])\w+', word) for word in named))
+    if not named or not clear or not _ASKS_SUMMARY.search(' '.join(word for word in asked if word not in named)):
+        return ()
+    return tuple(identity for identity, title in titles.items() if named <= set(words(title or '')))
 
 
 async def document_hits(database, base):
@@ -182,16 +229,6 @@ async def section_evidence(grounded, base, lookup):
     return None
 
 
-def named_overview(question, hits):
-    """A request naming exactly one full title covers all sections of that document."""
-    if not hits or len({hit.document_id for hit in hits}) != 1:
-        return False
-    title = ' '.join(words(hits[0].title or ''))
-    query = ' '.join(words(question))
-    return bool(title and re.fullmatch(
-        r'(?:hay )?tom tat (?:noi dung (?:chinh )?(?:cua )?)?(?:tai lieu )?' + re.escape(title), query))
-
-
 def without_repeated_titles(hits):
     """A standalone cover title is already available in the citation metadata."""
     content = {h.document_id for h in hits if body(h.content) != h.title}
@@ -202,9 +239,8 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
     """Read every chunk in scope. Ranking sets the order for focused questions."""
     maximum = min(grounded.settings.document_read_max_chunks, grounded.settings.rag_max_top_k)
     request = retrieval_request(command, maximum)
-    overview = (summary or operation == 'SUMMARIZE_DOCUMENT') and overview_request(question)
     allowed = tuple(dict.fromkeys(command.association_document_ids or ()))
-    lookup = section_request(question) if allowed and not overview else None
+    lookup = section_request(question) if allowed else None
     database = grounded.execution.database
     base = PostgresContextRetriever(database, grounded.settings).statement(
         request, match_only=False).order_by(None).limit(None)
@@ -225,8 +261,6 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
                     return DocumentEvidence(hits, len(hits), compound=((EvidenceQuote(hit, raw), display),))
     if not lookup and len(hits) > 1:
         hits = without_repeated_titles(hits)
-    if not lookup and (summary or operation in {'SUMMARIZE_DOCUMENT', 'SUMMARIZE_SECTION'}):
-        overview = overview or named_overview(question, hits)
     if (not summary and not lookup and not topic_question and operation in {'ANSWER', 'COMPARE'}
             and 1 < len(allowed) <= grounded.settings.document_read_max_citations
             and not current_event_question(question)):
@@ -281,16 +315,16 @@ async def collect_document_evidence(grounded,command,queries,summary,operation,q
                     reviewed = await multilingual_passages(grounded.execution, command, hits, question,
                         window, grounded.settings.document_read_max_citations)
                     if reviewed:
-                        return DocumentEvidence(hits, len(hits), overview=overview,
-                                                compound=reviewed.rows, partial_review=reviewed.partial)
+                        return DocumentEvidence(hits, len(hits), compound=reviewed.rows,
+                                                partial_review=reviewed.partial)
             except ExecutionError as error:
                 passages = ()
                 if error.code not in {ErrorCode.ASSISTANT_INVALID_RESPONSE, ErrorCode.OUTPUT_TRUNCATED}:
                     raise
         if passages:
-            return DocumentEvidence(hits, len(hits), overview=overview, compound=passages)
-    if overview or not hits or current_event_question(question):
-        return DocumentEvidence(hits, len(hits), overview=overview)
+            return DocumentEvidence(hits, len(hits), compound=passages)
+    if not hits or current_event_question(question):
+        return DocumentEvidence(hits, len(hits))
     if comparison(question):
         return DocumentEvidence(hits, len(hits))
     if lookup and lookup.numbered:

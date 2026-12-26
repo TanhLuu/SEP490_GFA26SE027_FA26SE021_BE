@@ -7,6 +7,7 @@ passages do not support is discarded.
 """
 from collections import Counter
 from dataclasses import dataclass
+from functools import partial as bound
 from difflib import SequenceMatcher
 import json
 import math
@@ -14,6 +15,7 @@ import re
 
 from app.core.errors import ErrorCode, ExecutionError
 from app.core.vietnamese_policy import fold, mostly_vietnamese, vietnamese_word
+from app.features.assistant.answer_sources import MAX_LINES, QUOTE_CHARS, closest_line, proof_quotes, translated_quotes
 from app.features.assistant.amount_ranges import UNIT_WORDS, holds_amount, priced_per, range_rows, unit_pattern
 from app.features.assistant.assistant_dialogue import has_accents, spelled, typed
 from app.features.assistant.assistant_grounding import body, words
@@ -68,8 +70,6 @@ _MAX_PASSAGE_CHARS = 5600
 _LANGUAGE_CHARS = 400
 _RARE = .25
 _CLOSEST_CHARS = 1700
-_MAX_QUOTES = 3
-_QUOTE_CHARS = 700
 _HINT_CHARS = 900
 _REPEATED_CHARS = 40
 _MAX_ASPECTS = 5
@@ -114,6 +114,7 @@ _SET_SUFFIX = re.compile(rf'\s+(?:trong|ở|theo|của|giữa)\s+{_SET}', re.I)
 _ACROSS = re.compile(rf'\b(?:so sánh|khác nhau|giống nhau|đối chiếu)\b|{_SET}', re.I)
 _CLOSE_SCORE = .05
 _MAX_CLOSE_DOCUMENTS = 3
+_MAX_SOURCES = 28  # For one answer; the back end accepts 32.
 # English passages score a little lower than Vietnamese ones for a Vietnamese question.
 _ROUTE_SCORE = .1
 
@@ -585,10 +586,9 @@ class ReaderValidator:
         if text:
             if _unaccented(text) and not re.search(r'\b(?:the|is|are|of|to|and|for|in)\b', text, re.I):
                 # The fact was found but typed without accents: show the sentence of the document instead.
-                proof = proof_quotes(text, data['source'], self.question, self.passages)
-                if (proof and len(words(proof[0].quote)) >= 6 and not _unaccented(proof[0].quote)
-                        and mostly_vietnamese(proof[0].quote)):
-                    text = f'Theo tài liệu: “{proof[0].quote}”'
+                proof = closest_line(text, data['source'], self.question, self.passages)
+                if proof and len(words(proof.quote)) >= 6 and not _unaccented(proof.quote) and mostly_vietnamese(proof.quote):
+                    text = f'Theo tài liệu: “{proof.quote}”'
             # An English sentence copied with a single "và" in it is still English: it is translated, not thrown away.
             copied = re.sub(r'\bvà\b', 'and', text)
             text = copied if copied != text and copied.isascii() and len(words(text)) >= 8 and not mostly_vietnamese(copied) else text
@@ -793,51 +793,6 @@ class QuoteValidator(ReaderValidator):
         return super().validate(json.dumps(dict(source=source, answer=data['answer'] if source else ''), ensure_ascii=False))
 
 
-def _lines(passage):
-    """Exact slices of the stored passage, short enough to show as a citation."""
-    for line in passage.text.splitlines():
-        line = line.strip()
-        if len(line) <= _QUOTE_CHARS:
-            yield line
-            continue
-        start = 0
-        while start < len(line):
-            end = len(line) if len(line) - start <= _QUOTE_CHARS else (
-                max((m.end() for m in re.finditer(r'[.;!?](?=\s)', line[start:start + _QUOTE_CHARS])), default=0) + start)
-            end = end if end > start else start + _QUOTE_CHARS
-            yield line[start:end].strip()
-            start = end
-
-
-def proof_quotes(answer, source, question, passages):
-    """Choose the original lines carrying the answer's figures and words, preferring the passage the model named."""
-    wanted, asked = set(words(answer)), set(words(question))
-    figures = evidence_numbers(answer)
-    rows = []
-    for index, passage in enumerate(passages, 1):
-        for line in _lines(passage):
-            original = line and as_written(line, passage.hit.content)
-            if not original:
-                continue
-            present, numbers = set(words(line)), evidence_numbers(line) & figures
-            shared = len(present & wanted) / math.sqrt(len(present) + 4)
-            rows.append((3 * len(numbers) + shared + .4 * len(present & asked) / math.sqrt(len(present) + 4)
-                         + (1.5 if index == source else 0), numbers, present & wanted, EvidenceQuote(passage.hit, original)))
-    if not rows:
-        return ()
-    best = max(rows, key=lambda row: row[0])
-    chosen, open_figures, open_words = [best[3]], figures - best[1], wanted - asked - best[2]
-    # Another line is cited only for a part of the answer that the lines so far do not show.
-    while len(chosen) < _MAX_QUOTES:
-        gain, row = max(((3 * len(row[1] & open_figures) + len(row[2] & open_words), row) for row in rows),
-                        key=lambda item: (item[0], item[1][0]))
-        if gain < 3:
-            break
-        chosen.append(row[3])
-        open_figures, open_words = open_figures - row[1], open_words - row[2]
-    return tuple({(quote.hit.chunk_id, quote.quote): quote for quote in chosen}.values())
-
-
 def range_sentence(question, passages):
     """The same for rules written as sentences ("Từ 20 ngày tuổi trở đi cho ăn 4 lần")."""
     if not re.search(r'\d\s*[^\W\d]', question):
@@ -1025,7 +980,7 @@ def coded_line(question, passages):
     code = rf'(?<![\w-]){re.escape(next(iter(codes)))}(?![\w-])'
     lines = list(dict.fromkeys(line.strip() for p in passages for line in p.text.splitlines() if re.search(code, line, re.I)))
     defined = [line for line in lines if re.match(rf'\W*{code}', line, re.I)] or lines
-    return defined[0] if len(defined) == 1 and len(defined[0]) <= _QUOTE_CHARS else None
+    return defined[0] if len(defined) == 1 and len(defined[0]) <= QUOTE_CHARS else None
 
 
 _ASKS_SOMETHING = re.compile(r'\b(?:bao nhieu|may|gi|nao|dau|sao|bao lau|bao gio|the nao)\b')
@@ -1050,7 +1005,7 @@ def telling_clause(question, hits, foreign=frozenset()):
     for passage in pack(hits, sum(len(hit.content) + len(heading(hit)) + 8 for hit in hits) + 1, question):
         for line in passage.text.splitlines():
             for part in [line] if ' | ' in line else re.split(r'(?<=[.!?;])\s+', line):
-                if len(typed(part)) >= 3 and len(part) <= _QUOTE_CHARS:
+                if len(typed(part)) >= 3 and len(part) <= QUOTE_CHARS:
                     holding.setdefault(part.strip(), passage)
     clauses, split = list(holding), spelled(question)
     present = [split(clause) for clause in clauses]
@@ -1194,6 +1149,18 @@ async def _tasks(grounded, command, question, groups, vectors, whole=False):
     return sorted(tasks, key=lambda task: order[task[1]])
 
 
+async def _compared(grounded, command, texts):
+    """The texts as vectors, None when the service cannot give them: a source line is then chosen by its figures and names."""
+    from app.features.execution.embeddings import create_embedding_service
+    service, vectors = create_embedding_service(grounded.execution.database, grounded.settings), []
+    try:
+        for start in range(0, len(texts), 32):
+            vectors += (await service.embed_with_model(command.tenant_id, texts[start:start + 32]))[1]
+    except ExecutionError:
+        return None
+    return vectors
+
+
 async def _embed_together(grounded, command, texts, vectors):
     """The question and its parts in one request instead of one request each."""
     from app.features.execution.embeddings import create_embedding_service
@@ -1241,6 +1208,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
     vectors, sections, quotes, read, calls, usage, unusable = {}, [], [], [], 0, None, False
     tasks = await _tasks(grounded, command, question, groups, vectors, whole)
     many = len({identities for _, identities, _ in tasks}) > 1
+    most = max(2, min(MAX_LINES, _MAX_SOURCES // max(1, len(tasks))))
     # A comparison expects every document to answer. Otherwise most of the documents rightly have nothing to say,
     # and asking each of them again would only spend model calls.
     expected = not many or whole or bool(_ACROSS.search(question))
@@ -1416,7 +1384,7 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
             text = calculation_text(data, result[0], source) if result else None
             if not text:
                 return None
-            found = proof_quotes(f"{data['rule']} {' '.join(format(value.normalize(), 'f') for value in result[1])}", 0, asked, near)
+            found = proof_quotes(data['rule'], 0, asked, near, needed=[format(value.normalize(), 'f') for value in result[1]], most=most)
             read.extend(quote.hit for quote in found)
             return (text, found) if found else None
 
@@ -1443,8 +1411,8 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
 
         async def names_another_row(data, passages, known=None):
             """The fee of "Ô tô con" given for "xe buýt". known: skip the check when every word asked is in the document."""
-            row = next((quote.quote for quote in proof_quotes(data['answer'], data['source'], asked, passages)[:1]
-                        if ' | ' in quote.quote), '')
+            nearest = closest_line(data['answer'], data['source'], asked, passages)
+            row = nearest.quote if nearest and ' | ' in nearest.quote else ''
             label = row.split(' | ')[0]
             if (not row or set(words(label.split(': ')[-1])) <= set(words(asked)) or re.search(r'\b(?:nào|ai|gì|những|các)\b', asked, re.I)
                     or known is not None and not (mostly_vietnamese(row) and unknown_kind(asked, label, known))):
@@ -1502,7 +1470,12 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
         if not data['answer']:
             continue
         data['answer'] = localised(data['answer'] if settled else confirmed(asked, data['answer']))
-        proof = settled[1] if settled else proof_quotes(data['answer'], data['source'], asked, passages)
+        if settled:
+            proof = settled[1]
+        elif passages[0].hit.external_document_id in foreign:
+            proof = await translated_quotes(data['answer'], data['source'], asked, passages, bound(_compared, grounded, command), most=most)
+        else:
+            proof = proof_quotes(data['answer'], data['source'], asked, passages, most=most)
         if not proof:
             continue
         first = len(quotes) + 1
