@@ -30,7 +30,7 @@ from app.features.assistant.document_reading import (
 from app.features.assistant.document_sections import names_section
 from app.features.assistant.grounded_reader import read_answer
 from app.features.assistant.document_outline import code_sections, model_sections, name_sections, outline_sections
-from app.features.assistant.numbered_sections import read_numbered_sections
+from app.features.assistant.numbered_sections import OUTLINED, read_numbered_sections
 from app.features.assistant.document_lists import list_sections
 from app.features.assistant.people_roster import groundless_person, owner_sections, roster_sections
 from app.features.assistant.person_details import detail_sections
@@ -38,6 +38,7 @@ from app.features.assistant.role_evidence import another_post, right_posts, role
 from app.features.assistant.scattered_lists import scattered_sections
 from app.features.assistant.section_translation import sections_in_vietnamese
 from app.features.assistant.summary_answer import summary_answer
+from app.features.assistant.translated_topics import topic_answer
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.assistant.document_read_budget import context_window, fits
 from app.features.assistant.document_synthesis import synthesis_contract, synthesis_messages, translation_messages
@@ -235,6 +236,29 @@ async def _summarized(grounded, command, question, **wanted):
     return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}), coverage, usage), read
 
 
+# "Mục 3 gồm những phần nào" asks for the headings below it, not for what they say.
+_ASKS_PARTS = re.compile(r'\b(?:gom|bao gom|co|chia (?:thanh|lam)) (?:nhung |cac |may |bao nhieu )(?:gi|muc|phan|chuong|noi dung|tieu muc)\b')
+
+
+async def _section_shown(grounded, command, question, written, limit):
+    """The document's own words, complete: there is nothing to choose or to check with a model. None when they do not fit."""
+    sections, quotes, passages, partial = written
+    asked = ' '.join(words(question))
+    if partial and len(sections) == 1 and (_SUMMARISE.search(asked) or sections[0]['text'].endswith(OUTLINED) and not _ASKS_PARTS.search(asked)):
+        # "Tóm tắt chương 2": too long to show, and its beginning or its headings are no summary.
+        summarized = await _summarized(grounded, command, question, section=passages)
+        if summarized is not None:
+            return summarized
+    usage = await sections_in_vietnamese(grounded, command, sections)
+    content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
+    if not citations or len(content) > limit:
+        return None
+    coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
+        len({hit.document_id for hit in passages}), len(passages), len(passages), 0, partial)
+    return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
+                          coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
+
+
 async def answer_from_passages(grounded, command, queries, question, summary, operation, topic_question, selected):
     """The general reader for ordinary questions. None (no usable model output) leaves it to the readers below."""
     about_each = bool(_ABOUT_EACH.search(' '.join(words(question))))
@@ -251,20 +275,9 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
     limit = min(settings.assistant_max_output_chars, settings.conversation_message_max_chars)
     written = read_numbered_sections(question, hits, maximum=limit, max_citations=settings.document_read_max_citations)
     if written:
-        # The document's own words, complete: there is nothing to choose, to translate or to check with a model.
-        sections, quotes, passages, partial = written
-        if partial and len(sections) == 1 and _SUMMARISE.search(' '.join(words(question))):
-            # "Tóm tắt chương 2": too long to show, and its beginning or its headings are no summary.
-            summarized = await _summarized(grounded, command, question, section=passages)
-            if summarized is not None:
-                return summarized
-        usage = await sections_in_vietnamese(grounded, command, sections)
-        content, citations = answer_material(json.dumps({'sections': sections}, ensure_ascii=False), quotes)
-        if citations and len(content) <= limit:
-            coverage = DocumentReadCoverage(len(command.association_document_ids or ()),
-                len({hit.document_id for hit in passages}), len(passages), len(passages), 0, partial)
-            return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
-                                  coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
+        shown = await _section_shown(grounded, command, question, written, limit)
+        if shown is not None:
+            return shown
     listed = None
     for read in (bound(outline_sections, maximum=limit), name_sections, code_sections, model_sections) if not topic_question else ():
         listed = listed or await people_listed(grounded, command, question, hits, read)
@@ -286,6 +299,18 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         if listed:
             listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
         listed = listed or await people_listed(grounded, command, question, hits, scattered_sections)
+    # "Kế hoạch kiểm thử" is the "Test Plan" of a document in English. "Có mấy loại?" is complete only with the conversation.
+    found = None
+    for wording in dict.fromkeys((*(queries[:1] if topic_question and queries else ()), question)) if not listed and not summary else ():
+        found = found or await topic_answer(grounded, command, wording, hits)
+    if found:
+        if found.shown:
+            written = read_numbered_sections(question, hits, maximum=limit, max_citations=settings.document_read_max_citations, chosen=found.shown)
+            if written and (shown := await _section_shown(grounded, command, question, written, limit)):
+                return shown
+        else:
+            listed = await people_listed(grounded, command, question, hits, lambda *_: found.rows)
+            listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
     if not listed and roster_request(question):
         return None
     asked = question

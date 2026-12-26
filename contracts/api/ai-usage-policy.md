@@ -70,4 +70,5 @@ Nhập/hiển thị thời gian và chu kỳ ngày/tháng theo Việt Nam UTC+7,
 
 Cấu hình triển khai của ai-service (không có màn hình SA): `AI_DOCUMENT_READ_MAX_CALLS=8`, `AI_DOCUMENT_READ_MAX_CHUNKS=40`,
 `AI_DOCUMENT_READ_OUTPUT_TOKENS=768`, `AI_DOCUMENT_READ_MAX_CITATIONS=16`, `AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS=180`.
+Giới hạn 16 nguồn áp dụng cho câu hỏi thường; bản tóm tắt tài liệu dùng `AI_DOCUMENT_SUMMARY_MAX_CITATIONS=32` (mức cao nhất Company chấp nhận) để mọi con số đều có dòng gốc kèm theo.
 Mỗi câu hỏi thành công vẫn trừ một lượt Company; các execution chọn đoạn/tổng hợp chỉ ghi chi phí model.

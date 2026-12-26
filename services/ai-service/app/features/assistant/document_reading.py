@@ -142,6 +142,7 @@ _KINDS = 'bien ban|bao cao|quy che|quy dinh|quy trinh|noi quy|hop dong|dieu le|k
 _ASKS_SUMMARY = re.compile(
     r'\b(?:tom tat|tong hop|khai quat|tong quan|tom luoc|so luoc|van tat|dai y|(?:y|noi dung|diem) chinh|cot loi|summarize|summarise|summary|overview)\b'
     rf'|\b(?:tai lieu|van ban|file|tep|(?:{_KINDS})(?= nay\b))\b.{{0,25}}\b(?:noi|viet|de cap|trinh bay)\b.{{0,8}}\bgi\b|\bnoi dung\b.{{0,30}}\bgi\b|\bgioi thieu\b.{{0,12}}\b(?:tai lieu|van ban)\b'
+    r'|\b(?:chi tiet|thong tin|tim hieu|biet them)\b.{0,12}\b(?:tai lieu|van ban)(?: (?:nay|do|tren))?$'  # "Tôi muốn biết chi tiết về tài liệu này".
     r'|\bwhat is\b.{0,20}\babout\b')
 
 

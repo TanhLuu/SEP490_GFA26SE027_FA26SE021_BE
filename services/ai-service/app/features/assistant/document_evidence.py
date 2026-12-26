@@ -1,10 +1,10 @@
 """Verbatim evidence selection and paragraph-to-source mapping for document workflows."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import re
 
 from app.core.errors import ErrorCode, ExecutionError
-from app.core.vietnamese_policy import DOCUMENT_CODE, equations
+from app.core.vietnamese_policy import DOCUMENT_CODE, equations, mostly_vietnamese
 from app.features.assistant.assistant_grounding import body, words
 from app.features.assistant.assistant_answer_language import validate_preferred_language
 from app.features.execution.output_validation import (
@@ -259,24 +259,82 @@ def own_words(content, citations):
     sources = [' '.join(citation.excerpt.split()).casefold() for citation in citations or ()]
     if not sources:
         return content
+    lines = [_own(line, sources) for line in content.splitlines()]
+    # An answer that is nothing but a copy still has to be in Vietnamese.
+    return '\n'.join(lines) if any(re.search(r'\w', line) for line in lines) else content
 
+
+FILE_NAME = re.compile(r'[\w<>()&-]+(?: [\w<>()&-]+){0,6}\.(?:xlsx?|docx?|pptx?|pdf|csv|txt|json|ya?ml|md|sql|png|jpe?g|zip)\b', re.I)
+
+
+def without_files(text, source):
+    """The text without the file names it takes from its source: "Report5_Unit Test_<Service>.xls" belongs to no language."""
+    source = source.casefold()
+
+    def named(match):
+        parts = match[0].split(' ')
+        at = next((index for index in range(len(parts)) if ' '.join(parts[index:]).casefold() in source), len(parts))
+        return ' '.join(parts[:at])
+    return FILE_NAME.sub(named, text)
+
+
+def _own(line, sources):
     def copied(text):
         text = ' '.join(text.split()).casefold().rstrip('.;')
         return bool(text) and any(text in source for source in sources)
-    lines = []
-    for line in content.splitlines():
-        # “I. Record of Changes”: a short quotation is a name; a long one has to be in the source.
-        line = re.sub(r'“([^”\n]+)”', lambda match: '“”' if len(match[1]) <= 80 or copied(match[1]) else match[0], line)
-        line = re.sub(r'\(([^()\n]{12,})\)', lambda match: '' if copied(match[1]) else match[0], line)
-        line = re.sub(r'^\s*[-•*]\s+', '', line)
-        head, separator, value = line.partition(': ')
-        if copied(line):
-            continue
-        if separator and copied(value):
-            line = head + separator
-        lines.append(' '.join(part for part in re.split(r'(?<=[.!?])\s+(?=[A-Z])', line) if len(part.split()) < 4 or not copied(part)))
-    # An answer that is nothing but a copy still has to be in Vietnamese.
-    return '\n'.join(lines) if any(re.search(r'\w', line) for line in lines) else content
+    line = re.sub(r'^\s*[-•*]\s+', '', line)
+    if copied(line):  # As a whole, before its asides are taken out.
+        return ''
+    line = without_files(line, '\n'.join(sources))
+    # “I. Record of Changes”: a short quotation is a name; a long one has to be in the source.
+    line = re.sub(r'“([^”\n]+)”', lambda match: '“”' if len(match[1]) <= 80 or copied(match[1]) else match[0], line)
+    line = re.sub(r'\(([^()\n]{12,})\)', lambda match: '' if copied(match[1]) else match[0], line)
+    if ' | ' in line:  # A row of a table: what each cell copies is a value of the document.
+        cells = (cell.partition(': ') for cell in line.split(' | '))
+        return ' | '.join(head + separator if copied(value) or not separator and copied(head) else head + separator + value for head, separator, value in cells)
+    head, separator, value = line.partition(': ')
+    if separator and copied(value):
+        line = head + separator
+    return ' '.join(part for part in re.split(r'(?<=[.!?])\s+(?=[A-Z])', line) if len(part.split()) < 4 or not copied(part))
+
+
+_BOLD_NAME = re.compile(r'(\s*(?:[-•*]\s+)?)\*\*([^*“”\n]{1,80})\*\*(?=:|$)')
+
+
+def in_vietnamese(content, citations):
+    """(content, citations) with only what is written in Vietnamese or copied from the sources; None when nothing is left.
+
+    One heading or sentence that stayed in another language must not cost the reader the whole answer: a heading is
+    quoted as the name it is, a sentence is left out, and the citations keep pointing at the paragraphs as they now read.
+    """
+    if mostly_vietnamese(own_words(content, citations)):
+        return content, citations
+    sources = [' '.join(citation.excerpt.split()).casefold() for citation in citations or ()]
+
+    def readable(line):
+        return mostly_vietnamese(_own(line, sources)) if re.search(r'[^\W\d_]', _own(line, sources)) else True
+    paragraphs, told = {}, False
+    for paragraph in content.split('\n\n'):
+        lines = []
+        for line in paragraph.splitlines():
+            if not readable(line):
+                line = _BOLD_NAME.sub(r'\1**“\2”**', line, count=1)
+            if not readable(line):
+                mark = re.match(r'\s*(?:[-•*]\s+)?(?:\*\*[^*\n]+\*\*: )?', line)[0]
+                kept = [part for part in re.split(r'(?<=[.!?])\s+', line[len(mark):]) if readable(part)]
+                line = mark + ' '.join(kept) if kept and readable(mark) else ''
+                if not line:
+                    continue
+            lines.append(line)
+        said = any(mostly_vietnamese(line) and not re.fullmatch(r'\s*(?:\*\*[^*]+\*\*|.*:)\s*', line) for line in lines)
+        told = told or said
+        # A title above nothing says nothing.
+        paragraphs[paragraph] = '\n'.join(lines) if said or len(lines) == len(paragraph.splitlines()) else ''
+    left = [replace(citation, supports=tuple(dict.fromkeys(filter(None, (paragraphs.get(text, text) for text in citation.supports)))))
+            for citation in citations or ()]
+    left = tuple(citation for citation, before in zip(left, citations or ()) if citation.supports or not before.supports)
+    text = '\n\n'.join(filter(None, paragraphs.values()))
+    return (text, left) if told and left and mostly_vietnamese(own_words(text, left)) else None
 
 
 def answer_material(value, quotes, *, label_sources=False):

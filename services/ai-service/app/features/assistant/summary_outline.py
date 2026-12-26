@@ -48,6 +48,11 @@ def native(name):
         any(fold(word) != word.casefold() for word in found) or all(map(vietnamese_word, found)))
 
 
+def as_named(name):
+    """An English heading or row name inside a Vietnamese sentence is quoted: “Deployment and Recovery Test”. "BNI Connect" stands as it is."""
+    return f'“{name}”' if '“' not in name and not native(name) and re.search(r'(?<=\s)[a-z]{2,}', name) else name
+
+
 def _repeated(before, text):
     """How much of a passage only repeats the end of the one before it."""
     return next((size for size in range(min(len(before), len(text), 400), 7, -1) if before.endswith(text[:size])), 0)
@@ -84,7 +89,22 @@ def document_rows(hits):
             listing = fold(line.casefold()) in _CONTENTS or listing and bool(re.search(r'\s\d{1,3}$', line))
             if line and not listing and not _CONTENTS_LINE.search(line):
                 rows.append(Row(hit, path, line, line))
-    return _without_repeats(_with_leads(_with_printed_headings(_unwrapped(_plain(rows)))))
+    return _without_repeats(_with_leads(_with_printed_headings(_unwrapped(_plain(_without_column_names(rows))))))
+
+
+def _without_column_names(rows):
+    """Each row of a table repeats the names of its columns: the line that only lists them says nothing by itself."""
+    result, below, path = [], set(), None
+    for row in reversed(rows):
+        cells = [cell.partition(': ')[::2] for cell in row.text.split(' | ')]
+        if row.path != path:
+            below, path = set(), row.path
+        if len(cells) > 1 and any(value for _, value in cells):
+            below = {part.strip() for name, _ in cells for part in (name, *name.split(' / '))}
+        elif len(cells) > 1 and below and all(name.strip() in below for name, _ in cells):
+            continue
+        result.append(row)
+    return result[::-1]
 
 
 _COVER = re.compile(r'[–—-]\s?.{3,60}\b(?:19|20)\d\d\s*[–—-]')  # "– Ho Chi Minh City, September 2026 –".
@@ -132,9 +152,14 @@ def _with_printed_headings(rows):
     def marked(index):
         return bool(re.fullmatch(r'==+[^=].*==+', rows[index].text))
 
+    def numbered(index):
+        # "5.7 Runtime Benchmark" is a heading whatever stands above it; in a table of contents the next line is one as well.
+        shaped = rf'\d{{1,2}}(?:\.\d{{1,2}})+\.?\s+[{CAPITAL}][^|]{{2,68}}(?<![.,:;!?])'
+        return bool(re.fullmatch(shaped, rows[index].text)) and ': ' not in rows[index].text and index + 1 < len(rows) and not re.fullmatch(shaped, rows[index + 1].text)
+
     def printed(index):
         text = rows[index].text
-        return marked(index) or (3 < len(text) <= 70 and re.match(rf'(?:\d+(?:\.\d+)+\.?\s+)?[{CAPITAL}]', text) and text[-1] not in '.,:;!?|'
+        return marked(index) or numbered(index) or (3 < len(text) <= 70 and re.match(rf'(?:\d+(?:\.\d+)+\.?\s+)?[{CAPITAL}]', text) and text[-1] not in '.,:;!?|'
                 and ' | ' not in text and ': ' not in text and not _ITEM.match(text) and len(text.split()) <= 16
                 and index + 1 < len(rows) and len(rows[index + 1].text) >= 60
                 and (index == 0 or marked(index - 1) or rows[index - 1].text[-1] in '.!?;)' or is_table(rows[index - 1]) or rows[index - 1].path != rows[index].path))
@@ -357,6 +382,17 @@ def table_cells(rows):
     return cells if len(cells) >= 2 and len({row[0][0] for row in cells}) == 1 else []
 
 
+TICKS = frozenset('x ✓ ✔ ☑ ●'.split())
+
+
+def ticked(cells):
+    """[(row, the columns ticked in it)] of a table that only holds ticks: "Load testing: System"; [] for any other table."""
+    values = [value.casefold() for row in cells for _, value in row[1:]]
+    if not any(value in TICKS for value in values) or not all(value in TICKS or value in ('', '-', '–', '[trống]') for value in values):
+        return []
+    return [(row[0][1], [name.split(' / ')[-1] for name, value in row[1:] if value.casefold() in TICKS]) for row in cells]
+
+
 def table_statement(cells):
     """What a table says, by its own cells: every value of a small one, else what it lists. Columns without a Vietnamese name are not named."""
     if not cells:
@@ -366,16 +402,25 @@ def table_statement(cells):
         key = f'“{key}”'
     named = [name for name in columns if native(name)]
     lower = lambda text: text if text[:2].isupper() else text[:1].lower() + text[1:]
-    if len(columns) == 1 and len(cells) <= 6 and named:
-        text = f'{columns[0]} theo {lower(key)}: ' + '; '.join(f'{row[0][1]} – {row[1][1]}' for row in cells)
+    if len(columns) == 1 and len(cells) <= 6 and named and all(as_named(row[1][1]) == row[1][1] for row in cells):
+        text = f'{columns[0]} theo {lower(key)}: ' + '; '.join(f'{as_named(row[0][1])} – {row[1][1]}' for row in cells)
         if len(text) <= 280:
             return text + '.'
     if 2 <= len(columns) <= 3 and len(named) == len(columns) and len(cells) <= 6 and all(
             [name for name, _ in row[1:]] == columns and all(native(value) or not re.search(r'[^\W\d_]{4}', value) for _, value in row[1:]) for row in cells):
-        text = f'{key[:1].upper()}{key[1:]} ({" / ".join(map(lower, columns))}): ' + '; '.join(f'{row[0][1]} – {" / ".join(value for _, value in row[1:])}' for row in cells)
+        text = f'{key[:1].upper()}{key[1:]} ({" / ".join(map(lower, columns))}): ' + '; '.join(f'{as_named(row[0][1])} – {" / ".join(value for _, value in row[1:])}' for row in cells)
         if len(text) <= 280:
             return text + '.'
-    names, listed = list(dict.fromkeys(row[0][1] for row in cells)), []
+    # Who does what, before a table of long texts is only named: "Vai trò theo người thực hiện: …".
+    for name in named if 1 < len(cells) <= 6 and len(columns) > 1 else ():
+        values = [next((value for column, value in row[1:] if column == name), '') for row in cells]
+        if all(values) and len(set(values)) > 1 and all(native(value) and len(value) <= 40 for value in values):
+            text = f'{name[:1].upper()}{name[1:]} theo {lower(key)}: ' + '; '.join(f'{as_named(row[0][1])} – {value}' for row, value in zip(cells, values))
+            others = [lower(column) for column in named if column != name][:4]
+            text += f'. Bảng còn cho biết {", ".join(others)}' if others else ''
+            if len(text) <= 260:
+                return text + '.'
+    names, listed = list(dict.fromkeys(as_named(row[0][1]) for row in cells)), []
     while len(listed) < min(6, len(names)) and len('; '.join((*listed, names[len(listed)]))) <= 110:
         listed.append(names[len(listed)])
     # "(1; 2; 3)": the numbers of the rows tell nothing.

@@ -116,8 +116,8 @@ def fitted(summary, room, together, section=''):
 
 
 # ---- the sources ----
-def _slice(rows, text):
-    """What the document writes in these lines, as one exact piece of it short enough to show."""
+def _slice(rows, text, said=''):
+    """What the document writes in these lines, as one exact piece of it short enough to show. said: the sentence it has to contain."""
     content, start, end = rows[0].hit.content, None, 0
     for row in rows:
         at = content.find(row.source, end)
@@ -137,6 +137,8 @@ def _slice(rows, text):
     for index, first in enumerate(marks[:-1]):
         last = max((mark for mark in marks[index + 1:] if mark - first <= _QUOTE_CHARS), default=min(len(line), first + _QUOTE_CHARS))
         piece = line[first:last]
+        if said and said in line and said not in piece:
+            continue
         best = max(best, (len(wanted & set(words(piece))) + 3 * len(figures & evidence_numbers(piece)) - .001 * first, first, last))
     return line[best[1]:best[2]].strip()
 
@@ -151,7 +153,34 @@ def _quotes(statement, order):
             runs[-1].append(row)
         else:
             runs.append([row])
-    return [EvidenceQuote(run[0].hit, text) for run in runs if (text := _slice(run, statement.text))]
+    return [EvidenceQuote(run[0].hit, text) for run in runs if (text := _slice(run, statement.text, statement.said))]
+
+
+def _needed(quotes, text):
+    """(the quotes, how many of the first ones it takes to show every figure of the sentence)."""
+    figures, shown, needed = evidence_numbers(text), set(), []
+    for quote in sorted(quotes, key=lambda quote: -len(figures & evidence_numbers(quote.quote))):
+        if not needed or (figures - shown) & evidence_numbers(quote.quote):
+            needed.append(quote)
+            shown |= evidence_numbers(quote.quote)
+    return [*needed, *(quote for quote in quotes if quote not in needed)], len(needed)
+
+
+def _joined(quotes):
+    """[(quote, the ones it holds)]: lines of a passage that follow each other are one source, as far as it stays short."""
+    result = []
+    for quote in sorted(quotes, key=lambda quote: (quote.hit.chunk_index, quote.hit.content.find(quote.quote))):
+        content = quote.hit.content
+        start = content.find(quote.quote)
+        if result and result[-1][0].hit is quote.hit:
+            begun = content.find(result[-1][0].quote)
+            ended = begun + len(result[-1][0].quote)
+            end = max(ended, start + len(quote.quote))
+            if start <= ended + 2 and end - begun <= _QUOTE_CHARS:
+                result[-1] = EvidenceQuote(quote.hit, content[begun:end]), [*result[-1][1], quote]
+                continue
+        result.append((quote, [quote]))
+    return result
 
 
 def cited(paragraphs, rows, room):
@@ -160,10 +189,11 @@ def cited(paragraphs, rows, room):
     wanted = []
     for text, statements in paragraphs:
         for rank, statement in enumerate(statements):
-            wanted += [(place, rank, quote, text) for place, quote in enumerate(_quotes(statement, order))]
-    # Every point has its first statement first, so a short room is spread over all points.
+            quotes, needed = _needed(_quotes(statement, order), statement.text)
+            wanted += [(place >= needed, place, rank, quote, text) for place, quote in enumerate(quotes)]
+    # First what shows the figures. Every point has its first statement first, so a short room is spread over all points.
     chosen, seen = [], {}
-    for _, _, quote, text in sorted(wanted, key=lambda row: row[:2]):
+    for _, _, _, quote, text in sorted(wanted, key=lambda row: row[:3]):
         key = quote.hit.chunk_id, quote.quote
         inside = next((known for known in seen if known[0] == key[0] and key[1] in known[1]), None)
         if inside:
@@ -171,8 +201,7 @@ def cited(paragraphs, rows, room):
         elif len(seen) < room:
             seen[key] = {text}
             chosen.append(quote)
-    chosen.sort(key=lambda quote: (quote.hit.chunk_index, quote.hit.content.find(quote.quote)))
-    return [(quote, tuple(text for text, _ in paragraphs if text in seen[quote.hit.chunk_id, quote.quote])) for quote in chosen]
+    return [(quote, tuple(text for text, _ in paragraphs if any(text in seen[one.hit.chunk_id, one.quote] for one in held))) for quote, held in _joined(chosen)]
 
 
 # ---- the answer ----
@@ -193,7 +222,7 @@ async def summary_answer(grounded, command, question, forced=True, section=()):
             raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     count, clock = len(documents), asyncio.get_running_loop().time
     wanted = max(1, 6 // count) if section else _POINTS.get(count, 1)
-    outlines = [outline(hits, wanted) for hits in documents]
+    outlines = [outline(hits, wanted, 9 if section and count == 1 else 0) for hits in documents]
     # "Mỗi tài liệu nói về gì" wants a sentence or two about each, not their summaries.
     asked = ' '.join(words(question))
     brief = not section and (count > 5 or bool(re.search(r'\b(?:[1-5]|mot|hai|ba|bon|nam|vai) (?:cau|dong)\b', asked))
@@ -207,7 +236,7 @@ async def summary_answer(grounded, command, question, forced=True, section=()):
         done += 1
         await report_progress('READING', min(done, parts), parts)
     await report_progress('READING', 0, parts)
-    limit, room = min(settings.assistant_max_output_chars, settings.conversation_message_max_chars) - 160, settings.document_read_max_citations
+    limit, room = min(settings.assistant_max_output_chars, settings.conversation_message_max_chars) - 160, settings.document_summary_max_citations
     paragraphs, citations, quotes, thinned = [], [], [], False
     for index, one in enumerate(outlines):
         if one is None:

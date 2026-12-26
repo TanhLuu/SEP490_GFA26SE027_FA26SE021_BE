@@ -177,6 +177,8 @@ class Settings(BaseSettings):
     document_read_timeout_seconds: float = Field(default=30, ge=1, le=120, allow_inf_nan=False,
         validation_alias="AI_DOCUMENT_READ_TIMEOUT_SECONDS")
     document_read_max_citations: int = Field(default=16, ge=2, le=32, validation_alias="AI_DOCUMENT_READ_MAX_CITATIONS")
+    # A summary has more figures than an answer, and each of them needs its line. Company accepts no more than 32.
+    document_summary_max_citations: int = Field(default=32, ge=2, le=32, validation_alias="AI_DOCUMENT_SUMMARY_MAX_CITATIONS")
     document_workflow_timeout_seconds: int = Field(default=180, ge=30, le=600, validation_alias="AI_DOCUMENT_WORKFLOW_TIMEOUT_SECONDS")
     assistant_history_max_chars: int = Field(default=2000, ge=0, le=16000, validation_alias="AI_ASSISTANT_HISTORY_MAX_CHARS")
     conversation_default_ttl_days: int = Field(default=30, ge=1, le=90, validation_alias="AI_CONVERSATION_DEFAULT_TTL_DAYS")
