@@ -34,9 +34,9 @@ public sealed class FakeMemberships(FakeCompanyStore store) : IMembershipStore
 public sealed class FakePlatformQuota : IPlatformMembershipQuota
 {
     public decimal? Members { get; set; } = 100;
-    public long Questions { get; set; } = 100;
+    public bool Assistant { get; set; } = true;
     public Exception? Failure { get; set; }
     public List<(string Kind,Guid Tenant)> Calls { get; } = [];
     public Task<decimal?> LimitAsync(Guid tenant,CancellationToken ct) { Calls.Add(("members",tenant)); if(Failure is not null) throw Failure; return Task.FromResult(Members); }
-    public Task<long> AiQuestionsAsync(Guid tenant,CancellationToken ct) { Calls.Add(("questions",tenant)); if(Failure is not null) throw Failure; return Task.FromResult(Questions); }
+    public Task<bool> AiAssistantEnabledAsync(Guid tenant,CancellationToken ct) { Calls.Add(("assistant",tenant)); if(Failure is not null) throw Failure; return Task.FromResult(Assistant); }
 }

@@ -27,9 +27,9 @@ public sealed class GetMembershipOptionsQueryHandler(MembershipCatalogActions ac
             // Missing authoritative Billing data is not a zero fee or a FREE package.
             return (Packages: packages, TenantValidationStatus: state.ToString());
         }, ct);
-        // Read Platform after the local transaction, using the same ceiling as the package catalog.
-        var ceiling = await MembershipPackageView.QuestionCeilingAsync(platformQuota, tenantId, ct);
-        return new MembershipOptions(options.Packages.Select(x => MembershipPackageView.From(x, ceiling)).ToArray(),
+        // Read Platform after the local transaction, like the package catalog.
+        var assistantEnabled = await MembershipPackageView.AssistantEnabledAsync(platformQuota, tenantId, ct);
+        return new MembershipOptions(options.Packages.Select(x => MembershipPackageView.From(x, assistantEnabled)).ToArray(),
             "PACKAGE_VERSION_PRICE", options.TenantValidationStatus);
     }
 }

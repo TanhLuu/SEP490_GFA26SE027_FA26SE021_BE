@@ -19,7 +19,7 @@ public sealed class AllowanceRegisterExistingConcurrentCommandHandler(Membership
             var(member, term) = await actions.ActiveAsync(input.TenantId, input.CompanyId, ct);
             var rule = PackageAllowances.Find(input.BenefitCode) ?? throw new BusinessException(400, "INVALID_PACKAGE_ALLOWANCE");
             Rules.Require(rule.SourceService == input.SourceService && rule.IsConcurrent, 403, "BENEFIT_CALLER_FORBIDDEN");
-            var period = MembershipAllowanceFields.Period(rule, member, clock.GetUtcNow());
+            var period = MembershipAllowanceFields.Period(rule, member, term, clock.GetUtcNow());
             var rows = (await store.ListAsync<MembershipAllowanceUsage>(x => x.MembershipId == member.MembershipId && x.BenefitCode == input.BenefitCode && x.SourceService == input.SourceService, ct)).ToList();
             var count = 0;
             foreach (var reference in references.Distinct())

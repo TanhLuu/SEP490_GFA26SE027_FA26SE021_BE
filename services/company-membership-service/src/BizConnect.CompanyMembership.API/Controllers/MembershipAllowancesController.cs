@@ -6,7 +6,6 @@ using BizConnect.CompanyMembership.Application.Features.MembershipAllowances;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceConsume;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRegisterExistingConcurrent;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Commands.AllowanceRelease;
-using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceAssociationQuestionLimit;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceFields;
 using BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceUsage;
 using MediatR;
@@ -15,11 +14,6 @@ namespace BizConnect.CompanyMembership.API.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class MembershipAllowancesController(MediatR.ISender benefits) : ControllerBase
 {
-    [HttpGet("api/association/tenants/{tenantId:guid}/ai-question-limit")]
-    public async Task<object> QuestionLimit(Guid tenantId, CancellationToken ct) => new
-    {
-        MaxQuestionsPerMemberMonth = await benefits.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceAssociationQuestionLimit.AllowanceAssociationQuestionLimitQuery(tenantId), ct)
-    };
     [HttpGet("api/membership-allowance-fields")]
     public Task<IReadOnlyList<AllowanceField>> Definitions(CancellationToken ct) => benefits.Send(new BizConnect.CompanyMembership.Application.Features.MembershipAllowances.Queries.AllowanceFields.AllowanceFieldsQuery(), ct);
     [HttpGet("api/companies/{companyId:guid}/tenants/{tenantId:guid}/membership-allowances")]

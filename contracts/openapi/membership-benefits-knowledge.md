@@ -14,14 +14,14 @@ Không còn trang/API danh mục quyền lợi SA. Bốn hạn mức là thuộc
 | `meetingRequestsPerMonth` | Yêu cầu lịch hẹn mới trong tháng |
 | `aiQuestionsPerMonth` | Câu hỏi AI trả lời thành công trong tháng |
 
-API tạo/sửa gói nhận bốn field nullable Int64 trên cùng cấp với `name,code,description,price,billingCycle`. Số nguyên không âm; 0 tắt; null B2B không giới hạn; null AI theo trần SaaS hiện hành. AI luôn bị chặn bởi trần SaaS, kể cả khi hạn mức gói hội viên cao hơn. Không thay đổi các hạn mức SaaS 0 người dùng đã chọn.
-Payload cũ có `benefitLimits` bị từ chối 400, không âm thầm đổi thành không giới hạn. Mỗi lần sửa phát hành phiên bản mới; kỳ đã mua vẫn dùng phiên bản cũ. Tháng sử dụng theo giờ Việt Nam, độc lập chu kỳ thu phí tháng/năm.
+API tạo/sửa gói nhận bốn field nullable Int64 trên cùng cấp với `name,code,description,price,billingCycle`. Số nguyên không âm; 0 tắt; null là không giới hạn, riêng `aiQuestionsPerMonth` bắt buộc nhập (thiếu → 400 `INVALID_PACKAGE_ALLOWANCE`). Gói nền tảng chỉ bật/tắt Trợ lý AI: khi hiệp hội không có `AI_ACCESS`, lưu số câu AI lớn hơn 0 trả 422 `AI_ASSISTANT_NOT_INCLUDED` và hạn mức AI của hội viên là 0.
+Payload cũ có `benefitLimits` bị từ chối 400, không âm thầm đổi thành không giới hạn. Mỗi lần sửa phát hành phiên bản mới; kỳ đã mua vẫn dùng phiên bản cũ. Ba hạn mức theo tháng tính lại từ ngày 1 (giờ Việt Nam) và khi một kỳ gói đã thanh toán bắt đầu; gia hạn sớm chỉ tính lại khi kỳ mới bắt đầu. Hạn mức bài B2B luôn đếm số bài đang mở.
 
 - Người dùng xác thực: GET `/api/membership-allowance-fields` → `[{fieldName,name,description,unit,hint}]`. Web/Mobile lấy nhãn/hướng dẫn ở đây.
-- AA: GET `/api/association/tenants/{tenantId}/ai-question-limit` → `{maxQuestionsPerMemberMonth}`; dùng chặn form vượt trần.
+- Gói trả thêm `effectiveAiQuestionsPerMonth`: số câu hội viên thực nhận, bằng 0 khi hiệp hội không có Trợ lý AI, null khi không đọc được Platform.
 - AA đúng hiệp hội: GET `/api/association/tenants/{tenantId}/companies/{companyId}/membership-allowances`.
 - Business owner: GET `/api/companies/{companyId}/tenants/{tenantId}/membership-allowances`.
-- Usage → `{tenantId,companyId,membershipId,subscriptionId,allowances:[{fieldName,name,unit,limit,used,remaining,periodEnd}],maxQuestionChars}`. `limit=0` không cho dùng; `periodEnd=null` là hạn mức cùng lúc. Không có hội viên ACTIVE/kỳ PAID hiện hành → 403 `MEMBERSHIP_NOT_ACTIVE`. AI dùng hạn mức nhỏ hơn giữa phiên bản đã mua và SaaS.
+- Usage → `{tenantId,companyId,membershipId,subscriptionId,allowances:[{fieldName,name,unit,limit,used,remaining,periodEnd}],maxQuestionChars}`. `limit=0` không cho dùng; `periodEnd=null` là hạn mức cùng lúc. Không có hội viên ACTIVE/kỳ PAID hiện hành → 403 `MEMBERSHIP_NOT_ACTIVE`. Hạn mức AI là số của phiên bản đã mua, hoặc 0 khi hiệp hội không có Trợ lý AI.
 
 S2S giữ JWT/audience/key và scope `membership.benefits.write` hiện có; tenant/company/sub phải khớp. Tên scope là hợp đồng bảo mật nội bộ, không phải danh mục đã bỏ.
 POST `/api/internal/membership-allowances/consume|release` nhận `{tenantId,companyId,benefitCode,quantity,idempotencyKey,sourceService,sourceReference,consumptionId?}`.

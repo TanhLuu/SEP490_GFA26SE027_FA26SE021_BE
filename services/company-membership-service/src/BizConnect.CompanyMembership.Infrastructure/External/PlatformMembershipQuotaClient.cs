@@ -14,10 +14,18 @@ using BizConnect.CompanyMembership.Application.IntegrationEvents;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock, string? correlationId = null) : IPlatformMembershipQuota, IAssociationNameLookup, IDisposable
 {
-    public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => ReadAsync(tenant, "ACTIVE_MEMBERS", ct);
-    public async Task<long> AiQuestionsAsync(Guid tenant, CancellationToken ct) => // Older plans may have no question allowance after the token-quota cutover.
- // As in Platform's AI entitlement resolver, absence grants no AI usage.
-    checked((long)(await ReadAsync(tenant, "AI_QUESTIONS_PER_MEMBER_MONTH", ct) ?? 0));
+    public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => ReadAsync(tenant, "quotas", "ACTIVE_MEMBERS", root =>
+    {
+        if (!root.GetProperty("operational").GetBoolean())
+            throw new BusinessException(403, "PLATFORM_OPERATIONAL_ACCESS_DENIED");
+        var limit = root.GetProperty("limitValue");
+        if (limit.ValueKind == JsonValueKind.Null)
+            return (decimal?)null;
+        if (!limit.TryGetDecimal(out var value) || value < 0 || value != decimal.Truncate(value))
+            throw Unavailable();
+        return value;
+    }, ct);
+    public Task<bool> AiAssistantEnabledAsync(Guid tenant, CancellationToken ct) => ReadAsync(tenant, "package-capabilities", "AI_ACCESS", root => root.GetProperty("isEnabled").GetBoolean(), ct);
     public async Task<string?> FindNameAsync(Guid tenantId, CancellationToken ct)
     {
         try
@@ -36,27 +44,15 @@ public sealed class PlatformMembershipQuotaClient(HttpClient http, IConfiguratio
         }
     }
 
-    private async Task<decimal?> ReadAsync(Guid tenant, string code, CancellationToken ct)
+    private async Task<T> ReadAsync<T>(Guid tenant, string resource, string code, Func<JsonElement, T> read, CancellationToken ct)
     {
         try
         {
-            using var body = await GetAsync(tenant, $"api/internal/quotas/tenants/{tenant:D}/{code}", ct);
+            using var body = await GetAsync(tenant, $"api/internal/{resource}/tenants/{tenant:D}/{code}", ct);
             var root = body.RootElement;
             if (root.GetProperty("tenantId").GetGuid() != tenant || root.GetProperty("code").GetString() != code || !root.GetProperty("evaluatedAt").TryGetDateTimeOffset(out var at) || !root.GetProperty("validUntil").TryGetDateTimeOffset(out var until) || at > clock.GetUtcNow().AddSeconds(1) || until <= clock.GetUtcNow() || until <= at || until - at > TimeSpan.FromSeconds(10))
                 throw Unavailable();
-            if (!root.GetProperty("operational").GetBoolean())
-            {
-                if (code == "AI_QUESTIONS_PER_MEMBER_MONTH")
-                    return 0;
-                throw new BusinessException(403, "PLATFORM_OPERATIONAL_ACCESS_DENIED");
-            }
-
-            var limit = root.GetProperty("limitValue");
-            if (limit.ValueKind == JsonValueKind.Null)
-                return null;
-            if (!limit.TryGetDecimal(out var value) || value < 0 || value != decimal.Truncate(value))
-                throw Unavailable();
-            return value;
+            return read(root);
         }
         catch (Exception error)when (error is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException or CryptographicException or ArgumentException)
         {

@@ -505,7 +505,7 @@ Schema `MembershipOptions` (ví dụ). Mỗi gói trả thêm `effectiveAiQuesti
 | `packages[].currentVersion` | Trường `CurrentVersion` của `MembershipOptions` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `packages[].currentVersionId` | Trường `CurrentVersionId` của `MembershipOptions` | `string (GUID)` | Cho phép null | Xem Validation | `null` |
 | `packages[].aiQuestionsPerMonth` | Trường `AiQuestionsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
-| `packages[].effectiveAiQuestionsPerMonth` | Số câu AI thực nhận theo hạn mức gói nền tảng; giá trị gói để trống thì dùng hạn mức nền tảng | `integer (int64)` | Null khi không đọc được Platform | Không thay đổi hạn mức đã lưu của gói | `30` |
+| `packages[].effectiveAiQuestionsPerMonth` | Số câu AI hội viên thực nhận: bằng số của gói, hoặc 0 khi hiệp hội không có Trợ lý AI | `integer (int64)` | Null khi không đọc được Platform | Không thay đổi hạn mức đã lưu của gói | `30` |
 | `packages[].connectionRequestsPerMonth` | Trường `ConnectionRequestsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `packages[].meetingRequestsPerMonth` | Trường `MeetingRequestsPerMonth` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `packages[].maxOpenBusinessNeeds` | Trường `MaxOpenBusinessNeeds` của `MembershipOptions` | `integer (int64)` | Cho phép null | Xem Validation | `null` |

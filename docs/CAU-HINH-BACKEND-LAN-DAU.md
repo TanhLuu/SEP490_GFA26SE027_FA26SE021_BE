@@ -559,8 +559,8 @@ Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ đ�
 1. **AI** (làm đủ 4 bước, thiếu bước nào thì chức năng AI tương ứng chưa chạy):
    1. **Quản trị AI → Nhà cung cấp và mô hình:** thêm provider Ollama với base URL `http://localhost:11434/v1`, thêm model chat `qwen2.5:3b` (context 8192) và model embedding `qwen3-embedding:0.6b`, bấm kiểm tra kết nối.
    2. **Quản trị AI → Chính sách AI:** nhập và **lưu lần đầu**. Chính sách gồm độ dài tối đa của câu hỏi, đoạn tài liệu và lịch sử hội thoại (ký tự); giới hạn độ dài câu trả lời (token gửi cho model); tần suất matching; số yêu cầu chạy cùng lúc vào model. Hệ thống không có giá trị mặc định: chưa lưu thì AI báo `AI_USAGE_POLICY_NOT_CONFIGURED`.
-   3. **Gói nền tảng:** bật "Trợ lý AI", chọn model, nhập hai ô "Lượt hỏi AI tư vấn mỗi hội viên/tháng" và "Lượt AI giải thích của hiệp hội/tháng". `0` là tắt phần đó.
-   4. **AA** đặt lượt hỏi AI trong gói hội viên (không vượt mức gói nền tảng). Doanh nghiệp chỉ dùng được trợ lý AI khi có kỳ gói hội viên đã thanh toán còn hiệu lực. Lượt tính theo tháng dương lịch, giờ Việt Nam.
+   3. **Gói nền tảng:** bật "Trợ lý AI" (không có số lượt) và nhập "Lượt AI giải thích của hiệp hội/tháng" nếu bật Phân tích nâng cao. `0` là tắt phần giải thích.
+   4. **AA** đặt số câu hỏi AI mỗi tháng trong từng gói hội viên (bắt buộc; `0` là không cho dùng). Doanh nghiệp chỉ dùng được trợ lý AI khi có kỳ gói hội viên đã thanh toán còn hiệu lực. Lượt tính lại vào ngày 1 hằng tháng (giờ Việt Nam) và khi kỳ gói mới bắt đầu.
 2. **Email (SMTP)**: Thông báo → Cấu hình email. Nhập SMTP (ví dụ Gmail + App Password), kiểm tra, kích hoạt, và kích hoạt các mẫu email cần dùng.
 3. **Thanh toán PayOS**: Tài chính → Kênh thanh toán. Nhập thông tin PayOS của nền tảng; AA nhập tài khoản nhận tiền của hiệp hội. Để PayOS gọi webhook về máy local:
 
@@ -627,7 +627,7 @@ $env:SEED_SA_EMAIL = '<email Super Admin>'
 | `503 TENANT_STORAGE_UNAVAILABLE` | Schema của hiệp hội chưa sẵn sàng: bấm "Thử khởi tạo lại" ở panel "Lưu trữ dữ liệu" hoặc chạy `tenant-schemas upgrade` (mục 8). |
 | `AI_USAGE_POLICY_NOT_CONFIGURED` | SA chưa lưu Chính sách AI (mục 12, bước 1.2). |
 | Trợ lý AI trả `MEMBERSHIP_NOT_ACTIVE` | Doanh nghiệp chưa có kỳ gói hội viên đã thanh toán còn hiệu lực. |
-| Trợ lý AI trả `MEMBERSHIP_BENEFIT_LIMIT_REACHED` / `MEMBERSHIP_BENEFIT_NOT_INCLUDED` | Hết lượt hỏi của tháng, hoặc gói hội viên / gói nền tảng đặt lượt hỏi AI bằng 0. Lượt đặt lại vào ngày 1 hằng tháng. |
+| Trợ lý AI trả `MEMBERSHIP_BENEFIT_LIMIT_REACHED` / `MEMBERSHIP_BENEFIT_NOT_INCLUDED` | Hết lượt hỏi, hoặc gói hội viên đặt số câu hỏi AI bằng 0, hoặc gói nền tảng không có Trợ lý AI. Lượt tính lại vào ngày 1 hằng tháng và khi kỳ gói mới bắt đầu. |
 | `AI_QUESTION_TOO_LONG` | Câu hỏi dài hơn giới hạn ký tự trong Chính sách AI. Viết ngắn hơn hoặc SA điều chỉnh chính sách. |
 | `AI_RATE_LIMITED` / `AI_BUSY` | Vượt tần suất matching hoặc số yêu cầu chạy cùng lúc trong Chính sách AI. Thử lại sau ít phút. |
 | AA tải tài liệu bị từ chối vì quá số trang dù trong giới hạn của Company | AI đang dùng giới hạn khác Company. Chạy lại đoạn "Giới hạn số trang tài liệu hiệp hội" ở mục 6 rồi restart AI. |

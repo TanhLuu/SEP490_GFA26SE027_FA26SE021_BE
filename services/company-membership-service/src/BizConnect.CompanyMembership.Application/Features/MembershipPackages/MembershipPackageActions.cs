@@ -78,15 +78,12 @@ public sealed class MembershipPackageActions(MembershipPromotionActions membersh
             await ValidateOperationAsync(member, offer, operation, expectedSubscriptionId, ct);
             if (operation == MembershipPackageOperation.CHANGE_PLAN)
             {
-                var usage = await membershipAllowanceActions.AllowanceReadUsageAsync(member.TenantId, member.CompanyId, ct);
-                var limits = new Dictionary<string, long?>
-                {
-                    ["aiQuestionsPerMonth"] = offer.AiQuestionsPerMonth,
-                    ["connectionRequestsPerMonth"] = offer.ConnectionRequestsPerMonth,
-                    ["meetingRequestsPerMonth"] = offer.MeetingRequestsPerMonth,
-                    ["maxOpenBusinessNeeds"] = offer.MaxOpenBusinessNeeds
-                };
-                warnings = usage.Allowances.Where(x => limits.GetValueOrDefault(x.FieldName)is { } limit && x.Used > limit).Select(x => new PackageChangeWarning(x.FieldName, x.Name, x.Used, limits[x.FieldName]!.Value)).ToArray();
+                // Monthly benefits start again with the new package; only what stays open can exceed its limit.
+                var exceeded = new List<PackageChangeWarning>();
+                foreach (var rule in PackageAllowances.Rules.Where(x => x.IsConcurrent))
+                    if (rule.Limit(offer) is { } limit && await membershipAllowanceActions.OpenUsageAsync(member, rule, ct) is var used && used > limit)
+                        exceeded.Add(new(rule.FieldName, rule.Name, used, limit));
+                warnings = exceeded;
             }
 
             Rules.Require(await store.FindAsync<MembershipPackageSubscription>(x => x.MembershipId == memberId && x.Status == PackageSubscriptionStatus.PENDING, ct)is null, 409, "PENDING_PACKAGE_PURCHASE_EXISTS");

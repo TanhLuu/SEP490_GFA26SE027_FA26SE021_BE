@@ -1,6 +1,6 @@
 # Company-Membership — doanh nghiệp và hội viên
 
-34 controller; 154 endpoint.
+34 controller; 153 endpoint.
 
 URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: `/company-membership`.
 
@@ -30,7 +30,7 @@ URL service trong Compose Development: `http://localhost:5301`. Prefix Gateway: 
 | `InternalFinanceCompaniesController` | 1 | [Markdown](InternalFinanceCompaniesController.md) |
 | `InternalMembershipAllowancesController` | 3 | [Markdown](InternalMembershipAllowancesController.md) |
 | `InternalTenantUsageController` | 1 | [Markdown](InternalTenantUsageController.md) |
-| `MembershipAllowancesController` | 4 | [Markdown](MembershipAllowancesController.md) |
+| `MembershipAllowancesController` | 3 | [Markdown](MembershipAllowancesController.md) |
 | `MembershipApplicationsController` | 2 | [Markdown](MembershipApplicationsController.md) |
 | `MembershipPackagePurchasesController` | 8 | [Markdown](MembershipPackagePurchasesController.md) |
 | `MembershipPackagesController` | 6 | [Markdown](MembershipPackagesController.md) |
