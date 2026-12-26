@@ -266,7 +266,7 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
             return WorkflowAnswer(content, citations, _proof_digest(quotes), len({q.hit.chunk_id for q in quotes}),
                                   coverage, usage or ExecutionResult(None, 'SUCCEEDED')), passages
     listed = None
-    for read in (outline_sections, name_sections, code_sections, model_sections) if not topic_question else ():
+    for read in (bound(outline_sections, maximum=limit), name_sections, code_sections, model_sections) if not topic_question else ():
         listed = listed or await people_listed(grounded, command, question, hits, read)
     if listed:
         listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))

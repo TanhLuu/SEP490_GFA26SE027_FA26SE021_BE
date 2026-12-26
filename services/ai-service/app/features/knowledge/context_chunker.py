@@ -40,7 +40,7 @@ def normalize_content(content: str, settings: Settings) -> str:
 
 _NAMED_HEADING = re.compile(r"^(phần|chương|mục|điều|bài|lesson|chapter)\s+([0-9]+[a-zđ]?|[ivxlcdm]+)\b", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^(?:(\d+(?:\.\d+){0,3})|([IVXLCDM]+))[.)]\s+\S")
-_MARKDOWN_HEADING = re.compile(r"^(#{1,9}) (\S.*)$")
+_MARKDOWN_HEADING = re.compile(r"^(#{1,9}) (?!\|)(\S.*)$")  # "# | Risk | Impact" names the columns of a table.
 _NAMED_LEVELS = {"phần": 0, "chương": 1, "chapter": 1, "mục": 2, "bài": 2, "lesson": 2, "điều": 3}
 _PATH_LABEL_CHARS = 90
 
