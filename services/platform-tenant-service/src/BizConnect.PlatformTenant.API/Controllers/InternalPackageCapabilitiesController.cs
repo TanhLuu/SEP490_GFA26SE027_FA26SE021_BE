@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.PlatformTenant.API.Controllers;
 [ApiController, Route("api/internal/package-capabilities/tenants/{tenantId:guid}/{code}")]
-[Authorize(AuthenticationSchemes = "CommunityLookup,B2BLookup,InsightsRead")]
+[Authorize(AuthenticationSchemes = "CommunityLookup,B2BLookup,InsightsRead,CompanyQuota")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InternalPackageCapabilitiesController(MediatR.IMediator mediator) : ControllerBase
 {

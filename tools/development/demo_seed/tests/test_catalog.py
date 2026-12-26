@@ -69,7 +69,8 @@ class TestCatalog(unittest.TestCase):
         for plan in self.client.created_plans:
             configuration = plan['configuration']
             limits = {q['code']: q['limitValue'] for f in configuration['features'] for q in f['quotas']}
-            self.assertEqual(limits['AI_QUESTIONS_PER_MEMBER_MONTH'], 100)
+            self.assertEqual(set(limits), {'ACTIVE_MEMBERS', 'EVENTS_PER_MONTH', 'AI_ANALYSES_PER_MONTH'})
+            self.assertIn('AI_ACCESS', {f['code'] for f in configuration['features']})
         self.assertEqual(self.client.provider_writes, [])
 
     def test_rerun_does_not_change_existing_paid_plan_versions(self):

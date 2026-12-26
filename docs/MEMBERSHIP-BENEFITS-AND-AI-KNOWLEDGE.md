@@ -8,7 +8,7 @@ Báo cáo triển khai ban đầu. Xem kết quả tiếp nối và kiểm chứ
 
 ## 1. Hạn mức theo gói hội viên
 
-Company là nguồn sự thật. Đây là hạn mức của doanh nghiệp mua gói hội viên, khác với gói nền tảng mà hiệp hội mua từ SA; lượt hỏi mỗi hội viên bị giới hạn thêm bởi trần SaaS hiện hành, theo tháng Việt Nam.
+Company là nguồn sự thật. Đây là hạn mức của doanh nghiệp mua gói hội viên, khác với gói nền tảng mà hiệp hội mua từ SA; gói nền tảng chỉ quyết định hiệp hội có Trợ lý AI hay không, còn số lượt theo gói hội viên.
 
 - SA quản lý phần hiển thị của danh mục quyền lợi dùng chung (tên, mô tả, đơn vị, thứ tự) và ngừng bán/mở bán lại. Mã, cách đếm, kỳ đặt lại, service thực thi và mặc định khi gói chưa khai báo đi cùng code kiểm hạn mức, chỉ thêm/đổi qua seed + migration.
 - AA chọn quyền lợi và hạn mức ngay trong form tạo/sửa gói hội viên.

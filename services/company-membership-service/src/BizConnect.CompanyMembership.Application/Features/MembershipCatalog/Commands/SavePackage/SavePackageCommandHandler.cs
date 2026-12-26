@@ -50,13 +50,12 @@ public sealed class SavePackageCommandHandler(MembershipCatalogActions actions, 
                 Rules.Require(open.All(x => MembershipPackagePromotionRules.Payable(input.Price - MembershipPackagePromotionRules.Discount(x, input.Price))), 400, "PROMOTION_PRICE_OUT_OF_RANGE");
             }
 
-            Rules.Require(PackageAllowances.Rules.All(rule => rule.Limit(input)is null or >= 0), 400, "INVALID_PACKAGE_ALLOWANCE");
+            // Only this package limits AI questions, so its number is never left open.
+            Rules.Require(input.AiQuestionsPerMonth is not null && PackageAllowances.Rules.All(rule => rule.Limit(input)is null or >= 0), 400, "INVALID_PACKAGE_ALLOWANCE");
             if (input.AiQuestionsPerMonth is> 0)
             {
                 Rules.Require(platformQuota is not null, 503, "PLATFORM_QUOTA_UNAVAILABLE");
-                var ceiling = await platformQuota!.AiQuestionsAsync(tenantId, ct);
-                if (input.AiQuestionsPerMonth > ceiling)
-                    throw new BusinessException(422, "AI_QUESTIONS_EXCEED_SAAS_LIMIT");
+                Rules.Require(await platformQuota!.AiAssistantEnabledAsync(tenantId, ct), 422, "AI_ASSISTANT_NOT_INCLUDED");
             }
 
             package.Price = input.Price;

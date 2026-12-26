@@ -207,7 +207,7 @@ Response 200 `TenantAiUsageResponse`:
 }
 ```
 
-- `questionsUsed` cộng của mọi hội viên; hạn mức `AI_QUESTIONS_PER_MEMBER_MONTH` tính riêng cho từng hội viên nên không trả “đã dùng/hạn mức”.
+- `questionsUsed` cộng của mọi hội viên; hạn mức do từng gói hội viên của hiệp hội đặt nên không trả “đã dùng/hạn mức”.
 - `analysesUsed` chỉ đếm lượt AI giải thích thành công.
 - Một dịch vụ tạm thời không đọc được, hoặc gói không có hạn mức đó, thì số tương ứng là `null`; số còn lại vẫn trả về.
 

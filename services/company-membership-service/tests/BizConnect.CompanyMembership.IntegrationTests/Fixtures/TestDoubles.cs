@@ -80,7 +80,7 @@ public sealed class TestTargetTenantValidation : ITargetTenantValidation
 public sealed class TestPlatformMembershipQuota : IPlatformMembershipQuota
 {
     public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => Task.FromResult<decimal?>(null);
-    public Task<long> AiQuestionsAsync(Guid tenant, CancellationToken ct) => Task.FromResult(100000L);
+    public Task<bool> AiAssistantEnabledAsync(Guid tenant, CancellationToken ct) => Task.FromResult(true);
 }
 
 public sealed class TestBillingMembershipFeeClient : IBillingMembershipFeeClient

@@ -9,6 +9,7 @@ public sealed class GetPackageCapabilityQueryHandler(PlatformCatalogActions plat
         {
             "community-event-service" => ["EVENT_CREATION", "SURVEYS", "VOTING"],
             "b2b-networking-service" => ["B2B_NETWORKING"],
+            "company-membership-service" => ["AI_ACCESS"],
             "insights-audit-service" => ["ADVANCED_ANALYTICS", "REPORT_EXPORT", "AI_ACCESS", "B2B_NETWORKING", "EVENT_CREATION", "SURVEYS", "VOTING"],
             _ => []
         };

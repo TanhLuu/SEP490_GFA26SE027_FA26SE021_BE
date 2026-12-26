@@ -15,7 +15,7 @@ public sealed class InternalQuotaController(IMediator mediator) : ControllerBase
     public async Task<ActionResult<QuotaPolicy>> Get(Guid tenantId, string code, CancellationToken ct)
     {
         var subject = User.FindFirst("sub")?.Value;
-        if (tenantId == Guid.Empty || User.FindFirst("tenant_id")?.Value != tenantId.ToString("D") || !(subject == "community-event-service" && code == ImplementedCatalog.EventsPerMonth || subject == "company-membership-service" && code is ImplementedCatalog.ActiveMembers or ImplementedCatalog.AiQuestionsPerMemberMonth))
+        if (tenantId == Guid.Empty || User.FindFirst("tenant_id")?.Value != tenantId.ToString("D") || !(subject == "community-event-service" && code == ImplementedCatalog.EventsPerMonth || subject == "company-membership-service" && code == ImplementedCatalog.ActiveMembers))
             return Forbid();
         return Ok(await mediator.Send(new GetQuotaPolicyQuery(tenantId, code), ct));
     }

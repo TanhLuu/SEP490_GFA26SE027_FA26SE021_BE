@@ -5,7 +5,6 @@ namespace BizConnect.PlatformTenant.Application.Features.PlatformCatalog;
 // Codes represent enforced operations, never arbitrary administrator-entered flags.
 public static class ImplementedCatalog
 {
-    public const string AiQuestionsPerMemberMonth = "AI_QUESTIONS_PER_MEMBER_MONTH";
     public const string AiAnalysesPerMonth = "AI_ANALYSES_PER_MONTH";
     public const string ActiveMembers = "ACTIVE_MEMBERS";
     public const string EventsPerMonth = "EVENTS_PER_MONTH";

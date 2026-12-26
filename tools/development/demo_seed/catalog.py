@@ -8,14 +8,13 @@ CM, PT = "/company-membership/api", "/platform-tenant/api"
 
 # Capabilities selected by these demo plans. System definitions are owned by each service seed.
 FEATURES = ['ADVANCED_ANALYTICS', 'AI_ACCESS', 'B2B_NETWORKING', 'EVENT_CREATION', 'MEMBERSHIP_ACTIVATION', 'REPORT_EXPORT', 'SURVEYS', 'VOTING']
-QUOTAS = ['ACTIVE_MEMBERS', 'AI_ANALYSES_PER_MONTH', 'AI_QUESTIONS_PER_MEMBER_MONTH', 'EVENTS_PER_MONTH']
-QUOTA_OF_FEATURE = {"MEMBERSHIP_ACTIVATION": ["ACTIVE_MEMBERS"], "EVENT_CREATION": ["EVENTS_PER_MONTH"], "ADVANCED_ANALYTICS": ["AI_ANALYSES_PER_MONTH"],
-                    "AI_ACCESS": ["AI_QUESTIONS_PER_MEMBER_MONTH"]}
+QUOTAS = ['ACTIVE_MEMBERS', 'AI_ANALYSES_PER_MONTH', 'EVENTS_PER_MONTH']
+QUOTA_OF_FEATURE = {"MEMBERSHIP_ACTIVATION": ["ACTIVE_MEMBERS"], "EVENT_CREATION": ["EVENTS_PER_MONTH"], "ADVANCED_ANALYTICS": ["AI_ANALYSES_PER_MONTH"]}
 PLANS = [
     ("PRO_YEARLY", "Gói Chuyên nghiệp (năm)", "Gói năm cho hiệp hội: quản lý hội viên, sự kiện và điểm danh, biểu quyết, khảo sát, kết nối B2B, trợ lý AI và báo cáo nâng cao.",
-     3600000, "YEARLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_QUESTIONS_PER_MEMBER_MONTH": 100, "AI_ANALYSES_PER_MONTH": 60}),
+     3600000, "YEARLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_ANALYSES_PER_MONTH": 60}),
     ("STANDARD_MONTHLY", "Gói Tiêu chuẩn (tháng)", "Gói tháng cho hiệp hội: quản lý hội viên, sự kiện, biểu quyết, khảo sát, kết nối B2B và trợ lý AI.",
-     10000, "MONTHLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_QUESTIONS_PER_MEMBER_MONTH": 100, "AI_ANALYSES_PER_MONTH": 100}),
+     10000, "MONTHLY", {"ACTIVE_MEMBERS": 100, "EVENTS_PER_MONTH": 10, "AI_ANALYSES_PER_MONTH": 100}),
 ]
 
 

@@ -11,8 +11,8 @@ public sealed class ListPackagesQueryHandler(MembershipCatalogActions actions, I
     public async Task<MembershipPage<MembershipPackageView>> Handle(ListPackagesQuery request, CancellationToken cancellationToken)
     {
         var r = await HandleCoreAsync(request, cancellationToken);
-        var ceiling = await MembershipPackageView.QuestionCeilingAsync(platformQuota, request.TenantId, cancellationToken);
-        return new(r.Items.Select(x => MembershipPackageView.From(x, ceiling)).ToArray(), r.Page, r.PageSize, r.Total);
+        var assistantEnabled = await MembershipPackageView.AssistantEnabledAsync(platformQuota, request.TenantId, cancellationToken);
+        return new(r.Items.Select(x => MembershipPackageView.From(x, assistantEnabled)).ToArray(), r.Page, r.PageSize, r.Total);
     }
 
     private async Task<MembershipPage<MembershipPackage>> HandleCoreAsync(ListPackagesQuery request, CancellationToken cancellationToken)
