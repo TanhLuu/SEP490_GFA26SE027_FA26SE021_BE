@@ -27,7 +27,14 @@ _VALUES = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100}
 _ASKING = set(
     'noi gi quy dinh ghi ve nhung cai van de co la noi dung cho toi minh em anh chi biet xem doc trich dan nguyen van '
     'day du toan bo ca thi sao the nao nhu trong o cua theo tai lieu ban file tep nay do hay giup voi duoc bao gom '
-    'neu viet con vay a nhe ra cu chi tiet cac hoi muon can hien liet ke dau dua ra gom khong thuoc tren'.split())
+    'neu viet con vay a nhe ra cu chi tiet cac hoi muon can hien liet ke dau dua ra gom khong thuoc tren di ma tiep tuc nua lai'.split())
+# "3.1", "mã 3.1": a section number that stands without the word "mục". Figures ("1.448") have three digits behind the point.
+_BARE = re.compile(r'(?<![\w.])(?<!phan )(?<!chuong )(?<!muc )(?<!dieu )(?<!bai )(?<!khoan )(?:ma (?:so )?|so )?(\d{1,2}(?:\.\d{1,2}){1,3})(?![\w.])')
+_CORRECTED = re.compile(r'\b(?:chu )?khong phai (?:la )?(?:(?:phan|chuong|muc|dieu|bai|ma|so) )*(?:\d+(?:\.\d+)*|[ivx]+)\b')
+# "Bạn nói được 3.3 mà sao không nói được 3.1": what is asked for comes behind the complaint.
+_COMPLAINT = re.compile(r'^.*\b(?:sao|tai sao|vi sao) (?:\w+ ){0,3}?(?:khong|chua) (?:the )?(?:\w+ ){1,3}?duoc (?=.*\d)')
+_BLAMED = re.compile(r'(?<=\d) (?:(?:ma|nhung|sao|thi) )*(?:(?:ban|tro ly|no) (?:lai |da )?(?:tra loi|noi|dua|hien|doc)\b.*|(?:lai |ban )?(?:khong|chua) (?:the )?(?:tra loi|noi|doc|hien|xem|neu|tim)(?: (?:ra|gi))?(?: duoc)?(?: vay| the)?$)')
+_IN_VIETNAMESE = re.compile(r'\b(?:va |roi )?(?:hay |nho )?(?:(?:tra loi|noi|viet|dich|giai thich)(?: lai)? )?(?:cho )?(?:(?:toi|minh|em) )?(?:bang|sang) (?:tieng )?viet\b')
 # "Tóm tắt điều 6": a short article is shown whole, since a summary of three clauses only risks losing one.
 _SHORTENING = set('tom tat giai thich tong hop khai quat ngan gon y chinh'.split())
 _SHORT_CHARS = 1200
@@ -37,6 +44,7 @@ _REFERRING = re.compile(r'\w+\s+\w+,?\s+(?:của|này|quy định|nêu|trên|và
 _NOTICE_CHARS = 420
 _FOREIGN_CHARS = 2600  # Translated line by line: about five seconds for each thousand characters.
 _LONG_LABEL = 90
+OUTLINED = '(Phần này dài. Bạn hỏi tiếp từng mục để xem nội dung.)'
 
 
 @dataclass(frozen=True)
@@ -48,6 +56,7 @@ class SectionQuestion:
     about: frozenset[str]
     shortened: bool = False
     roman: bool = False  # "Phần II", not "phần 2".
+    bare: bool = False  # The number alone, which may turn out to be no section.
 
 
 @dataclass(frozen=True)
@@ -79,7 +88,10 @@ def section_question(question):
     """The sections a question asks to see, with the words that may name a document or a heading."""
     if _other_words(question):
         return None
-    text = re.sub(r'\b(phan|chuong|muc|dieu|bai|khoan|diem) ?(?:(?:so|thu) )?(?=\d)', r'\1 ', document_reference(section_text(question)))
+    text = re.sub(r'\b(phan|chuong|muc|dieu|bai|khoan|diem) ?(?:(?:so|thu|ma) )?(?=\d)', r'\1 ', document_reference(section_text(question)))
+    corrected = ' '.join(_CORRECTED.sub(' ', text).split())
+    text = _IN_VIETNAMESE.sub(' ', _BLAMED.sub('', _COMPLAINT.sub('', corrected if re.search(r'\d', corrected) else text)))
+    named, text = text, text if re.search(r'\b(?:khoan|diem) \w', text) else _BARE.sub(r'muc \1', text)
     tokens = text.split()
     places, current, rest = [], [], []
     clause = point = None
@@ -111,9 +123,10 @@ def section_question(question):
                     break
                 last = tokens[ahead]
                 if tokens[index] in {'den', 'toi'}:
-                    if not (number.isdigit() and last.isdigit() and int(number) < int(last) <= int(number) + 12):
+                    (above, dot, low), (same, _, high) = number.rpartition('.'), last.rpartition('.')
+                    if above != same or not (low.isdigit() and high.isdigit() and int(low) < int(high) <= int(low) + 12):
                         return None
-                    wanted = [str(value) for value in range(int(number) + 1, int(last) + 1)]
+                    wanted = [f'{above}{dot}{value}' for value in range(int(low) + 1, int(high) + 1)]
                 else:
                     wanted = [last]
                 for value in wanted:
@@ -136,7 +149,7 @@ def section_question(question):
     shortened = {'tom', 'tat'} <= set(rest) or {'giai', 'thich'} <= set(rest) or {'y', 'chinh'} <= set(rest)
     about = frozenset(rest) - (_SHORTENING if shortened else set())
     return SectionQuestion(tuple(dict.fromkeys(places)), clause, point, about, shortened,
-                           bool(re.search(r'\b(?:phan|chuong|muc) (?!i nhe\b)[ivx]+\b', text)))
+                           bool(re.search(r'\b(?:phan|chuong|muc) (?!i nhe\b)[ivx]+\b', text)), named != text)
 
 
 _DOCUMENT_NUMBER = re.compile(r'\b(report|bao cao|tai lieu|van ban|file|tep) (?:so )?(\d{1,3})\b')
@@ -275,6 +288,11 @@ def _find(hits, request):
     return sections, missing
 
 
+def _whole(hits, request):
+    sections, missing = _find(hits, request)
+    return [(section, _written(section)) for section in sections or () if not missing]
+
+
 def _overlap(before, after):
     """Length of the text that a passage repeats from the end of the one before it."""
     for size in range(min(len(before), len(after), 400), 7, -1):
@@ -319,6 +337,12 @@ def _written(section):
     return _Text(value, tuple(spans))
 
 
+def _numbered(hits, place):
+    """Whether a line of the documents opens the section with this number, as a heading or within the text."""
+    opening = re.compile(rf'(?:(?:{"|".join((*_KINDS, *_KINDS.values()))})\s+)?{re.escape(place[-1][1])}[.)]?\s+[^\W\d]', re.I)
+    return any(opening.match(line) for hit in hits for line in (*_path(hit), *body(hit.content).splitlines()))
+
+
 def _opening(kind):
     """A line that opens a section of this kind or a larger one: "Điều 5.", "== Chương II:". A quotation does not."""
     names = '|'.join(word for name in _ORDER[:_ORDER.index(kind) + 1] for word in (_KINDS[name], name))
@@ -341,15 +365,52 @@ def _inside_text(hits, place):
         for line in [*text.value.splitlines(keepends=True), None]:
             mark = opening.match(line) if line else None
             if begin is not None and (mark or line is None):
-                section = _Section(group[0].title or '', label, path, tuple(group), len(path))
-                spans = tuple((max(first, begin) - begin, min(last, position) - begin, hit, offset + max(0, begin - first))
-                              for first, last, hit, offset in text.spans if first < position and last > begin)
-                yield section, _Text(text.value[begin:position], spans)
+                yield _Section(group[0].title or '', label, path, tuple(group), len(path)), _sliced(text, begin, position)
                 begin = None
             if mark and mark[1].casefold() in (kind, _KINDS[kind]) and _number(mark[2].casefold()) == number:
                 begin = position
                 label = f'{_said(kind, mark[2])}'
             position += len(line or '')
+
+
+def _sliced(text, begin, end):
+    return _Text(text.value[begin:end], tuple((max(first, begin) - begin, min(last, end) - begin, hit, offset + max(0, begin - first))
+                                              for first, last, hit, offset in text.spans if first < end and last > begin))
+
+
+_INNER_NUMBER = re.compile(r'(\d{1,2}(?:\.\d{1,2}){1,3})[.)]?\s+[^\W\d]')
+_POINT = re.compile(r'(?:[•▪●○◦*+–-]|\d{1,2}[.)]|[a-zđ][.)])\s+\S')
+
+
+def inner_sections(hits):
+    """[(section, its text)] for headings the outline does not list: "5.1 Unit Test" within "5. Test Reports", and "Load testing"
+    above its points, when the text has several such lines."""
+    groups, found = {}, []
+    for hit in hits:
+        groups.setdefault((hit.document_id, _path(hit)), []).append(hit)
+    for (_, path), group in groups.items():
+        text = _written(_Section(group[0].title or '', '', (), tuple(group), len(path)))
+        lines, position = [], 0
+        for line in text.value.splitlines(keepends=True):
+            if line.strip():
+                lines.append((position, line.strip()))
+            position += len(line)
+        numbered, named = [], []
+        for (start, line), (_, following) in zip(lines, [*lines[1:], (0, '')]):
+            if len(line) > _LONG_LABEL or ' | ' in line or line[-1] in '.;:,!?' or _POINT.match(line) and not _INNER_NUMBER.match(line):
+                continue
+            if number := _INNER_NUMBER.match(line):
+                numbered.append((start, line, number[1].count('.')))
+            elif _POINT.match(following) and line[0].isupper() and len(line.split()) <= 8:
+                named.append((start, line, 9))
+        marks = sorted([*numbered, *(named if len(named) > 1 else ())])
+        for index, (start, label, depth) in enumerate(marks):
+            end = next((mark[0] for mark in marks[index + 1:] if mark[2] <= depth), position)
+            if text.value[start:end].strip() == label:  # A line of the table of contents.
+                continue
+            above = next((mark[1] for mark in reversed(marks[:index]) if mark[2] < depth), None)
+            found.append((_Section(group[0].title or '', label, (*path, *((above,) if above else ())), tuple(group), len(path)), _sliced(text, start, end)))
+    return found
 
 
 def _numbered_lines(text, start, end, wanted, numbering):
@@ -394,16 +455,27 @@ def _cut(text, start, end, room):
     return start + room
 
 
+_TICKS = frozenset('x ✓ ✔ ☑ ●'.split())
+
+
 def _display(text):
-    """Drop a table's line of column names when each row below repeats them."""
+    """Drop a table's lines of column names when each row below repeats them, and tell which columns of a row are ticked."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    kept = []
-    for line, following in zip(lines, [*lines[1:], '']):
-        names = line.split(' | ')
-        if len(names) > 1 and [cell.partition(': ')[0] for cell in following.split(' | ')] == names and ': ' in following:
+    kept, below = [], set()
+    for line in reversed(lines):
+        cells = [cell.partition(': ')[::2] for cell in line.split(' | ')]
+        if len(cells) > 1 and ': ' in line:
+            below = {part for name, _ in cells for part in (name, *name.split(' / '))}
+            ticked = [name.split(' / ')[-1] for name, value in cells[1:] if value.casefold() in _TICKS]
+            if ticked and all(value.casefold() in _TICKS or value in ('', '[trống]') for _, value in cells[1:]):
+                line = f'{cells[0][1]}: {", ".join(ticked)}'
+            kept.append('- ' + line)
             continue
-        kept.append('- ' + line if ' | ' in line and ': ' in line else line)
-    return '\n'.join(kept)
+        if len(cells) > 1 and all(name in below for name, _ in cells):
+            continue
+        below = set()
+        kept.append(line)
+    return '\n'.join(reversed(kept))
 
 
 def _vietnamese(text):
@@ -449,15 +521,23 @@ def _lead(section, request, title, whole, repeated):
     return f'Theo {title or "tài liệu"}, {name}'
 
 
-def read_numbered_sections(question, hits, *, maximum, max_citations):
-    """(sections, quotes, passages, partial) for a question that asks to see numbered sections, else None."""
+def read_numbered_sections(question, hits, *, maximum, max_citations, chosen=()):
+    """(sections, quotes, passages, partial) for a question that asks to see numbered sections, else None.
+
+    chosen: [(section, its text)] when it is known already which ones the question means.
+    """
     if not hits:
         return None
-    request, several = section_question(question), len({hit.document_id for hit in hits}) > 1
-    if request:
+    request, several = None if chosen else section_question(question), len({hit.document_id for hit in hits}) > 1
+    if chosen:
+        sections, missing = [section for section, _ in chosen], []
+        request = SectionQuestion(((('muc', ''),),), None, None, frozenset())
+    elif request:
         hits, about = _scope(question, hits, request.about)
         request = replace(request, about=about)
         sections, missing = _find(hits, request)
+        if request.bare and (request.about or not all(_numbered(hits, place) for place in request.places)):
+            return None  # "3.5 là gì" may ask for a figure or a version.
     else:
         sections, missing = _titled(question, hits), []
         if not sections:
@@ -468,9 +548,16 @@ def read_numbered_sections(question, hits, *, maximum, max_citations):
         # "4.2. …" is a heading in one document and a sentence of "4. …" in another.
         inner = replace(request, places=((*request.places[0][:-1], (kind, number.split('.')[0])),), clause=number)
         outer, _ = _find(hits, inner)
-        if outer:
+        if outer and any(_range(_written(section).value, inner) for section in outer):
             sections, request, missing = outer, inner, []
-    written = None
+    written = [text for _, text in chosen] or None
+    if (not sections or missing) and '.' in ''.join(place[-1][1] for place in request.places) and not request.about:
+        # "5.1 và 5.2" where "5." is the heading and these two stand in its text.
+        inner = inner_sections(hits)
+        each = [_whole(hits, replace(request, places=(place,))) or [
+            one for one in inner if (number := _INNER_NUMBER.match(one[0].label)) and number[1] == place[-1][1]] for place in request.places]
+        if all(len(found) == 1 for found in each):
+            sections, written, missing = [found[0][0] for found in each], [found[0][1] for found in each], []
     if not sections and len(request.places) == 1:
         inside = tuple(_inside_text(hits, request.places[0]))
         if inside and not request.about:
@@ -523,11 +610,13 @@ def read_numbered_sections(question, hits, *, maximum, max_citations):
         if twins and section.above:
             lead += f' ({section.above[-1]})'
         content = f'{lead}:\n{shown}'
-        inner = branch_lines(section) if stop < end and foreign[sections.index(section)] and not request.clause else []
+        inner = []
+        if stop < end and foreign[sections.index(section)] and not request.clause:
+            inner = branch_lines(section) or [f'- {one.label}' for one, _ in inner_sections(section.hits) if one.above[-1:] == (section.label,)]
         if inner:
             # Half of a long part in translation tells less than what it is made of.
             partial = True
-            content = f'{lead} gồm các mục sau:\n' + '\n'.join(inner) + '\n(Phần này dài. Bạn hỏi tiếp từng mục để xem nội dung.)'
+            content = f'{lead} gồm các mục sau:\n' + '\n'.join(inner) + f'\n{OUTLINED}'
         elif stop < end:
             partial = True
             later = [line for line in _labels(section) if text.value.find('\n' + line, stop) >= 0]

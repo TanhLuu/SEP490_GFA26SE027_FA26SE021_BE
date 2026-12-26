@@ -63,10 +63,10 @@ def unfounded(hits, question, answer, quotes):
 
 
 def _plain(text):
-    """Without accents, punctuation kept. "Máy hỏng" must not read as "mấy hỏng" when the accents were typed."""
+    """Without accents, punctuation kept. "Máy hỏng", a lady named Mây or Ái must not read as "mấy" and "ai" when the accents were typed."""
     text = unicodedata.normalize('NFC', text).casefold()
     if not text.isascii():
-        text = re.sub(r'\bmáy\b', 'may_', text)
+        text = re.sub(r'\ba[íìỉĩị]\b|\b[áàảãạ]i\b', 'ai_', re.sub(r'\bm(?!ấ)[aáàảãạăâầẩẫậ]y\b', 'may_', text))
     return ''.join(char for char in unicodedata.normalize('NFD', text.replace('đ', 'd')) if unicodedata.category(char) != 'Mn')
 
 

@@ -19,19 +19,23 @@ from app.features.assistant.answer_sources import MAX_LINES, QUOTE_CHARS, closes
 from app.features.assistant.amount_ranges import UNIT_WORDS, holds_amount, priced_per, range_rows, unit_pattern
 from app.features.assistant.assistant_dialogue import has_accents, spelled, typed
 from app.features.assistant.assistant_grounding import body, words
+from app.features.assistant.assistant_query_translation import english_search_hint
 from app.features.assistant.compound_evidence import compound_passages, subquestions
 from app.features.assistant.document_evidence import EvidenceQuote, json_object
 from app.features.assistant.document_read_budget import context_window
 from app.features.assistant.listed_in_turn import as_written, read_in_turn
+from app.features.assistant.outside_documents import FAR, arithmetic, asked_about, nothing_written, shares_a_word
 from app.features.assistant.question_reasoning import (
     CALCULATION_PROMPT, CALCULATION_SCHEMA, EXAMPLE_CHARS, SAME_PROMPT, SAME_SCHEMA, TRANSLATION_PROMPT,
-    TRANSLATION_SCHEMA, VERDICT_PROMPT, VERDICT_SCHEMA, FieldsValidator, applicable, asks_calculation, asks_verdict, beside_the_point,
-    COMMON_WORDS, calculation_messages, calculation_text, checked_verdict, compute, confirmed, decided, derivation, figure,
-    invented_percent, localised, month_numbers, named_row_figures, quantities, reduced_price, reductions, same_messages,
+    VERDICT_PROMPT, VERDICT_SCHEMA, FieldsValidator, applicable, asks_calculation, asks_verdict, beside_the_point,
+    COMMON_WORDS, calculation_messages, calculation_text, compute, confirmed, confirms, decided, derivation, figure,
+    invented_percent, localised, month_numbers, named_row_figures, names_only, quantities, reduced_price, reductions, same_messages,
     sentences as split_sentences, source_sentences, stated_instead, unmet_limit, verdict_messages, verdict_word,
     without_unmet_rates)
+from app.features.assistant.meaning_check import changed
 from app.features.assistant.settled_cases import (
     Settled, asks_outcome, case_wording, heading, introduction, misread, only_case, settle, settled_total, settled_verdict, table_rows, without_lines)
+from app.features.assistant.yes_or_no import CHOICE_PROMPT, about_it, choice_messages, choice_schema, concluded, two_outcomes
 from app.features.execution.output_validation import evidence_numbers, reject_output
 from app.features.execution.schemas import ExecutionRequest, Message
 from app.prompts.registry import PromptContract
@@ -103,6 +107,10 @@ _ABSENT = re.compile(
     rf'|không\s+liên\s+quan\s+(?:gì\s+)?(?:đến|tới)\s+(?:các\s+)?(?:câu hỏi|{_SOURCE_WORD})'
     r'|(?:không|chưa)\s+(?:được\s+)?(?:nêu|đề cập|cung cấp|nhắc)(?:\s+(?:đến|tới|rõ|cụ thể))*'
     r'(?:\s*[.!]?$|\s+(?:trong|ở|tại)\s+(?:hợp đồng|quy chế|quy định|quyết định|luật))', re.I)
+# "Câu hỏi này không liên quan đến các đoạn nguồn. Nguồn nói về …": what follows is no answer either.
+_BESIDE = re.compile(
+    r'\bcâu hỏi\b[^.]{0,30}(?:không liên quan|(?:không|chưa) (?:thể )?được (?:trả lời|đề cập|nhắc))|không phải (?:là )?(?:câu hỏi|thông tin) liên quan|không nên trả lời câu hỏi'
+    r'|không liên quan (?:gì )?(?:đến|tới) (?:các )?(?:thông tin|dữ liệu|đoạn|nguồn)\b|^(?:đây|điều này) [^.]{0,90}\bkhông liên quan\b|\bcó thể (?:suy luận|suy đoán|suy ra)\b', re.I)
 _MEASURE = re.compile(r'\d[\d.,]*(?:%|[a-zđ]{1,3}|kWh|MWh|kW|MW|GB|MB|TB|GHz|MHz|Hz|Ah|mAh|V|W|USD|VND|VNĐ)\d?', re.I)
 
 
@@ -447,11 +455,14 @@ def pack(hits, budget, question='', *, fill=False):
 
 def supported_answer(answer):
     """Drop sentences that only report a gap; what remains must state something."""
+    if _BESIDE.search(answer):
+        return ''
     # Passage numbers belong to the prompt; the member sees citations instead.
     text = re.sub(r'\s*\(?\b(?:theo|từ|trong|ở)\s+(?:(?:thông tin\s+)?(?:từ|trong|của)\s+)?(?:các\s+)?(?:nguồn|đoạn)(?:\s+nguồn)?'
                   r'(?:\s+số)?\s*(?:\[\d+\](?:\s*(?:,|và)\s*)?)+\)?\s*,?', ' ', answer, flags=re.I)
     text = re.sub(r'\b(?:theo|trong)\s+(?:thông tin\s+(?:từ|trong)\s+)?đoạn(?:\s+nguồn)?\s+(?:số|thứ)\s+\d+\s*,?\s*(?:có thông tin rằng\s+)?',
                   '', text, flags=re.I)
+    text = re.sub(r'\b(?:đây là )?(?:các )?thông tin (?:từ|trong) đoạn(?: nguồn)? (?:số |thứ )?(?:\d+|nhất|hai|ba|tư|năm|sáu|bảy|tám)\b\s*,?\s*(?:(?:cho thấy|cho biết|nêu)(?: rằng)?\s+)?', '', text, flags=re.I)
     text = re.sub(r'\s*\[\d+\]', '', text).strip()
     parts = [part.strip() for part in re.split(r'(?<=[.!?;])[ \t]+|\n+', text) if part.strip()]
     kept = [part for part in parts if not _ABSENT.search(part)]
@@ -532,6 +543,13 @@ def _asked_kind(question, text):
     return True
 
 
+def _only_heading(text, passages):
+    """"5.3 System Test" is where the figure stands, not the figure."""
+    said = words(text)
+    return bool(re.match(r'\W*\d+(?:(?:\.\d+)+\.?|\.)\s+[^\W\d_]', text)) and any(
+        words(line) == said for passage in passages for line in (*passage.text.splitlines(), *heading(passage.hit).split(' › ')))
+
+
 def _unaccented(text):
     """Vietnamese typed without accents is accepted from members, never sent to them."""
     lower = [word for word in re.findall(r'[^\W\d_]+', text) if word.islower()]
@@ -569,6 +587,8 @@ class ReaderValidator:
                                lambda amount: derivation(figure(f'{amount:.2f}'), self.question, text, evidence))
         text = text and own_contact(self.question, text, self.passages)
         if text and (not _asked_kind(self.question, text) or another_person(self.question, text, self.passages)):
+            text = ''
+        if text and _QUANTITY.search(self.question) and _only_heading(text, self.passages):
             text = ''
         if text and _YES_NO.search(' '.join(words(self.question))) and len(words(text)) < 3:
             text = ''  # A bare "Không" gives the member nothing to check.
@@ -1082,6 +1102,34 @@ async def _semantic_order(grounded, command, question, hits, documents, vectors)
         (hit.score for hit in found), default=0.0), {hit.chunk_id: hit.score for hit in found}
 
 
+async def _far(grounded, command, question, answer, hits, documents, vectors, settled=False):
+    """Whether the question is far from every passage; False when nothing can tell.
+
+    settled: the answer shows a sentence of the document. One word of the question there is enough to keep it.
+    """
+    from app.features.execution.embeddings import cosine
+    from app.features.knowledge.hybrid_context_retriever import HybridContextRetriever
+    if not isinstance(grounded.retriever, HybridContextRetriever):
+        return False
+    try:
+        order, best, _ = await _semantic_order(grounded, command, question, hits, documents, vectors)
+    except ExecutionError:
+        return False
+    if not order:  # Nothing close at all, or a document still waiting for its index: compared directly.
+        found = await _compared(grounded, command, [question, *(safe_text(hit.content) for hit in hits[:12])])
+        best = max((cosine(found[0], vector) for vector in found[1:]), default=1.0) if found else 1.0
+    if best >= FAR:
+        return False
+    written = '\n'.join(hit.content for hit in hits)
+    if arithmetic(question) or not other_language(written):
+        return True
+    if settled and shares_a_word(question, answer):
+        return False
+    # A Vietnamese question shares no words with an English document before it is in English itself.
+    english = await english_search_hint(grounded.execution, command, question)
+    return not (english and asked_about(english, answer, written, .01 if settled else .5 if asks_verdict(question) else .6))
+
+
 def named_documents(question, titles):
     """Documents told apart by their own title words: "hạng Vàng" selects the Vàng tariff, not the Bạc one."""
     spelled = {identity: set(re.findall(r'\w+', title.casefold())) for identity, title in titles.items()}
@@ -1279,13 +1327,26 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                 return None
             return json.loads(usage.content)
 
-        async def in_vietnamese(text):
-            turned = await consult(TRANSLATION_PROMPT, TRANSLATION_SCHEMA, (
-                Message(role='system', content=TRANSLATION_PROMPT.instruction), Message(role='user', content=text)))
-            if (not turned or not mostly_vietnamese(turned['text'])
-                    or not evidence_numbers(turned['text']) <= evidence_numbers(text) | month_numbers(text)):
-                return None
-            return supported_answer(turned['text'].strip())
+        async def in_vietnamese(text, around=''):
+            """None when the translation does not say what the source says: "Friday" has become "thứ Năm" before."""
+            from app.features.assistant.document_summary import latin_text, translation_hints
+            # On its own "a lost card" becomes "lá bài", in the house rules of an office it is "thẻ".
+            hints = (f' Câu này nằm trong tài liệu “{around}”: chọn nghĩa hợp với tài liệu đó.' if around else '') + translation_hints(text)
+            usable, reminder = None, ''
+            for _ in range(2):
+                turned = await consult(TRANSLATION_PROMPT, latin_text(min(900, 60 + 2 * len(text))), (
+                    Message(role='system', content=TRANSLATION_PROMPT.instruction + hints + reminder), Message(role='user', content=text)))
+                said = re.sub(r'\bkhông sẽ\b', 'sẽ không', ' '.join(turned['text'].split())) if turned else ''
+                # Lower case and in neither language, or left standing in English.
+                odd = [word for word in re.findall(r'(?<![\w.@/-])[a-z]{4,}(?![\w@/-])', said) if not vietnamese_word(word)]
+                fault = ('Viết trọn câu bằng tiếng Việt, giữ đúng các số.' if not said or not mostly_vietnamese(said)
+                         or not evidence_numbers(said) <= evidence_numbers(text) | month_numbers(text) or any(word not in text.casefold() for word in odd)
+                         else changed(said, text))
+                if not fault and not odd:
+                    return supported_answer(said)
+                usable = usable or (None if fault else said)
+                reminder = f' {fault}' if fault else f" Dịch cả các từ: {', '.join(odd)}."
+            return usable and supported_answer(usable)
 
         async def reasoned():
             """(answer, quotes) for a yes/no question or a calculation; None leaves it to the general reader."""
@@ -1336,15 +1397,17 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                         + f'\n\nCÂU HỎI: {asked}'))
                     if decided(data):
                         rule = source_sentences(data['rule'], texts) or stated_instead(asked, data['reason'], texts)
-                        if data['verdict'] == 'CO' and beside_the_point(asked, ' '.join(sentence for _, sentence in rule), texts):
+                        # The name in "là ông Đinh Quang Sáng phải không" may well stand in another sentence than the answer.
+                        if not (confirms(asked) and data['verdict'] == 'KHONG') and beside_the_point(asked, ' '.join(sentence for _, sentence in rule), texts):
                             rule = ()
+                    rule = tuple(row for row in rule if not names_only(row[1]))
                     if rule:
                         break
                 units = {unit for _, unit in quantities(asked)}
                 same_unit = [row for row in nearest if units & {unit for _, unit in quantities(row[1])} and ' | ' not in row[1]]
                 if not rule and foreign and len(same_unit) == 1:
                     # "The minimum hire period is 3 days." is not connected with "thuê 2 ngày" until it is in Vietnamese.
-                    turned = await in_vietnamese(same_unit[0][1])
+                    turned = await in_vietnamese(same_unit[0][1], heading(near[same_unit[0][0] - 1].hit))
                     data = turned and await consult(VERDICT_PROMPT, VERDICT_SCHEMA, verdict_messages(
                         f"NGUỒN:\n[1] {near[0].hit.title or 'Tài liệu'}\n{turned}\n\nCÂU HỎI: {asked}"))
                     if decided(data) and source_sentences(data['rule'], [turned]):
@@ -1360,17 +1423,16 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                 if mostly_vietnamese(stated):
                     stated = f'“{stated}”' if [quote.quote for quote in found] == [sentence for _, sentence in rule] else stated
                 else:
-                    stated = await in_vietnamese(stated)
-                    if not stated:
-                        return None
-                    # "Fuel is paid by the Hirer" was taken for the owner; read in Vietnamese the two are told apart.
-                    again = await consult(VERDICT_PROMPT, VERDICT_SCHEMA, verdict_messages(
-                        f"NGUỒN:\n[1] {near[0].hit.title or 'Tài liệu'}\n{stated}\n\nCÂU HỎI: {asked}"))
-                    if decided(again) and source_sentences(again['rule'], [stated]):
-                        verdict = again['verdict']
-                verdict = checked_verdict(asked, original, verdict, '' if mostly_vietnamese(original) else stated)
+                    # Where no translation holds, the document speaks for itself.
+                    stated = await in_vietnamese(stated, heading(found[0].hit)) or f'“{stated}”'
+                outcomes = two_outcomes(asked)
+                native, told = mostly_vietnamese(original), stated.strip('“”')
+                told = about_it(asked, told) if native else about_it(asked, told, data['rule'], native) if told == original else told
+                picked = outcomes and await consult(CHOICE_PROMPT, choice_schema(asked), choice_messages(asked, told))
+                chosen = picked and picked['answer'] in outcomes and ('CO', 'KHONG')[outcomes.index(picked['answer'])]
+                verdict = concluded(asked, told if native and ' | ' not in original else original, verdict, chosen or None, '' if native else told)
                 read.extend(quote.hit for quote in found)
-                return f'{verdict_word(asked, verdict)}. Theo tài liệu: {stated}', tuple(found)
+                return f"{f'{verdict_word(asked, verdict)}. ' if verdict else ''}Theo tài liệu: {stated}", tuple(found)
             data = await consult(CALCULATION_PROMPT, CALCULATION_SCHEMA, calculation_messages(request))
             source = '\n'.join(texts)
             data = data and named_row_figures(reduced_price(data, reduced), asked, source)
@@ -1406,7 +1468,8 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
                 return dict(source=0, answer='')
             data = json.loads(usage.content)
             if data.get('foreign'):
-                data['answer'] = await in_vietnamese(data['foreign']) or ''
+                data['answer'] = await in_vietnamese(data['foreign'], heading(passages[max(0, data['source'] - 1)].hit) if data['source'] <= len(passages) else '') or (
+                    f"Theo tài liệu: “{data['foreign']}”" if any(data['foreign'] in ' '.join(p.text.split()) for p in passages) else '')
             return data
 
         async def names_another_row(data, passages, known=None):
@@ -1467,6 +1530,12 @@ async def read_answer(grounded, command, question, hits, *, separate=True, whole
         codes = {code for sentence in coded for code in re.findall(r'\b[A-Z]{2,}[-/]?\d{2,}\b', sentence)}
         if not data['answer'] and expected and _FORM_CODE.search(asked) and len(codes) == 1:
             data = dict(source=0, answer=f'Mã được ghi trong tài liệu là {next(iter(codes))}.')
+        # "Quy định cũ của từng tài liệu" is about the documents by its own words, however far it is from each of them.
+        shown = bool(settled) and 'Theo tài liệu: ' in settled[0]
+        if (data['answer'] and not whole and not (many and expected)
+                and nothing_written(asked, data['answer'], '\n'.join(f'{hit.title}\n{hit.content}' for hit in rows), ' '.join({hit.title or '' for hit in rows}))
+                and await _far(grounded, command, asked, data['answer'], rows, identities, vectors, shown)):
+            continue  # "Thủ đô nước Pháp là Paris": from what the model knows, not from the document.
         if not data['answer']:
             continue
         data['answer'] = localised(data['answer'] if settled else confirmed(asked, data['answer']))
