@@ -42,6 +42,7 @@ from app.features.assistant.table_evidence import list_request, role_followup, r
 from app.features.assistant.lookup_evidence import numbered_explanation, duration_pair, direct_fact_question, field_question, inventory_subject, selected_fact_question, standalone_lookup
 from app.features.assistant.reference_evidence import reference_request, table_followup, table_request
 from app.features.assistant.assistant_topic import citation_records, public_citation, stored_coverage
+from app.features.assistant.document_evidence import in_vietnamese
 from app.features.assistant.document_workflow import read_documents
 from app.features.assistant.location_measures import comparison
 from app.features.assistant.requested_fact import requested_fact
@@ -499,6 +500,13 @@ class ConversationService:
             if result is None:
                 raise ExecutionError(ErrorCode.CONVERSATION_CONFLICT)
             return turn_metadata(result, planning, history_count)
+        # Before it is stored: one line left in English is mended here, and a turn without an answer leaves no message.
+        readable = in_vietnamese(answer.content, answer.citations)
+        if readable is None:
+            logging.getLogger(__name__).warning('assistant_turn_failed stage=language code=%s', ErrorCode.ASSISTANT_INVALID_RESPONSE.value)
+            raise ExecutionError(ErrorCode.ASSISTANT_INVALID_RESPONSE)
+        if readable[0] != answer.content:
+            answer = replace(answer, content=readable[0], citations=readable[1])
         result=await self.record(request,subject,message,prompt,fingerprint,
             PreparedAnswer(answer.content,answer.citations,answer.context_fingerprint,answer.retrieved_chunk_count),
             expected_count=count,coverage=answer.coverage,

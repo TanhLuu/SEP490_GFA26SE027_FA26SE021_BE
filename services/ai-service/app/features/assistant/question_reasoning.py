@@ -57,7 +57,6 @@ def _schema(**properties):
 _TEXT = {'type': 'string'}
 VERDICT_SCHEMA = _schema(rule=_TEXT, reason=_TEXT, verdict={'type': 'string', 'enum': ['CO', 'KHONG', 'KHONG_RO']})
 CALCULATION_SCHEMA = _schema(rule=_TEXT, expression=_TEXT, unit=_TEXT, label=_TEXT)
-TRANSLATION_SCHEMA = _schema(text=_TEXT)
 
 # Worked examples teach the comparison far better than instructions. They share one short invented source.
 _VERDICT_SOURCE = ('NGUỒN:\n[1] Nội quy thư viện\nBạn đọc dưới 12 tuổi không được vào phòng máy, trừ khi có người lớn đi cùng. '
@@ -159,8 +158,10 @@ _UNITS = tuple((name, re.compile(pattern, re.I)) for name, pattern in (
     ('năm', r'năm\b|years?\b'), ('điểm', r'điểm|diem\b|points?\b'), ('dB', r'decibels?|dB\b'), ('đêm', r'đêm|nights?\b'),
     ('người', r'người|lao động|people|persons?\b|employees\b')))
 _AT_MOST = (r'không quá|chưa quá|không vượt quá|không được vượt quá|không hơn|tối đa(?: là)?|trong(?: vòng)?|up to|no more than|'
-            r'not exceed|maximum(?: of)?|within|not be \w+er than')
+            r'not exceed|maximum(?: of)?|within|no later than|(?:muộn|chậm|trễ) nhất(?: là)?|not be \w+er than')
 _BELOW = r'dưới|(?:chưa|không) (?:đủ|đến|tới)|chưa được|(?:ít|nhỏ|thấp|kém|nhẹ|ngắn|sớm) hơn|below|under|less than|fewer than'
+_AHEAD = re.compile(r'\s*\S+(?: \S+)? (?:before|prior|in advance|ahead|beforehand|trước)\b', re.I)
+_UNTIL = re.compile(r'(?<!\w)(?:up to|no later than|until|muộn nhất|chậm nhất|trễ nhất|tối đa)(?: là)?\s*$', re.I)
 _AT_LEAST = r'ít nhất|tối thiểu(?: là)?|đủ|không dưới|at least|minimum(?: [a-z]+){0,3}(?: is| of)?'
 _ABOVE = r'trên|quá|vượt|hơn|over|above|beyond|more than|(?:strong|long|high|larg|great|heavi|old)er than'
 _LIMITS = ((_AT_MOST, True, lambda amount, limit: amount <= limit), (_BELOW, False, lambda amount, limit: amount < limit),
@@ -168,6 +169,7 @@ _LIMITS = ((_AT_MOST, True, lambda amount, limit: amount <= limit), (_BELOW, Fal
 _LIMITS = tuple((re.compile(rf'(?<!\w)(?:{pattern})\s*$', re.I), required, test) for pattern, required, test in _LIMITS)
 _HAIR = Decimal('0.001')
 _EXCEPT = re.compile(r'\b(?:trừ|ngoại trừ|ngoại lệ|nếu|unless|except|if)\b', re.I)
+_EXCEPTED = re.compile(r'\b(?:trừ|ngoại trừ|ngoại lệ|unless|except)\b', re.I)
 _NEGATIVE = re.compile(r'\b(?:không(?! quá| dưới| vượt| hơn)|cấm|chỉ|bị|not(?! exceed| be \w+er)|no(?! more)|never|only)\b', re.I)
 
 
@@ -224,6 +226,9 @@ def limits(sentence):
             yield limit, unit, bool(re.search(r'\b(?:là|phải|cần|đạt)\s+từ\s*$', sentence[:match.start()], re.I)), (lambda amount, limit: amount >= limit) if onwards[1].casefold() == 'lên' else (
                 lambda amount, limit: amount <= limit)
             continue
+        if _UNTIL.search(sentence[:match.start()]) and _AHEAD.match(sentence[match.end():]):
+            yield limit, unit, True, lambda amount, limit: amount >= limit  # "Up to 4 hours before it starts": 6 hours before is early enough.
+            continue
         for pattern, required, test in _LIMITS:
             if pattern.search(sentence[:match.start()]):
                 yield limit, unit, required, test
@@ -276,13 +281,39 @@ def source_sentences(rule, passages):
     chosen = [sentence for _, index, sentence in found if index == best][:3]
     around = sentences(passages[best - 1])
     following = around[around.index(chosen[-1]) + 1:][:1]
-    if following and _QUALIFIES.match(following[0]) and len(following[0]) <= 320:
+    if following and len(following[0]) <= 320 and (_QUALIFIES.match(following[0]) or _CARRIES_ON.match(following[0])
+                                                 and bool(_NEGATIVE.search(chosen[-1])) != bool(_NEGATIVE.search(following[0]))):
         chosen += following  # The exception stands right after the rule; without it the rule misleads.
+    first = around.index(chosen[0])
+    if first and _CARRIES_ON.match(chosen[0]) and len(around[first - 1]) <= 320:
+        chosen.insert(0, around[first - 1])  # "It is allowed from May to September": what is?
     return tuple((best, sentence) for sentence in chosen)
+
+
+_NAMES = re.compile(r'\W*([^\n.:;,]{3,60}?)\s*(?::|\s(?:là|is)\s)\s*(?:(?:ông|bà|anh|chị|cô|thầy|Mr|Ms|Mrs|Dr)\.?\s+)?([^\W\d_][^\n.;,?]*)')
+
+
+def _named(sentence):
+    """("Chủ nhiệm", {"Vi", "Đức", "Thuần"}) of "Chủ nhiệm là ông Vi Đức Thuần."; None where no name follows."""
+    found = _NAMES.match(sentence)
+    return (_spelled(found[1]), {word for word in re.findall(r'[^\W\d_]+', found[2]) if word[0].isupper()}) if found and found[2][0].isupper() else None
+
+
+def verdict_by_names(question, rule):
+    """"… là ông Bảo phải không?" beside "… là ông Thuần"; None for another subject or a name that is only partly the same."""
+    asked, stated = confirms(question) and _named(question), _named(rule)
+    if not asked or not stated or asked[0] != stated[0]:
+        return None
+    return 'CO' if asked[1] <= stated[1] else None if asked[1] & stated[1] else 'KHONG'
 
 
 def stated_instead(question, reason, passages):
     """The sentence behind "Giá điện là 3.200 đồng, không phải 4.000 đồng" when the model forgot to copy it."""
+    if confirms(question) and _named(question):
+        # The sentence "Chủ nhiệm là ông B" answers "Chủ nhiệm là ông A phải không?", whatever the model wrote.
+        found = [(index, sentence) for index, text in enumerate(passages, 1) for sentence in sentences(text) if verdict_by_names(question, sentence)]
+        if len({sentence for _, sentence in found}) == 1:
+            return (found[0],)
     asked = quantities(question)
     # Compared are amounts of one unit: "5 ngày" beside the 9 days asked about, not the "5 kg" of a price list.
     figures = {item for item in quantities(reason) if item not in asked and (item[1] in {unit for _, unit in asked})}
@@ -298,7 +329,9 @@ def stated_instead(question, reason, passages):
     return ((-index, sentence),)
 
 
-_QUALIFIES = re.compile(r'(?:trường hợp|nếu|trừ|riêng|muốn|ngoại trừ|tuy nhiên|nhưng|unless|except|however|if)\b', re.I)
+_CARRIES_ON = re.compile(r'(?:it|they|this|these|he|she)\b', re.I)
+_QUALIFIES = re.compile(r'(?:trường hợp|nếu|trừ|riêng|muốn|ngoại trừ|tuy nhiên|nhưng|unless|except|however|if)\b'
+                        r'|(?:it|they|this|these)\b[^.]*\b(?:not|never|cannot|only)\b|[^\W\d_]+ này\b[^.]*\b(?:không|chỉ)\b', re.I)
 
 
 # ---- yes or no ----
@@ -312,7 +345,7 @@ def asks_verdict(question):
     return bool(_ASKS_VERDICT.search(question)) and not _ASKS_MORE.search(question) and len(words(question)) >= 4
 
 
-_KNOWS_NOTHING = re.compile(r'\b(?:không|chưa) (?:có|nói|nêu|đề cập|cung cấp|ghi)(?: \w+){0,2} (?:thông tin|về|đến|rõ)\b'
+_KNOWS_NOTHING = re.compile(r'\b(?:không|chưa) (?:có|nói|nêu|đề cập|cung cấp|ghi)(?: \w+){0,2} (?:thông tin(?! khác)|về|đến|rõ)\b'
                             r'|^\s*không liên quan\b|\bkhông liên quan (?:đến|tới) (?:việc|câu hỏi|điều)\b', re.I)
 
 
@@ -322,6 +355,10 @@ def decided(data):
 
 
 _FORBIDS = re.compile(r'\b(?:không được|không thể|cấm|bị từ chối|must not|may not|cannot|are not allowed|is not allowed)\b(?! quá| vượt| be \w+er)', re.I)
+
+
+def confirms(question):
+    return bool(_CONFIRMS.search(question))
 
 
 def states_denial(question):
@@ -341,14 +378,20 @@ _DENIES = re.compile(r'\b(?:không|chưa|cấm|bị|miễn|khỏi|thiếu|quên|
 _EXCEPTION = re.compile(r'\btrừ (?:khi|trường hợp|phi)\s+(.+?)[.;]?\s*$', re.I)
 
 
+def names_only(sentence):
+    """"Harbour Vale Animal Clinic Staff Handbook": a title rules nothing."""
+    said = re.findall(r'[^\W\d_]+', sentence)
+    return ' | ' not in sentence and not re.search(r'[.!?:;]\s*$|\d', sentence) and 1 < len(said) < 12 and sum(word[:1].isupper() for word in said) > .7 * len(said)
+
+
 _PUNISHES = re.compile(r'\b(?:thì|sẽ|đều)? ?bị (?:thu hồi|phạt|từ chối|kỷ luật|khai trừ|hủy|loại|chấm dứt|tịch thu)\b|\bis (?:fined|refused|prohibited)\b', re.I)
 
 
 # Words that say nothing about the subject of a question.
 COMMON_WORDS = frozenset('có không được phải là thì mà của và các những một cho với tại ở trong khi nếu bị đã sẽ này đó tôi mình em anh chị bao nhiêu nào gì ai '
                     'mấy hay hoặc vẫn còn nữa đúng chưa ra vào từ đến theo về do để cả cùng như thế vậy đây à hả ạ nhỉ đâu lâu giờ sao hỏi biết xin cần trên dưới'.split())
-_OBLIGED = re.compile(r'^(.*?)\bcó\s+(?:phải|bắt buộc|cần)\s+\w+.*\bkhông\s*[?.!]*\s*$', re.I)
-_OPTIONAL = re.compile(r'\b(?:tùy chọn|tự nguyện|không bắt buộc|không cần|không phải)\b', re.I)
+_OBLIGED = re.compile(r'^(.*?)\bcó\s+(?:(?:phải|bắt buộc|cần)\s+\w+.*|bắt buộc\s+|cần (?:thiết\s+)?)\bkhông\s*[?.!]*\s*$', re.I)
+_OPTIONAL = re.compile(r'\b(?:tùy chọn|tự nguyện|không bắt buộc|không cần|không phải|(?:được )?miễn)\b', re.I)
 _ASKED_ACTION = re.compile(r'^(.*?)\bcó\s+(?!phải\b)(?:được\s+|thể\s+)?(.+?)\s+không\s*[?.!]*\s*$', re.I)
 _QUALIFIED = re.compile(_EXCEPT.pattern + r'|\b(?:khi|nếu|trước|sau|thì|chỉ|quá|dưới|trên|ngoài)\b|\b\d', re.I)
 _NEGATED = re.compile(r'^(.*?)\bkhông\b(?! (?:quá|phải|ít|dưới|trên|vượt)\b)(.+)$', re.I | re.S)
@@ -374,14 +417,23 @@ def _another_subject(asked, stated, rule):
     return bool(stated and asked - stated and (stated - asked or (asked - stated) & set(_spelled(rule))))
 
 
+def optional(question, rule):
+    """"Chủ doanh nghiệp được tùy chọn" says no to "chủ doanh nghiệp có phải bật MFA không"."""
+    return bool(_OBLIGED.search(question)) and denied(question, rule)
+
+
 def denied(question, rule):
     """"BizConnect không giữ tiền của ai" says no to "có giữ tiền không": the same subject, and the thing asked is what is negated."""
     obliged = _OBLIGED.search(question)
     if obliged:
-        for segment in (segment for clause in _clauses(rule) for segment in clause.split(',')):
+        due = set(subject_words(question)) - set(subject_words(obliged[1]))
+        segments = [segment for clause in _clauses(rule) for segment in clause.split(',')]
+        owed = max((len(due & set(subject_words(segment))) for segment in segments if re.search(r'\b(?:phải|bắt buộc)\b', _OPTIONAL.sub('', segment), re.I)), default=0)
+        for segment in segments:
             free = _OPTIONAL.search(segment)
-            if free and not re.search(r'\bbắt buộc\b', _OPTIONAL.sub('', segment), re.I) and not _another_subject(
-                    obliged[1], segment[:free.start()] if subject_words(segment[:free.start()]) else segment, rule):
+            # "Được miễn phí tháng nhưng vẫn phải đóng phí gia nhập", asked about the latter.
+            if free and len(due & set(subject_words(segment))) >= owed and not re.search(r'\bbắt buộc\b', _OPTIONAL.sub('', segment), re.I) and not _another_subject(
+                    obliged[1], segment[:free.start()] if set(subject_words(segment[:free.start()])) - {'nó', 'họ', 'chúng', 'điều', 'việc'} else segment, rule):
                 return True
         return False
     asked = _ASKED_ACTION.search(question)
@@ -429,8 +481,10 @@ def _worded_verdict(question, rule, verdict):
     if verdict == 'CO' and not _CONDITIONAL.search(rule):
         # "Không chịu trách nhiệm khi trễ do thời tiết", asked "có đền không"; not when the clause on the one asked about refuses nothing.
         asker = set(subject_words(re.split(r'\bcó\b', question, maxsplit=1, flags=re.I)[0]))
-        about = [bool(_REFUSES.search(clause)) for clause in _clauses(rule) if asker and asker <= set(_spelled(clause))]
-        return None if about and not any(about) else 'KHONG'
+        parts = [part for clause in _clauses(rule) for part in clause.split(',') if subject_words(part)]
+        about = [bool(_REFUSES.search(part)) for part in parts if asker and asker <= set(_spelled(part))]
+        # "Được dùng logo trên bao bì, không được dùng trên hóa đơn" says both, so the words alone settle nothing.
+        return 'KHONG' if any(about) or not about and all(map(_REFUSES.search, parts)) else None
     exception = _EXCEPTION.search(rule)
     if verdict == 'KHONG' and exception:
         needed = set(words(exception[1]))
@@ -439,26 +493,29 @@ def _worded_verdict(question, rule, verdict):
     return None
 
 
-def checked_verdict(question, rule, verdict, vietnamese=''):
-    """The server compares the figures; the model's verdict stands wherever the words decide."""
-    worded = _worded_verdict(question, rule, verdict) or vietnamese and _worded_verdict(question, vietnamese, verdict)
-    if worded:
-        return worded
+def verdict_by_words(question, rule, verdict, vietnamese=''):
+    return _worded_verdict(question, rule, verdict) or vietnamese and _worded_verdict(question, vietnamese, verdict) or None
+
+
+def verdict_by_figures(question, rule):
+    """The verdict where the figure asked about meets or misses the one of the rule, None where figures do not decide."""
     asked = quantities(question)
     if len(asked) != 1 or re.search(r'\d+ giờ \d', question):
-        return verdict
+        return None
     (amount, unit), stated = asked[0], [value for value, name in quantities(rule) if name == asked[0][1]]
     if _CONFIRMS.search(question) and not re.search(r'\bthì\b', question, re.I):
         if len(stated) != 1 or any(unit == name and test(amount, limit) for limit, name, _, test in limits(rule)):
-            return verdict  # 26 is no contradiction to "dưới 60 điểm".
+            return None  # 26 is no contradiction to "dưới 60 điểm".
         return 'CO' if stated[0] == amount else 'KHONG'
     amount, bounds = asked_amounts(question)[0][0], list(limits(rule))
     if (len(bounds) == 1 and bounds[0][1] == unit and not _EXCEPT.search(rule) and _FORBIDS.search(rule)
             and not _FORBIDS.search(question) and bounds[0][3](amount, bounds[0][0])):
-        return 'KHONG'  # "Bị phạt trong 24 tháng gần nhất không được dự giải", asked about 12 months.
-    if len(bounds) == 1 and bounds[0][1] == unit and bounds[0][2] and not _EXCEPT.search(rule) and not _NEGATIVE.search(rule):
+        # "Bị phạt trong 24 tháng gần nhất không được dự giải", asked about 12 months. "Được tập thử nhưng không được thi đấu" is
+        # two answers in one sentence, and the figure does not say which of them is asked for.
+        return 'KHONG' if all(_FORBIDS.search(clause) for clause in _clauses(rule) if subject_words(clause)) else None
+    if len(bounds) == 1 and bounds[0][1] == unit and bounds[0][2] and not _EXCEPTED.search(rule) and not _NEGATIVE.search(rule):
         return 'CO' if bounds[0][3](amount, bounds[0][0]) else 'KHONG'
-    return verdict
+    return None
 
 
 def confirmed(question, answer):

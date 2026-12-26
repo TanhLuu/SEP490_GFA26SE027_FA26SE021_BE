@@ -39,7 +39,7 @@ async def test_overview_gives_an_opening_and_every_article_within_any_source_lim
         for number, fact in enumerate(facts, 1))
     tenant = await ai_host.tenant()
     document = await ai_host.document(tenant, policy, title='Quy chế hội viên')
-    ai_host.settings.document_read_max_citations = citation_limit
+    ai_host.settings.document_summary_max_citations = citation_limit
     question = 'Tóm tắt nội dung chính của tài liệu giúp tôi.'
     response = await ai_host.client.post('/internal/ai/assistant/answer', headers=ai_host.headers(tenant), json={
         'tenant_id': str(tenant), 'user_message': question, 'retrieval_query': question,
