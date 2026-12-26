@@ -291,10 +291,13 @@ def _own(line, sources):
     line = re.sub(r'\(([^()\n]{12,})\)', lambda match: '' if copied(match[1]) else match[0], line)
     if ' | ' in line:  # A row of a table: what each cell copies is a value of the document.
         cells = (cell.partition(': ') for cell in line.split(' | '))
-        return ' | '.join(head + separator if copied(value) or not separator and copied(head) else head + separator + value for head, separator, value in cells)
+        # "Winner chosen by" is what the document calls the column: the row stays, whatever is translated in it.
+        return ' | '.join((separator if copied(head) else head + separator) + ('' if copied(value) else value) for head, separator, value in cells)
     head, separator, value = line.partition(': ')
     if separator and copied(value):
         line = head + separator
+    elif separator and len(head.split()) < 8 and copied(f'{head}:'):
+        line = value
     return ' '.join(part for part in re.split(r'(?<=[.!?])\s+(?=[A-Z])', line) if len(part.split()) < 4 or not copied(part))
 
 

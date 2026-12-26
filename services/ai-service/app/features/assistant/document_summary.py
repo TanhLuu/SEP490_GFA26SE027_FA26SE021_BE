@@ -19,7 +19,7 @@ from app.features.assistant.document_evidence import json_object
 from app.features.assistant.meaning_check import changed, merged
 from app.features.assistant.grounded_reader import _GLOSSARY, _compared, invented_names, other_language as mostly_foreign
 from app.features.assistant.question_reasoning import FieldsValidator, SECTION_TRANSLATION_PROMPT, month_numbers
-from app.features.assistant.section_translation import _spaced, _vietnamese
+from app.features.assistant.section_translation import FIXED, OFFICES, _spaced, _vietnamese, fixed_words, keeps_fixed, scheduled
 from app.features.assistant.summary_outline import (
     _BANNED, _ITEM, CAPITAL, as_named, clipped, document_parts, document_rows, heading_text, is_log, is_table, list_statement, log_example, native, own_statement, part_label, section_names, shared_heading, size, table_cells, table_statement, tables, ticked, units)
 from app.features.execution.embeddings import cosine
@@ -109,7 +109,7 @@ _PARTY = re.compile(rf"\b({'|'.join(_PARTIES)})s?\b", re.I)
 # A term of the domain that means something else in other documents: what the text must say for the first meaning, and the other one.
 _SENSES = {'plan': (r'\b(?:membership|subscription|selected|purchased|current|buy\w*|renew\w*|BizConnect)\W+(?:\w+\W+){0,3}plans?\b|\bplan version', 'kế hoạch'),
            'session': (r'\b(?:log ?-?in|log ?-?out|sign ?-?in|passwords?|authenticat\w*|tokens?)\b', 'buổi'), 'exercise': (r'\b(?:drills?|incidents?|tabletop|emergenc\w*|evacuat\w*)\b', 'bài tập'),
-           'policy': (r'\binsur', 'chính sách'), 'slot': (r'\b(?:appointments?|bookings?|patients?)\b', 'khung'), 'post': (r'\b(?:buy|sell|news|publish\w*|social)\b', 'vị trí')}
+           'test': (r'(?s)\A(?!.*\b(?:speaking|writing|listening|reading|exams?|students?|courses?|blood|driving|medical)\b)', 'bài kiểm tra'), 'policy': (r'\binsur', 'chính sách'), 'slot': (r'\b(?:appointments?|bookings?|patients?)\b', 'khung'), 'post': (r'\b(?:buy|sell|news|publish\w*|social)\b', 'vị trí')}
 # Ordinary words the model leaves standing in a Vietnamese sentence, with their one meaning.
 _WORDS = {term: meaning for term, meaning in _TERMS.items() if term not in _SENSES} | dict(
     area='lĩnh vực', background='bối cảnh', collaboration='hợp tác', customer='khách hàng', device='thiết bị', enterprise='doanh nghiệp', environment='môi trường', feature='tính năng', input='đầu vào',
@@ -145,6 +145,9 @@ _HEADINGS = {name: meaning for name, meaning in (pair.split(' = ') for pair in (
     'change description = Nội dung thay đổi;start date = Ngày bắt đầu;end date = Ngày kết thúc;due date = Hạn;service = Dịch vụ;function = Chức năng;functions = Chức năng;round = Vòng;tester = Người kiểm thử;testers = Người kiểm thử;developer = Lập trình viên;developers = Lập trình viên;integration = Tích hợp;system = Hệ thống;acceptance = Nghiệm thu;database = Cơ sở dữ liệu;vendor/in-house = Nhà cung cấp hoặc tự làm;continuous integration = Tích hợp liên tục;total = Tổng;'
     'item = Hạng mục;technique = Kỹ thuật;test leader = Trưởng nhóm kiểm thử;team leader = Trưởng nhóm;leader = Trưởng nhóm;task = Công việc;milestone = Mốc;deliverable = Sản phẩm bàn giao;quantity = Số lượng;unit = Đơn vị;price = Giá;amount = Số tiền;type = Loại;category = Nhóm;priority = Mức ưu tiên;yes = Có;no = Không;'
     'possibility = Khả năng xảy ra;probability = Khả năng xảy ra;likelihood = Khả năng xảy ra;response plan = Cách ứng phó;response plans = Cách ứng phó;frequency = Tần suất;high = Cao;medium = Trung bình;low = Thấp;'
+    'how often = Tần suất;led by = Người dẫn;duration = Thời lượng;distance = Quãng đường;speaker = Diễn giả;location = Địa điểm;venue = Địa điểm;room = Phòng;floor = Tầng;time = Thời gian;day = Ngày;cost = Chi phí;fee = Phí;capacity = Sức chứa;'
+    'opening hours = Giờ mở cửa;visiting hours = Giờ thăm;duties = Nhiệm vụ;benefits = Quyền lợi;deadline = Hạn chót;cause = Nguyên nhân;causes = Nguyên nhân;first aid = Sơ cứu;warning signs = Dấu hiệu cảnh báo;remarks = Ghi chú;topic = Chủ đề;'
+    'materials = Vật liệu;class size = Sĩ số;equipment = Thiết bị;responsible = Người phụ trách;responsible person = Người phụ trách;contact person = Người liên hệ;audience = Đối tượng;age group = Nhóm tuổi;announcements = Thông báo;shift = Ca;'
     'step = Bước;start = Bắt đầu;finish = Hoàn thành;design = Thiết kế;build = Xây dựng;trial = Chạy thử;status = Trạng thái;'
     'north = Phía Bắc;south = Phía Nam;east = Phía Đông;west = Phía Tây;centre = Trung tâm;center = Trung tâm;central = Trung tâm;damage = Hư hỏng;cancellation = Hủy;cancellations = Hủy;booking = Đặt chỗ;bookings = Đặt chỗ;people = Nhân sự;staff = Nhân sự;region = Khu vực;building = Tòa nhà;session = Buổi;'
     'training = Đào tạo;safety = An toàn;maintenance = Bảo trì;deployment = Triển khai;testing = Kiểm thử;support = Hỗ trợ').split(';'))}
@@ -153,9 +156,9 @@ _LONG_HEADINGS = {name: meaning[:1].lower() + meaning[1:] for name, meaning in _
 
 def known_name(name):
     """The Vietnamese of a name nearly every document uses, also with a number: "Round 3 (final)" → "Vòng 3 (final)"; '' for the others."""
-    plain = ' '.join(name.casefold().replace(' and ', ' & ' if ' & ' in name else ' and ').split())
+    plain = re.sub(r'^(?:the|an?) (?=[a-z ]+$)', '', ' '.join(name.casefold().replace(' and ', ' & ' if ' & ' in name else ' and ').split()))
     numbered = re.fullmatch(r'([a-z ]+?)( \d+(?: \(\w+\))?)', plain)
-    if known := _HEADINGS.get(plain) or _PHRASES.get(plain.removesuffix('s')) or numbered and _HEADINGS.get(numbered[1]) and _HEADINGS[numbered[1]] + numbered[2]:
+    if known := _HEADINGS.get(plain) or scheduled(plain) or plain in FIXED and FIXED[plain][0] or _PHRASES.get(plain.removesuffix('s')) or numbered and _HEADINGS.get(numbered[1]) and _HEADINGS[numbered[1]] + numbered[2]:
         return known[:1].upper() + known[1:]
     aside = re.fullmatch(r'([^()]+?) \(([^()]+)\)', name.strip())  # "Unit test (developers)".
     if aside and (known := known_name(aside[1])):
@@ -183,7 +186,7 @@ def _hints(text, terms):
 
 def translation_hints(source):
     """The terms of one line that a small model translates differently each time, or leaves standing."""
-    return _hints(source, _PHRASES | {term: meaning for term, meaning in _WORDS.items() if term not in _GIVEN})
+    return _hints(source, _PHRASES | {term: meaning for term, meaning in _WORDS.items() if term not in _GIVEN} | {word: FIXED[word][0] for word in fixed_words(source) & OFFICES})
 
 
 def _schema(**properties):
@@ -191,7 +194,7 @@ def _schema(**properties):
 
 
 # The grammar keeps the model to Latin letters: next to English terms it slips into Chinese, and then repeats that on a retry.
-_CHARACTER = r'[^"\\\u0001-\u001f\u0400-\u04ff\u0e00-\u0e7f\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u2000-\u200f\u2028-\u202f\u2060-\u206f\ufeff]'
+_CHARACTER = r'[^"\\\u0001-\u001f\u0400-\u04ff\u0e00-\u0e7f\u3000-\u9fff\uac00-\ud7af\uff00-\uffef\u2000-\u200f\u2028-\u202f\u2060-\u206f\u2e80-\u2fff\ufeff]'
 _WORD = _CHARACTER.replace('[^', '[^ ')
 
 
@@ -654,7 +657,7 @@ class Writer:
             for name, text in zip(some, (data or {}).get('labels', ())):
                 text = heading_text(_spaced(' '.join(re.sub(r'\([^)]*\)?' if '(' not in name else r'\Z', '', text.rsplit(' = ', 1)[-1]).split()), name))
                 text = heading_text(_STRAY.sub('', re.sub(r' nó$', '', _small_letters(text, name))))  # "Who uses it".
-                if native(text) and len(text) <= 60 and evidence_numbers(text) == evidence_numbers(name) and not _misspelt(text, name):
+                if native(text) and len(text) <= 60 and evidence_numbers(text) == evidence_numbers(name) and not _misspelt(text, name) and keeps_fixed(text, name):
                     told[name] = text
             # A wrong translation ("Medium" → "Loại thông điệp") is worse than the name as the document has it.
             vectors = await _compared(self.grounded, self.command, [*told, *told.values()]) if told else None

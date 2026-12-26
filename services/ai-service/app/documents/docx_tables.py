@@ -275,7 +275,8 @@ def table_lines(table, cell_text):
         if not any(cell.text.strip() for cell in row.cells):
             pending=next(iterator,None)
             continue
-        if row.header or (not data_started and (header_candidate(row) or named_by_shape(row))):
+        # Below its header the first row of data may look like one too: "Emergency | Ground floor | no visits" above "2 pm to 7 pm".
+        if row.header or (not data_started and (header_candidate(row) or paths is None and named_by_shape(row))):
             headers = [row]
             for next_row in iterator:
                 child = any(
