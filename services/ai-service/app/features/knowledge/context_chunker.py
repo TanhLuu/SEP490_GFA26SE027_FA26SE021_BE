@@ -189,7 +189,7 @@ def _table_lines(text: str):
 
 def _heading_entries(normalized: str) -> list[tuple[int | None, str]]:
     """Every line with its heading level, or None for body text."""
-    entries = []
+    entries, article = [], None  # (depth of its style, level) of the last styled "Điều 2".
     for raw in _table_lines(normalized):
         line = " ".join(raw.split())
         if not line:
@@ -198,6 +198,12 @@ def _heading_entries(normalized: str) -> list[tuple[int | None, str]]:
         if marked:
             line = marked[2]
         level = _heading_level(line) if not marked or _NAMED_HEADING.match(line) else len(marked[1]) - 1
+        if marked and _NAMED_HEADING.match(line):
+            article = (len(marked[1]), level) if level is not None else None
+        elif marked and article and len(marked[1]) > article[0]:
+            level = max(level, article[1] + len(marked[1]) - article[0])  # "2.1 Giấy khen" in a smaller style belongs to the "Điều 2" above it.
+        elif marked:
+            article = None
         if (level is not None and not marked and entries and entries[-1][0] is not None
                 and _NAMED_HEADING.fullmatch(entries[-1][1])
                 and not _NAMED_HEADING.match(line) and not _NUMBERED_HEADING.match(line)):

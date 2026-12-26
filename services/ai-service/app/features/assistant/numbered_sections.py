@@ -169,7 +169,8 @@ def scoped_hits(question, hits, rest):
         chosen = {document for document in chosen if f' {word} ' in titles[document]} or (chosen if len(titles) == 1 else set())
         rest = rest.replace(word, ' ')
     for title in sorted({titles[document].strip() for document in chosen}, key=len, reverse=True):
-        if title and f' {title} ' in f' {rest} ':
+        # A file called "Thuong" does not take the word out of "các hình thức khen thưởng".
+        if title and (len(titles) > 1 or re.search(r'[ \d]', title)) and f' {title} ' in f' {rest} ':
             chosen, rest = {document for document in chosen if titles[document].strip() == title}, f' {rest} '.replace(f' {title} ', ' ')
     rest = re.sub(r'\b(?:report|tai lieu|bao cao|van ban|file|tep)\b', ' ', rest)
     return tuple(hit for hit in hits if hit.document_id in chosen), ' '.join(rest.split())
