@@ -42,7 +42,7 @@ Backend gồm **Gateway + 8 microservice .NET + 1 AI service Python**. Mỗi ser
 | IAM (tài khoản, đăng nhập, MFA) | ASP.NET Core 8, EF Core, JWT RS256 | 5100 / 5101 | `iam_db` |
 | Platform & Tenant (SA, hiệp hội, gói) | ASP.NET Core 8, EF Core | 5200 / 5201 | `platform_tenant_db` |
 | Company & Membership (doanh nghiệp, hội viên) | ASP.NET Core 8, EF Core | 5300 / 5301 | `company_membership_db` |
-| Community & Event (sự kiện, bài viết, bình chọn) | ASP.NET Core 8, EF Core, SignalR | 5400 / 5401 | `community_event_db` |
+| Community & Event (sự kiện, bài viết, bình chọn) | ASP.NET Core 8, EF Core | 5400 / 5401 | `community_event_db` |
 | B2B Networking (bài mua/bán, kết nối, chat) | ASP.NET Core 8, EF Core, SignalR | 5500 / 5501 | `b2b_networking_db` |
 | Billing & Payment (hóa đơn, PayOS) | ASP.NET Core 8, EF Core | 5600 / 5601 | `billing_payment_db` |
 | Notification (email SMTP, in-app, FCM push) | ASP.NET Core 8, EF Core, SignalR | 5700 / 5701 | `notification_db` |
@@ -296,15 +296,7 @@ services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generat
 - `tests/integration/requirements.txt`: pytest và các gói chỉ dùng khi chạy test.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
-**Giới hạn số trang tài liệu hiệp hội (bắt buộc).** Company và AI cùng kiểm tra số trang của tài liệu AA tải lên. Đoạn dưới lấy đúng giá trị `AssociationKnowledge:MaxPages` của Company ghi sang AI, để hai bên không lệch nhau. Chạy lại mỗi khi đổi giá trị này trong Company:
-
-```powershell
-$knowledge = (Get-Content services/company-membership-service/src/BizConnect.CompanyMembership.API/appsettings.json -Raw | ConvertFrom-Json).AssociationKnowledge
-$aiConfigPath = Join-Path $infra 'ai.environment.json'
-$ai = Get-Content $aiConfigPath -Raw | ConvertFrom-Json
-$ai | Add-Member -Force NoteProperty AI_ASSOCIATION_DOCUMENT_MAX_PAGES ([string]$knowledge.MaxPages)
-$ai | ConvertTo-Json | Set-Content -LiteralPath $aiConfigPath -Encoding UTF8
-```
+**Giới hạn số trang tài liệu hiệp hội.** Chỉ AI đếm và kiểm tra số trang (mặc định 25, đổi bằng `AI_ASSOCIATION_DOCUMENT_MAX_PAGES` trong `ai.environment.json`). Company hỏi AI số này rồi trả cho web, nên không cần đặt gì ở Company; khóa cũ `AssociationKnowledge:MaxPages` không còn tác dụng.
 
 **Tùy chọn của AI** (thêm vào `ai.environment.json` nếu muốn giống môi trường demo):
 

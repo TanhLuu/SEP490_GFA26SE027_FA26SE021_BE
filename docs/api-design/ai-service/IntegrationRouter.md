@@ -2058,7 +2058,7 @@ Ví dụ body lỗi HTTP 401:
 
 ### Overview
 
-Service sở hữu đọc giới hạn câu hỏi hiện tại trước khi hiển thị ô nhập cho người dùng.
+Service sở hữu đọc giới hạn câu hỏi và giới hạn trang tài liệu hiện tại trước khi hiển thị cho người dùng.
 
 ### API Specification
 
@@ -2105,13 +2105,17 @@ Content-Type: application/json
 
 ```json
 {
-  "max_question_chars": 2000
+  "max_question_chars": 2000,
+  "max_document_pages": 25,
+  "document_chars_per_page": 3000
 }
 ```
 
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `max_question_chars` | Số ký tự tối đa câu hỏi theo chính sách hiện tại | `integer` | Bắt buộc | Xem Validation | `2000` |
+| `max_document_pages` | Số trang tối đa của một tài liệu hiệp hội | `integer` | Bắt buộc | Xem Validation | `25` |
+| `document_chars_per_page` | Số ký tự tính là một trang | `integer` | Bắt buộc | Xem Validation | `3000` |
 
 ### Validation
 

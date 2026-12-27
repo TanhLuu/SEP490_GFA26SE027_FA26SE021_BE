@@ -12,11 +12,14 @@ public sealed class FirebaseMobilePushTransport(IFcmRuntimeConfigurationSource s
     private string? cacheKey;
     private int disposed;
 
+    // Only creating the Firebase app is exclusive; sends share it and run side by side.
     private async Task<FirebaseMessaging> Messaging(FcmRuntimeConfiguration configuration, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(configuration.ProjectId)) throw new InvalidOperationException();
-        if (app is null || cacheKey != configuration.CacheKey)
+        await gate.WaitAsync(ct);
+        try
         {
+            if (app is not null && cacheKey == configuration.CacheKey) return FirebaseMessaging.GetMessaging(app);
             GoogleCredential credential;
             if (configuration.Credential is {} material)
             {
@@ -29,12 +32,12 @@ public sealed class FirebaseMobilePushTransport(IFcmRuntimeConfigurationSource s
             var replacement = FirebaseApp.Create(new AppOptions {Credential = credential, ProjectId = configuration.ProjectId},
                 "bizconnect-android-" + Guid.NewGuid().ToString("N"));
             app?.Delete(); app = replacement; cacheKey = configuration.CacheKey;
+            return FirebaseMessaging.GetMessaging(app);
         }
-        return FirebaseMessaging.GetMessaging(app);
+        finally { gate.Release(); }
     }
     public async Task<PushSendResult> SendAsync(string token, Guid recipientId, PushContent content, TimeSpan remainingLifetime, CancellationToken ct)
     {
-        await gate.WaitAsync(ct);
         try
         {
             var configuration = await source.GetRuntimeAsync(ct);
@@ -63,7 +66,6 @@ public sealed class FirebaseMobilePushTransport(IFcmRuntimeConfigurationSource s
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return new(PushSendStatus.Retry, "FCM_NOT_CONFIGURED_OR_UNAVAILABLE"); }
-        finally { gate.Release(); }
     }
     public void Dispose()
     {

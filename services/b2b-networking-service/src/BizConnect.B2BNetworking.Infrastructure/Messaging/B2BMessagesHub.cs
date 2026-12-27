@@ -13,21 +13,25 @@ public sealed class B2BMessagesHub(RealtimeConversationAccess access, IRealtimeA
 {
     internal static string Group(Guid conversation) => "b2b-conversation:" + conversation.ToString("N");
     internal static string RecommendationGroup(Guid company) => "b2b-recommendations:" + company.ToString("N");
+    // Both joins answer whether the connection is in the group. A client that was not let in, for good or because
+    // a service it depends on is restarting, must know: it keeps polling and asks again.
     /// <summary>Owner of the Company only; receives "RecommendationsUpdated" metadata (need, tenant, newCount).</summary>
-    public async Task SubscribeRecommendations(Guid companyId)
+    public async Task<bool> SubscribeRecommendations(Guid companyId)
     {
         var actor = actors.Map(Context.User);
         if (actor.AccountId is null || actor.CompanyId != companyId || actor.Role != "BUSINESS_OWNER")
-            return;
+            return false;
         await Groups.AddToGroupAsync(Context.ConnectionId, RecommendationGroup(companyId), Context.ConnectionAborted);
+        return true;
     }
     public Task UnsubscribeRecommendations(Guid companyId) =>
         Groups.RemoveFromGroupAsync(Context.ConnectionId, RecommendationGroup(companyId), Context.ConnectionAborted);
-    public async Task Subscribe(Guid conversationId)
+    public async Task<bool> Subscribe(Guid conversationId)
     {
         try { await access.RequireAsync(actors.Map(Context.User), conversationId, Context.ConnectionAborted); }
-        catch (RequestFailure) { return; }
+        catch (RequestFailure) { return false; }
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(conversationId), Context.ConnectionAborted);
+        return true;
     }
     public Task Unsubscribe(Guid conversationId) =>
         Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(conversationId), Context.ConnectionAborted);

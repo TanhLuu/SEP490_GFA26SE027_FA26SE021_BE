@@ -33,6 +33,12 @@ x-redis-start: &redis-start |
   export Redis__Cache__Connection="$${Redis__Cache__Connection:-$$Redis__Cache__ConnectionString}"
   export Redis__Control__Connection="$${Redis__Control__Connection:-$$Redis__Control__ConnectionString}"
   exec dotnet "$$0" "$$@"
+# X-Forwarded-For is believed only from containers of this stack (Docker's private ranges), so the Gateway limits
+# and IAM, platform and insights count and record the person instead of the proxy in front of them.
+x-caller-address: &caller-address
+  ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12
+  ForwardedHeaders__KnownNetworks__1: 192.168.0.0/16
+  ForwardedHeaders__KnownNetworks__2: 10.0.0.0/8
 x-config: &config
   type: volume
   source: demo-config
@@ -122,6 +128,11 @@ services:
     pull_policy: ${BIZCONNECT_PULL_POLICY:-always}
     ports: !reset []
     image: ${GATEWAY_BLUE_IMAGE:-${BIZCONNECT_REGISTRY}/bizconnect-gateway:${BIZCONNECT_IMAGE_TAG}}
+    environment:
+      <<: *caller-address
+      RateLimiting__Enabled: "true"   # Per caller; the numbers are in the Gateway appsettings.json.
+      # 127.0.0.1:<port> means only a Cloudflare tunnel on this server reaches Traefik (docs/TRIEN-KHAI-PRODUCTION.md).
+      Cloudflare__EntryPort: "${BIZCONNECT_HTTP_PORT:-80}"
     command: *quiet-logs
 
   gateway-green:
@@ -131,7 +142,7 @@ services:
   iam-service:
     labels: *autoheal
     environment: !override
-      <<: [*public-links, *redis]
+      <<: [*public-links, *redis, *caller-address]
       Redis__Sessions__Enabled: "true"
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-iam:${BIZCONNECT_IMAGE_TAG}
@@ -143,7 +154,8 @@ services:
 
   platform-tenant-service:
     labels: *autoheal
-    environment: !override {}
+    environment: !override
+      <<: *caller-address
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-platform-tenant:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []
@@ -214,7 +226,8 @@ services:
 
   insights-audit-service:
     labels: *autoheal
-    environment: !override {}
+    environment: !override
+      <<: *caller-address
     <<: *ghcr
     image: ${BIZCONNECT_REGISTRY}/bizconnect-insights-audit:${BIZCONNECT_IMAGE_TAG}
     ports: !reset []

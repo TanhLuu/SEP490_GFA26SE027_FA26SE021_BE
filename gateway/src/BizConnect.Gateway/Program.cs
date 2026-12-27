@@ -3,6 +3,7 @@ using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 using BizConnect.Gateway.Caching;
 using BizConnect.Gateway.Security;
+using BizConnect.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddBizConnectRedis();
@@ -10,8 +11,8 @@ BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(buil
 builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
 {
     var policy = sp.GetRequiredService<GatewayTrafficPolicy>();
-    return policy.RateLimitingEnabled && policy.IsProxyRequest(context.Request.Path)
-        ? new RedisRateRule("public-proxy", "global", policy.PermitLimit!.Value, policy.WindowSeconds!.Value) : null;
+    return policy.RateLimitingEnabled && policy.IsProxyRequest(context.Request.Path) && CallerAddress.Key(context) is { } caller
+        ? new RedisRateRule("public-proxy", caller, policy.PermitLimit!.Value, policy.WindowSeconds!.Value) : null;
 });
 builder.Configuration
     .AddJsonFile("ocelot.json", optional: false, reloadOnChange: false)
@@ -39,6 +40,8 @@ builder.Services.AddCors(options => options.AddPolicy(GatewayCorsPolicy.Name,
     GatewayCorsPolicy.Create(builder.Configuration)));
 // Resolve after all host configuration providers have been applied; validate at startup.
 builder.Services.AddSingleton(services => GatewayTrafficPolicy.Create(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddTrustedProxies(builder.Configuration);
+builder.Services.AddSingleton(services => CallerAddress.Create(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddRateLimiter(_ => { });
 builder.Services.AddOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions>()
     .Configure<GatewayTrafficPolicy>((options, policy) => policy.ConfigureRateLimiter(options));
@@ -46,7 +49,9 @@ builder.Services.AddOptions<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions
 var app = builder.Build();
 var trafficPolicy = app.Services.GetRequiredService<GatewayTrafficPolicy>();
 trafficPolicy.ConfigureTimeout(app.Services);
+var callerAddress = app.Services.GetRequiredService<CallerAddress>();
 app.UseExceptionHandler();
+app.UseForwardedHeaders();
 app.UseRouting();
 // Service-to-service APIs are never public client routes.
 app.Use(async (context, next) =>
@@ -79,6 +84,8 @@ app.UseWebSockets();
 app.Use(async (context, next) =>
 {
     var isWebSocketRequest = context.WebSockets.IsWebSocketRequest;
+    // Before sanitation removes the header that names the visitor.
+    callerAddress.Resolve(context);
     PublicProxyHeaderPolicy.Sanitize(context.Request.Headers, isWebSocketRequest);
     PublicProxyHeaderPolicy.ForwardClientIp(context);
     context.Response.OnStarting(() =>
@@ -93,7 +100,7 @@ app.UseHealthChecks("/health");
 app.UseHealthChecks("/health/live");
 app.UseHealthChecks("/health/ready");
 // Internal 404 and CORS preflight run first; health/unknown routes keep their
-// semantics even when the shared public-proxy quota is exhausted.
+// semantics even when the caller's public-proxy quota is exhausted.
 app.UseBizConnectRedis();
 if (trafficPolicy.RateLimitingEnabled)
     app.UseWhen(context => trafficPolicy.IsProxyRequest(context.Request.Path), branch => branch.UseRateLimiter());

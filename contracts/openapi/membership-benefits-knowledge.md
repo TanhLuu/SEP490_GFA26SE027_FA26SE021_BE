@@ -42,7 +42,7 @@ Prefix Gateway `/company-membership/api`.
 | Role/scope | API | Payload/kết quả |
 |---|---|---|
 | AA TENANT | GET `/association/knowledge-documents?tenantId=` | metadata: documentId/title/status/sourceVersion/version; không trả file gốc |
-| AA TENANT | GET `/association/knowledge-documents/limits?tenantId=` | maxFileBytes/maxDocumentsPerTenant/allowedFileTypes/maxPages từ config |
+| AA TENANT | GET `/association/knowledge-documents/limits?tenantId=` | maxFileBytes/maxDocumentsPerTenant/allowedFileTypes từ config; maxPages/charactersPerPage hỏi từ AI, là `null` khi AI không trả lời |
 | AA TENANT | POST `/association/knowledge-documents?tenantId=` | multipart `title,file` |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/versions?tenantId=` | multipart `title,file,version`; tăng sourceVersion |
 | AA TENANT | POST `/association/knowledge-documents/{documentId}/activate?tenantId=` | `{version}` |

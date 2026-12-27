@@ -7,6 +7,7 @@ using BizConnect.B2BNetworking.Domain.Rules;
 using BizConnect.B2BNetworking.Infrastructure.Persistence;
 using BizConnect.B2BNetworking.Infrastructure.Persistence.Stores;
 using BizConnect.Contracts.Company.V1;
+using BizConnect.Tenancy;
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -56,8 +57,12 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
         foreach (var page in snapshots.Chunk(100)) await ApplyPageAsync(page, ct);
     }
 
+    // A snapshot carries the company's memberships in every association. The request that triggers the refresh may be
+    // limited to one association (its route), and row-level security then refuses the other rows: the copy is always
+    // written service-wide. The caller's own scope is back as soon as these methods return.
     public async Task ApplyPageAsync(IReadOnlyList<CompanySnapshot> snapshots, CancellationToken ct)
     {
+        using var everyAssociation = TenantData.ForSystem();
         var timer = Stopwatch.StartNew();
         var envelopes = snapshots.Select(Envelope).ToArray();
         var encoded = timer.Elapsed.TotalMilliseconds;
@@ -70,8 +75,11 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
             snapshots.Count, processed.Count, encoded, checkedAt - encoded, timer.Elapsed.TotalMilliseconds - checkedAt);
     }
 
-    public Task<ProjectionResult> ApplyAsync(CompanySnapshot s, CancellationToken ct) =>
-        inbox.ProcessAsync(Envelope(s), token => ApplyProjectionAsync(s, token), ct);
+    public async Task<ProjectionResult> ApplyAsync(CompanySnapshot s, CancellationToken ct)
+    {
+        using var everyAssociation = TenantData.ForSystem();
+        return await inbox.ProcessAsync(Envelope(s), token => ApplyProjectionAsync(s, token), ct);
+    }
 
     private static IntegrationEnvelope Envelope(CompanySnapshot s)
     {

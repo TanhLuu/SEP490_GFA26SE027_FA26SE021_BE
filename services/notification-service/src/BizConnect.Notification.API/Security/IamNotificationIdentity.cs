@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using BizConnect.Notification.Application.Common;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace BizConnect.Notification.API.Security;
 
@@ -51,7 +52,11 @@ public sealed class IamNotificationIdentity(HttpClient client, IConfiguration co
                     !access.GetProperty("scopeId").TryGetGuid(out var companyId) || companyId == Guid.Empty ||
                     !access.GetProperty("roles").EnumerateArray().Any(r => r.GetProperty("code").GetString() == "BUSINESS_OWNER" && r.GetProperty("type").GetString() == "SYSTEM"))
                     return new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, accountId.ToString())], NotificationAuthentication.SchemeName));
-                return new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, accountId.ToString()), new Claim("mobileBusiness", "true")], NotificationAuthentication.SchemeName));
+                var owner = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, accountId.ToString()), new Claim("mobileBusiness", "true")], NotificationAuthentication.SchemeName);
+                // IAM has just accepted this very token, so its session id is read without validating it again.
+                if (new JsonWebTokenHandler().CanReadToken(bearer.Parameter) &&
+                    new JsonWebToken(bearer.Parameter).TryGetPayloadValue<string>("sid", out var session)) owner.AddClaim(new("sid", session));
+                return new ClaimsPrincipal(owner);
             }
             using var effective = await Lookup(baseUri, "api/accounts/me/permissions?scopeType=PLATFORM", bearer, ct);
             if (effective is null) return null;

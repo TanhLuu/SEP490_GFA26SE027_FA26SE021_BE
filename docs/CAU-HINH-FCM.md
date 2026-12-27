@@ -77,11 +77,11 @@ flutter run --dart-define=API_GATEWAY_URL=http://10.0.2.2:5001
 Điện thoại thật dùng địa chỉ LAN/HTTPS của Gateway thay cho `10.0.2.2`. Thiết bị cần Google Play services; Android 13 trở lên cần cho phép thông báo.
 
 1. Chạy các service liên quan và Gateway; đăng nhập Business trên Mobile.
-2. Vào **Thông báo**, bật nhận thông báo trên thiết bị rồi cho phép quyền Android.
+2. Lần đăng nhập đầu tiên trên máy, app hỏi quyền thông báo: chọn **Cho phép**. Có thể bật/tắt lại ở trang **Thông báo**.
 3. Đưa app xuống nền. AA mở khảo sát hoặc công bố sự kiện mà Business đủ điều kiện nhận.
 4. Kiểm tra thông báo BizConnect trên điện thoại và bấm để mở nội dung.
 
-Chỉ gửi push cho thông báo mới sau khi thiết bị đã đăng ký. Khi app đang mở, kiểm tra inbox/chuông; không chờ thêm popup hệ thống. Chat B2B chưa có luồng gửi thông báo qua Notification nên chưa có push chat.
+Chỉ gửi push cho thông báo mới sau khi thiết bị đã đăng ký. Khi app đang mở, kiểm tra inbox/chuông; không chờ thêm popup hệ thống. Tin nhắn B2B cũng có push, chỉ hiện tên doanh nghiệp gửi.
 
 ## Lưu ý
 

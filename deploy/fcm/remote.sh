@@ -1,9 +1,8 @@
 #!/bin/bash
 # Turns FCM push on for notification-service from a Firebase Admin JSON read on stdin.
 #
-#   Over SSH (GitHub workflow "Deploy FCM to VPS"): this is the forced command of the
-#   dedicated key added by deploy/fcm/authorize-github.sh, so that key can run nothing
-#   else. The requested action arrives in SSH_ORIGINAL_COMMAND.
+#   From GitHub (workflow "Deploy FCM to VPS"): called by deploy/vps/remote-deploy.sh, the only
+#   command the deploy key may run; the JSON arrives through that SSH connection.
 #   By hand on the VPS:  bash deploy/fcm/remote.sh install <project-id> < firebase-admin.json
 #                        bash deploy/fcm/remote.sh status
 #
@@ -12,7 +11,8 @@
 # Compose files every command (cron deploy.sh included) uses:
 #   - already set and its configuration enables FCM (for example an operator runtime file
 #     that also adds a Tailscale model proxy): left untouched;
-#   - unset, or its configuration has FCM off: pointed at compose.fcm.yml.
+#   - unset or the repository's compose.yml: pointed at compose.fcm.yml;
+#   - any other file with FCM off: refused, because switching would drop that file's services.
 # Secret values are never printed.
 set -euo pipefail
 umask 077
@@ -36,8 +36,8 @@ fcm_enabled() {
     docker inspect --format '{{json .Config.Entrypoint}}' "$cid" 2>/dev/null | grep -q 'Push__Fcm__Enabled=true'
 }
 
-current_compose_file() { # value of COMPOSE_FILE in the root .env, empty when unset
-    sed -n 's/^COMPOSE_FILE=//p' .env 2>/dev/null | tail -n 1
+current_compose_file() { # value of COMPOSE_FILE in the root .env, empty when unset or there is no .env
+    [ ! -f .env ] || sed -n 's/^COMPOSE_FILE=//p' .env | tail -n 1
 }
 
 config_enables_fcm() { # config_enables_fcm FILE: does that Compose configuration turn FCM on?
@@ -77,6 +77,8 @@ cmd_install() {
         # An operator runtime configuration (for example with a Tailscale model proxy)
         # already enables FCM; switching it to compose.fcm.yml would drop its extra services.
         log "COMPOSE_FILE kept ($(basename "$current")): its configuration already enables FCM"
+    elif [ -n "$current" ] && [ "$(basename "$current")" != compose.yml ]; then
+        die "COMPOSE_FILE points at $(basename "$current"), which leaves FCM off. Add deploy/compose.fcm.yml to that file by hand; nothing else was changed"
     else
         COMPOSE_FILE=$FCM_COMPOSE docker compose config --quiet || die "compose.fcm.yml is invalid; .env not changed"
         set_compose_file
@@ -101,8 +103,7 @@ cmd_status() {
     if fcm_enabled; then echo "fcm=enabled"; else echo "fcm=disabled"; fi
 }
 
-request=${SSH_ORIGINAL_COMMAND:-$*}
-read -r action argument extra <<< "$request" || true
+read -r action argument extra <<< "$*" || true
 [ -z "${extra:-}" ] || die "unexpected arguments"
 case ${action:-} in
     install) cmd_install "${argument:-}" ;;

@@ -10,8 +10,14 @@ using BizConnect.CompanyMembership.Application.Features.Knowledge;
 namespace BizConnect.CompanyMembership.Infrastructure.External;
 public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IHostEnvironment environment, TimeProvider clock) : IAiKnowledgeClient, IDisposable
 {
+    private const int MaxPreviewCharacters = 1_000_000;
+    /// <summary>A preview returns the whole text of a document; a Vietnamese letter takes up to 3 bytes.</summary>
+    public const long MaxResponseBytes = 4L * MaxPreviewCharacters;
     private sealed record IngestResponse(string? DetectedFileType, int ExtractedCharacterCount, int? PageCount);
     private sealed record PreviewResponse(string? Text);
+    private sealed record LimitsResponse(int? MaxDocumentPages, int? DocumentCharsPerPage);
+    /// <summary>The screen waits for the limits, so a silent AI must not hold it as long as an upload may take.</summary>
+    private static readonly TimeSpan LimitsTimeout = TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -91,6 +97,30 @@ public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IH
         }
     }
 
+    public async Task<KnowledgePageLimit?> PageLimitAsync(Guid tenant, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(LimitsTimeout);
+        try
+        {
+            using var request = CompanyAiTransport.Request(config, environment, clock, tenant, "assistant/limits", JsonContent.Create(new { tenant_id = tenant }));
+            using var response = await http.SendAsync(request, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            return await response.Content.ReadFromJsonAsync<LimitsResponse>(Json, timeout.Token) is { MaxDocumentPages: > 0 and var pages, DocumentCharsPerPage: > 0 and var characters }
+                ? new(pages, characters)
+                : null;
+        }
+        catch (Exception error) when (error is BusinessException or HttpRequestException or JsonException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     public void Dispose() => http.Dispose();
 
     public async Task<string> PreviewAsync(Guid tenant, Guid document, int version, string title, string filename, Stream stream, CancellationToken ct)
@@ -109,7 +139,7 @@ public sealed class AiKnowledgeClient(HttpClient http, IConfiguration config, IH
             using var response = await http.SendAsync(request, ct);
             await CompanyAiTransport.ErrorAsync(response, "KNOWLEDGE_DOCUMENT_PREVIEW_UNAVAILABLE", ct);
             var result = await response.Content.ReadFromJsonAsync<PreviewResponse>(Json, ct);
-            return result?.Text is { Length: > 0 and <= 1000000 } text ? text
+            return result?.Text is { Length: > 0 and <= MaxPreviewCharacters } text ? text
                 : throw new BusinessException(503, "KNOWLEDGE_DOCUMENT_PREVIEW_UNAVAILABLE");
         }
         catch (Exception error) when (error is HttpRequestException or JsonException)

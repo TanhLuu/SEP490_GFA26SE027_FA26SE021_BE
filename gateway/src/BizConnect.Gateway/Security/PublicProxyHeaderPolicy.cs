@@ -4,8 +4,8 @@ public static class PublicProxyHeaderPolicy
 {
     public static void ForwardClientIp(HttpContext context)
     {
-        // Sanitize has removed ALL caller-supplied forwarding headers. Forward only
-        // the socket peer; downstream trusts this header only from configured proxies.
+        // Sanitize has removed ALL caller-supplied forwarding headers. Forward only the address
+        // CallerAddress resolved; downstream trusts this header only from configured proxies.
         var address = context.Connection.RemoteIpAddress;
         if (address is not null)
             context.Request.Headers["X-Forwarded-For"] = address.IsIPv4MappedToIPv6
@@ -26,12 +26,11 @@ public static class PublicProxyHeaderPolicy
         headers.Remove("X-Account-Id");
         headers.Remove("X-Forwarded-Authorization");
 
-        // No trusted upstream proxy is configured. Caller-supplied infrastructure
-        // claims must not cross this boundary. A fresh socket IP is added separately.
-        headers.Remove("Forwarded");
-        headers.Remove("X-Forwarded-For");
-        headers.Remove("X-Forwarded-Proto");
-        headers.Remove("X-Forwarded-Host");
+        // Proxy and caller claims about the address stop here, already read by CallerAddress.
+        // The resolved address is added separately.
+        foreach (var header in new[] { "Forwarded", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host",
+            "X-Original-For", "X-Original-Proto", "X-Real-Ip", "CF-Connecting-IP", "CF-Connecting-IPv6", "True-Client-IP" })
+            headers.Remove(header);
     }
 
     public static void SanitizeResponse(IHeaderDictionary headers, bool preserveWebSocketUpgrade = false)
