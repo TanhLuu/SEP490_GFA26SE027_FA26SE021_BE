@@ -43,7 +43,7 @@ public sealed class EngagementAlertNotifier(HttpClient http, OwnerProjectionSync
             eventId = ReportingRules.StableId($"engagement-attention:{tenant:D}:{period.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"),
             topicCode = Topic, tenantId = tenant,
             title = $"{count} hội viên cần quan tâm",
-            body = $"Mô hình phân loại vừa ghi nhận {count} hội viên có khả năng không gia hạn{names}. Mở Gợi ý chăm sóc hội viên để xem lý do.",
+            body = $"Mô hình phân loại vừa ghi nhận {count} hội viên có khả năng không gia hạn{names}. Mở Phân tích hội viên để xem lý do.",
             objectType = ObjectType, objectId = tenant, recipientAccountIds = administrators.AccountIds.Distinct().ToArray()
         });
         try

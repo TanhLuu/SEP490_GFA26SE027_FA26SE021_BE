@@ -106,7 +106,7 @@ public sealed class B2BNotificationDispatcher(B2BNetworkingDbContext db, ICompan
             var meeting = await db.Meetings.AsNoTracking().SingleAsync(x => x.MeetingId == id, ct);
             companies = await db.MeetingParticipants.AsNoTracking().Where(x => x.MeetingId == id).Select(x => x.CompanyId).Distinct().ToArrayAsync(ct);
             var names = await NamesAsync(companies, ct);
-            body = $"Lịch hẹn giữa {string.Join(" và ", companies.Order().Select(x => names[x]))}, lúc {meeting.StartsAt.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy}.";
+            body = $"Lịch hẹn giữa {string.Join(" và ", companies.Order().Select(x => names[x]))}, lúc {meeting.StartsAt.ToOffset(TimeSpan.FromHours(7)):HH:mm 'ngày' dd/MM/yyyy}.";
             (topic, title) = ("B2B_MEETING_UPDATED", message.EventType switch
             {
                 "BizConnect.B2BNetworking.MeetingProposed.v1" => "Lịch hẹn giao thương mới chờ xác nhận",

@@ -37,7 +37,7 @@ public static class CommunityLifecycleMessages
         return Create(id, new(survey.TenantId, survey.SurveyId, "SURVEY", $"{survey.Title}: {detail}", "SURVEY_UPDATED", [], 1, id, now), now);
     }
 
-    public static string VietnamTime(DateTimeOffset at) => $"{at.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy}";
+    public static string VietnamTime(DateTimeOffset at) => $"{at.ToOffset(TimeSpan.FromHours(7)):HH:mm 'ngày' dd/MM/yyyy}";
 
     public const string EventReminderHeading = "Nhắc lịch sự kiện";
 
@@ -110,7 +110,7 @@ public static class CommunityLifecycleMessages
                 : cancelled
             : registration.Status switch
         {
-            EventRegistrationStatus.PENDING_PAYMENT => $"Đã có chỗ; vui lòng thanh toán trước {registration.HoldExpiresAt?.ToOffset(TimeSpan.FromHours(7)):HH:mm dd/MM/yyyy} (giờ Việt Nam).",
+            EventRegistrationStatus.PENDING_PAYMENT => $"Đã có chỗ; vui lòng thanh toán trước {registration.HoldExpiresAt?.ToOffset(TimeSpan.FromHours(7)):HH:mm 'ngày' dd/MM/yyyy}.",
             EventRegistrationStatus.CONFIRMED => "Đăng ký tham dự đã được xác nhận.",
             EventRegistrationStatus.CANCELLED => $"Đăng ký đã được hủy lúc {VietnamTime(registration.CancelledAt ?? now)}.",
             _ => "Trạng thái đăng ký đã được cập nhật."
@@ -125,7 +125,7 @@ public static class CommunityLifecycleMessages
     public static OutboxMessage EventChanged(Event e, IReadOnlyList<Guid> accounts, DateTimeOffset now, bool linkOnly = false)
     {
         var id = Guid.NewGuid();
-        var start = e.StartsAt.ToOffset(TimeSpan.FromHours(7)).ToString("HH:mm dd/MM/yyyy");
+        var start = VietnamTime(e.StartsAt);
         var detail = linkOnly
             ? "Liên kết họp đã thay đổi. Mở chi tiết sự kiện để tham gia bằng liên kết mới."
             : e.EventFormat == EventFormat.ONLINE
