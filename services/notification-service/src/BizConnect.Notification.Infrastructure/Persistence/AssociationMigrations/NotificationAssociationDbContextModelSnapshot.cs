@@ -103,6 +103,10 @@ namespace BizConnect.Notification.Infrastructure.Persistence.AssociationMigratio
                         .HasColumnType("character varying(20)")
                         .HasColumnName("platform");
 
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

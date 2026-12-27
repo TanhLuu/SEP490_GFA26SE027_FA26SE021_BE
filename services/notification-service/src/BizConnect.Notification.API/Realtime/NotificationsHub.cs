@@ -24,7 +24,8 @@ public sealed class NotificationsHub : Hub
     }
 }
 
-/// <summary>Pushes metadata only ("NotificationCreated"); clients re-read the inbox through the REST API.</summary>
+/// <summary>Signals only, never a title or text: a connection can outlive the session that opened it (signed out from
+/// another device), while the REST read each signal leads to is authorized again.</summary>
 public sealed class SignalRInAppNotificationPublisher(IHubContext<NotificationsHub> hub) : IInAppNotificationPublisher
 {
     public Task InboxChangedAsync(Guid accountId, CancellationToken ct) =>
@@ -34,6 +35,6 @@ public sealed class SignalRInAppNotificationPublisher(IHubContext<NotificationsH
     {
         foreach (var item in created)
             await hub.Clients.Group(NotificationsHub.Group(item.AccountId)).SendAsync("NotificationCreated",
-                new { item.View.NotificationId, item.View.TopicCode, item.View.Title, item.View.CreatedAt }, ct);
+                new { item.View.NotificationId, item.View.CreatedAt }, ct);
     }
 }

@@ -20,7 +20,7 @@ public sealed class PushTokenProtection(IDataProtectionProvider keys)
 
 public sealed class MobilePushDeviceStore(NotificationDbContext db, PushTokenProtection protection, TimeProvider clock) : IMobilePushDeviceStore
 {
-    public async Task<PushDeviceRegistration> RegisterAsync(Guid account, RegisterPushDeviceRequest request, CancellationToken ct)
+    public async Task<PushDeviceRegistration> RegisterAsync(Guid account, Guid? session, RegisterPushDeviceRequest request, CancellationToken ct)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(request.InstallationId));
         var now = clock.GetUtcNow();
@@ -38,7 +38,7 @@ public sealed class MobilePushDeviceStore(NotificationDbContext db, PushTokenPro
             db.DeviceTokens.Add(device);
         }
         // Possession of the current native token binds this installation to the signed-in account.
-        device.AccountId = account; device.Platform = DevicePlatform.ANDROID;
+        device.AccountId = account; device.SessionId = session; device.Platform = DevicePlatform.ANDROID;
         device.TokenCiphertext = protection.Protect(request.InstallationId); device.Status = DeviceTokenStatus.ACTIVE;
         device.LastSeenAt = now < device.CreatedAt ? device.CreatedAt : now;
         if (request.PreviousDeviceId is {} previous && previous != device.DeviceTokenId)
@@ -53,4 +53,8 @@ public sealed class MobilePushDeviceStore(NotificationDbContext db, PushTokenPro
         await db.DeviceTokens.Where(x => x.AccountId == account && (device == null || x.DeviceTokenId == device))
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, DeviceTokenStatus.REVOKED), ct);
     }
+    public Task<int> RevokeSignedOutAsync(SignedInAccount account, DateTimeOffset readAt, CancellationToken ct) =>
+        db.DeviceTokens.Where(x => x.AccountId == account.AccountId && x.Status == DeviceTokenStatus.ACTIVE && x.LastSeenAt < readAt
+                && (x.SessionId == null || !account.SessionIds.Contains(x.SessionId.Value)))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, DeviceTokenStatus.REVOKED), ct);
 }

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace BizConnect.Notification.API.Security;
 
-/// <summary>Only externally provisioned IAM delivery keys authenticate this purpose-specific producer boundary.</summary>
+/// <summary>Only externally provisioned IAM delivery keys authenticate this boundary: account e-mails and signed-out phones.</summary>
 public sealed class InternalDeliveryAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger, UrlEncoder encoder, IConfiguration configuration, IWebHostEnvironment environment)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)

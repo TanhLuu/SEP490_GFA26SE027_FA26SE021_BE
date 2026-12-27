@@ -19,10 +19,14 @@ public sealed record RegisterPushDeviceRequest(string InstallationId, Guid? Prev
     public override string ToString() => "RegisterPushDeviceRequest([REDACTED])";
 }
 public sealed record PushDeviceRegistration(Guid DeviceId);
+/// <summary>The sessions of one account that IAM has not revoked.</summary>
+public sealed record SignedInAccount(Guid AccountId, IReadOnlyCollection<Guid> SessionIds);
 public interface IMobilePushDeviceStore
 {
-    Task<PushDeviceRegistration> RegisterAsync(Guid account, RegisterPushDeviceRequest request, CancellationToken ct);
+    Task<PushDeviceRegistration> RegisterAsync(Guid account, Guid? session, RegisterPushDeviceRequest request, CancellationToken ct);
     Task RevokeAsync(Guid account, Guid? device, CancellationToken ct);
+    /// <summary>Revokes the account's phones registered before <paramref name="readAt"/> from a session not listed as signed in.</summary>
+    Task<int> RevokeSignedOutAsync(SignedInAccount account, DateTimeOffset readAt, CancellationToken ct);
 }
 public enum PushSendStatus { Sent, InvalidToken, Retry, Rejected }
 public sealed record PushSendResult(PushSendStatus Status, string? Code = null);

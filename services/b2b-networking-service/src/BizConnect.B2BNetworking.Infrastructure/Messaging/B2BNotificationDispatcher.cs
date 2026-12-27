@@ -203,6 +203,8 @@ public sealed class B2BNotificationWorker(IServiceScopeFactory scopes, ILogger<B
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            // A chat message should ring the other phone within seconds; a failing cycle waits longer.
+            var pause = TimeSpan.FromSeconds(2);
             try
             {
                 using var scope = scopes.CreateScope();
@@ -210,8 +212,8 @@ public sealed class B2BNotificationWorker(IServiceScopeFactory scopes, ILogger<B
                 for (var i = 0; i < 20 && await dispatcher.DispatchOneAsync(stoppingToken); i++) { }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch { logger.LogWarning("B2B notification delivery will retry."); }
-            try { await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken); }
+            catch { logger.LogWarning("B2B notification delivery will retry."); pause = TimeSpan.FromSeconds(15); }
+            try { await Task.Delay(pause, stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
         }
     }

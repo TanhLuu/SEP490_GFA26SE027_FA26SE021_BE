@@ -46,22 +46,22 @@ flutter run --dart-define=API_GATEWAY_URL=https://DIA_CHI_GATEWAY
 
 Cần build lại sau khi thêm/đổi `google-services.json`. Gradle tự áp dụng Google Services plugin khi có file; thiếu file vẫn build được với push không khả dụng. Nếu muốn tắt hẳn trên bản build: thêm `--dart-define=FCM_ENABLED=false`.
 
-Dùng điện thoại Android có Google Play services hoặc emulator Google Play/Google APIs. Android 13+ cần cấp quyền thông báo. Đăng nhập Business → mở **Thông báo** → **Bật thông báo trên thiết bị** → cho phép. Khi cần, có thể tắt lại tại đây. Nút chỉ xuất hiện khi Firebase và BE hỗ trợ push.
+Dùng điện thoại Android có Google Play services hoặc emulator Google Play/Google APIs. Android 13+ cần cấp quyền thông báo. Đăng nhập Business: lần đầu trên máy, app tự hỏi quyền một lần → chọn **Cho phép**. Bật/tắt lại ở trang **Thông báo**. Câu hỏi và nút chỉ xuất hiện khi Firebase và BE hỗ trợ push.
 
 ## 4. Kiểm tra sau khi có credential
 
 1. Bật cấu hình BE, restart Notification và chạy lại APK đã có JSON.
-2. Đăng nhập Business, bật nhận thông báo.
+2. Đăng nhập Business, cho phép thông báo khi Android hỏi.
 3. Để app chạy nền. Dùng nghiệp vụ đang tạo thông báo trong hệ thống, ví dụ AA mở khảo sát đúng đối tượng hoặc xuất bản sự kiện cho hội viên ACTIVE.
 4. Điện thoại hiện thông báo BizConnect. Bấm vào: app tải thông báo của đúng tài khoản rồi mở trang tương ứng.
 5. Khi app đang mở: inbox/badge cập nhật, không tạo thêm popup hệ thống cạnh SignalR.
-6. Tắt thông báo hoặc đăng xuất: thiết bị được thu hồi. Đăng xuất mọi nơi sẽ thu hồi mọi thiết bị của tài khoản.
+6. Tắt thông báo hoặc đăng xuất: thiết bị được thu hồi. Đăng xuất mọi nơi sẽ thu hồi mọi thiết bị của tài khoản. Đăng xuất máy này từ một máy khác (**Tài khoản → Phiên & thiết bị**): sau vài giây máy này ngừng nhận thông báo dù app đang đóng.
 
-Push chỉ được tạo cho thông báo mới sau khi bật BE và đăng ký thiết bị, không gửi lại toàn bộ lịch sử. Những luồng nghiệp vụ chưa phát thông báo vào Notification chưa tự có FCM; ví dụ chat B2B hiện có SignalR nhưng chưa có producer thông báo chat gửi vào Notification. Tích hợp FCM này không thay đổi luồng chat.
+Push chỉ được tạo cho thông báo mới sau khi bật BE và đăng ký thiết bị, không gửi lại toàn bộ lịch sử. Tin nhắn B2B cũng có push: máy người nhận báo sau vài giây, chỉ hiện tên doanh nghiệp gửi, không hiện nội dung tin.
 
 ## 5. DB và kiểm tra
 
-Dùng lại `device_token`, `outbox_message`, `notification_recipient` (bảng `notification_preference` đã bỏ ngày 10/11/2026 vì không có API ghi); bổ sung bảng cấu hình bởi migration `ManagedFirebaseConfiguration`. FID được mã hóa; push không mang nội dung hồ sơ/chat, chỉ mã thông báo để app đọc lại qua API. Lịch sử gửi/retry nằm ở outbox, mã lỗi được làm sạch. FCM là kênh bổ sung, inbox DB là nguồn lịch sử chính.
+Dùng lại `device_token`, `outbox_message`, `notification_recipient` (bảng `notification_preference` đã bỏ ngày 10/11/2026 vì không có API ghi); migration `RememberPushDeviceSession` thêm cột `session_id` vào `device_token`. FID được mã hóa; push mang tiêu đề, nội dung của thông báo trong ứng dụng và mã để app đọc lại qua API, không mang nội dung chat. Lịch sử gửi/retry nằm ở outbox, mã lỗi được làm sạch. FCM là kênh bổ sung, inbox DB là nguồn lịch sử chính.
 
 Khi chưa có JSON/credential: có thể build, test logic và kiểm tra API bằng fake; chưa xác nhận được Google chấp nhận credential hoặc điện thoại nhận push thật.
 
