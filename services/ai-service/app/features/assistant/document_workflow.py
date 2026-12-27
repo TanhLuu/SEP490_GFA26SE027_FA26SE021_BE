@@ -29,16 +29,21 @@ from app.features.assistant.document_reading import (
     verify_hits)
 from app.features.assistant.document_sections import names_section
 from app.features.assistant.grounded_reader import read_answer
+from app.features.assistant.coded_terms import coded_term
 from app.features.assistant.document_outline import code_sections, model_sections, name_sections, outline_sections
 from app.features.assistant.numbered_sections import OUTLINED, read_numbered_sections
 from app.features.assistant.document_lists import list_sections
 from app.features.assistant.each_item import counted_things, each_answer, left_out, only_names
+from app.features.assistant.file_names import file_answer, files_in_vietnamese, invented_file
 from app.features.assistant.people_roster import groundless_person, owner_sections, roster_sections
 from app.features.assistant.person_details import detail_sections
 from app.features.assistant.role_evidence import another_post, right_posts, role_sections
+from app.features.assistant.rule_answers import rule_answer
 from app.features.assistant.scattered_lists import scattered_sections
 from app.features.assistant.section_translation import sections_in_vietnamese
+from app.features.assistant.stray_answers import check_ranked, corrected
 from app.features.assistant.summary_answer import summary_answer
+from app.features.assistant.table_answers import table_answer
 from app.features.assistant.translated_topics import topic_answer
 from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 from app.features.assistant.document_read_budget import context_window, fits
@@ -295,6 +300,17 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
         listed = listed or await people_listed(grounded, command, wording, hits, detail_sections)
     if not listed and not summary and not topic_question:
         listed = await people_listed(grounded, command, question, hits)
+    if not listed and not summary and (compared := coded_term(queries[0] if topic_question and queries else question, hits) or await table_answer(grounded, command, queries[0] if topic_question and queries else question, hits)):
+        listed = await people_listed(grounded, command, question, hits, lambda *_: compared)
+        listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+    if not listed and not summary and (ruled := await rule_answer(grounded, command, queries[0] if topic_question and queries else question, hits)):
+        if ruled.shown:
+            written = read_numbered_sections(question, hits, maximum=limit, max_citations=settings.document_read_max_citations, chosen=ruled.shown)
+            if written and (shown := await _section_shown(grounded, command, question, written, limit)):
+                return shown
+        else:
+            listed = await people_listed(grounded, command, question, hits, lambda *_: ruled.rows)
+            listed = listed and (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
     # "Nêu chi tiết từng loại vé", "mục tiêu của từng loại kiểm thử": every thing of a list with what is said about it.
     for wording in dict.fromkeys((*(queries[:1] if topic_question and queries else ()), question)) if not listed and not summary else ():
         if each := await each_answer(grounded, command, wording, hits):
@@ -309,6 +325,9 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
             listed = await people_listed(grounded, command, question, hits, lambda *_: [row[:3] for row in whole])  # The machines do not say what they are for.
         if listed:
             listed = (*listed[:4], await sections_in_vietnamese(grounded, command, listed[0]))
+        if not listed and (files := await file_answer(grounded, command, queries[0] if topic_question and queries else question, hits)):
+            listed = await people_listed(grounded, command, question, hits, lambda *_: files)
+            listed = listed and (*listed[:4], await files_in_vietnamese(grounded, command, listed[0]))
         listed = listed or await people_listed(grounded, command, question, hits, scattered_sections)
     # "Kế hoạch kiểm thử" is the "Test Plan" of a document in English. "Có mấy loại?" is complete only with the conversation.
     found = None
@@ -331,10 +350,15 @@ async def answer_from_passages(grounded, command, queries, question, summary, op
     if topic_question and queries and queries[0] != question:
         # A follow-up ("còn mức tối đa thì sao?") needs the subject resolved from the conversation.
         asked = f'{question}\n(Đang hỏi tiếp về: {queries[0]})'
+    if not listed and not topic_question:
+        check_ranked(question, hits)
     found = listed or await read_answer(grounded, command, asked, hits, whole=about_each,
         separate=selected and len(command.association_document_ids or ()) <= settings.document_read_max_citations)
+    if found and not listed and not topic_question and (put_right := await corrected(grounded, command, question, hits, found)) is not found:
+        found = listed = (*put_right[:4], await sections_in_vietnamese(grounded, command, put_right[0]) or put_right[4])
     if found and not listed and not topic_question and (any(
             check(hits, question, ' '.join(section['text'] for section in found[0])) for check in (another_post, groundless_person))
+            or invented_file(hits, ' '.join((question, *(section['text'] for section in found[0]))).replace(question, ''))
             or len(found[0]) == 1 and unfounded(hits, question, found[0][0]['text'], found[1])):
         raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)
     if not listed and not summary and (whole := await left_out(grounded, command, queries[0] if topic_question and queries else question, hits,

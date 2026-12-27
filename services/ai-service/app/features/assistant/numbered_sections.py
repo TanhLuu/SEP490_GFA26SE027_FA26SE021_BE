@@ -16,6 +16,7 @@ from app.features.assistant.document_sections import SectionClarification, secti
 from app.features.knowledge.context_chunker import outline_label
 
 _KINDS = {'phan': 'phần', 'chuong': 'chương', 'muc': 'mục', 'dieu': 'điều', 'bai': 'bài'}
+_ENGLISH_KINDS = {'part': 'phan', 'chapter': 'chuong', 'section': 'muc', 'article': 'dieu', 'lesson': 'bai'}
 _ALIKE = {'phan', 'muc', 'dieu', 'bai'}
 _ORDER = ('phan', 'chuong', 'muc', 'bai', 'dieu')
 _WRITTEN = re.compile(r'\b(ph[^\W\d]n|ch[^\W\d]{2}ng|m[^\W\d]c|[dđ]i[^\W\d]u|b[^\W\d]i|kho[^\W\d]n|[dđ]i[^\W\d]m)(?=\s*\d)', re.I)
@@ -118,10 +119,11 @@ def section_question(question):
             while index < len(tokens):
                 step = 1 if tokens[index] in {'va', 'den', 'toi', 'voi'} else 0
                 ahead = index + step + (1 if step and tokens[index + step:index + step + 1] == [token] else 0)
-                if ahead >= len(tokens) or not _ARABIC.fullmatch(tokens[ahead]) or (
+                large = _ROMAN.fullmatch(tokens[index - 1]) and ahead < len(tokens) and tokens[ahead] and _ROMAN.fullmatch(tokens[ahead])  # "Phần I đến phần III".
+                if ahead >= len(tokens) or not (large and step or _ARABIC.fullmatch(tokens[ahead])) or (
                         not step and int(re.match(r'\d+', tokens[ahead])[0]) > 200):
                     break
-                last = tokens[ahead]
+                last = _number(tokens[ahead])
                 if tokens[index] in {'den', 'toi'}:
                     (above, dot, low), (same, _, high) = number.rpartition('.'), last.rpartition('.')
                     if above != same or not (low.isdigit() and high.isdigit() and int(low) < int(high) <= int(low) + 12):
@@ -195,14 +197,15 @@ def _path(hit):
 
 
 def _heading(label):
-    """(kind, or None for "4. Phạt"; number) of a heading."""
+    """(kind, or None for "4. Phạt" and "4 Methods"; number) of a heading."""
     tokens = section_text(label).split()
     if not tokens:
         return None
+    tokens[0] = _ENGLISH_KINDS.get(tokens[0], tokens[0])
     if tokens[0] in _KINDS and len(tokens) > 1 and _number(tokens[1]):
         # "Điều 4 của Luật này quy định…" refers to an article; it does not open one.
         return None if _REFERRING.match(label) else (tokens[0], _number(tokens[1]))
-    written = re.match(r'(\d+(?:\.\d+)+(?=\s)|\d+(?:\.\d+)*(?=[.)]\s)|[ivxlc]+(?=[.)]\s))', label, re.I)
+    written = re.match(r'(\d+(?:\.\d+)+(?=\s)|\d+(?:\.\d+)*(?=[.)]\s)|[ivxlc]+(?=[.)]\s))', label, re.I) or re.match(r'(\d{1,2})(?=\s+[A-ZĐÀ-Ỹ])', label)
     return (None, _number(written[1].casefold())) if written and _number(written[1].casefold()) else None
 
 

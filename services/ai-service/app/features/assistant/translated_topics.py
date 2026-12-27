@@ -5,7 +5,8 @@ model that picks a passage, counts what it happens to see and mixes two sections
 the question, finds the heading, list, column or definition with the same meaning, and shows, lists or counts it itself. A
 topic that means nothing in the document for certain is left to the reader.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from decimal import Decimal
 from itertools import product
 import json
 import re
@@ -72,8 +73,17 @@ _NUMBER = rf"(?:\d{{1,3}}(?:[.,]?\d{{3}})*|{'|'.join(_NUMBERS)})"
 _STATES = {'failed': 'không đạt|chưa đạt|không qua|không pass|không thành công|fail|failed|trượt|rớt|thất bại|lỗi|hỏng', 'passed': 'đạt|pass|passed|qua|thành công|đạt yêu cầu',
            'pending': 'chưa chạy|chưa thực hiện|chưa kiểm thử|chưa làm|chưa xong|đang chờ|chờ|pending'}
 _STATE_WORDS = '|'.join(sorted('|'.join(_STATES.values()).split('|'), key=len, reverse=True))
+# What a figure measures, and how else a document writes it: "500 ms", "30 giây" for "30 seconds".
+_MEASURES = {'ms|mili giây|mi li giây': 'ms|milliseconds?|mili giay|mi li giay', 'giây|s': 's|sec|seconds?|giay', 'phút': 'min|mins|minutes?|phut', 'giờ|tiếng|h': 'h|hours?|hrs?|gio|tieng|:[0-5][0-9]',
+             'ngày(?: công| phép| làm việc)?': 'days?|working days?|ngay', 'đêm': 'nights?|dem', 'buổi': 'sessions?|buoi', 'tuần(?: lễ)?': 'weeks?|tuan', 'tháng': 'months?|thang', 'quý': 'quarters?|quy', 'năm': 'years?|nam',
+             'phần trăm': '%|percent|per cent|phan tram', '(?:nghìn|ngàn|k)(?: (?:đồng|vnđ|vnd|đ))?': '(?:nghin|ngan|k|thousand)(?: (?:dong|vnd|d))?', '(?:triệu|tr)(?: (?:đồng|vnđ|vnd|đ))?': '(?:trieu|tr|million|m)(?: (?:dong|vnd|d))?', '(?:tỷ|tỉ)(?: (?:đồng|vnđ|vnd|đ))?': '(?:ty|ti|billion|bn)(?: (?:dong|vnd|d))?', 'đồng|vnđ|vnd|đ': 'dong|vnd|d',
+             'usd|đô|đô la|đô la mỹ|đô mỹ': 'usd|dollars?|do la|do', 'eur|euro|ơ rô': 'eur|euros?', 'gbp|bảng|bảng anh': 'gbp|pounds?', 'kg|ký|kí|ki lô|cân': 'kg|kgs|kilograms?|kilos?|ky|ki|can', 'g|gam|gram': 'g|gr|grams?|gam', 'mg': 'mg', 'tấn': 'tons?|tonnes?|tan', 'tạ': 'ta', 'yến': 'yen',
+             'lít|l': 'l|lit|lít|lit(?:er|re)s?', 'ml': 'ml', 'mét|m': 'm|met|met(?:er|re)s?', 'mét vuông|m2|m²': 'm2|met vuong|sqm|sq m|square met(?:er|re)s?', 'mét khối|m3|m³|khối': 'm3|met khoi|khoi|cubic met(?:er|re)s?', 'cm|phân': 'cm|centimet(?:er|re)s?', 'mm|ly': 'mm|millimet(?:er|re)s?',
+             'km|cây số|ki lô mét': 'km|kilomet(?:er|re)s?|cay so', 'héc ta|hecta|ha': 'ha|hecta|hectares?', 'kb': 'kb', 'mb': 'mb|megabytes?', 'gb': 'gb|gigabytes?', 'tb': 'tb', 'mbps': 'mbps', 'hz|khz|mhz|ghz': 'hz|khz|mhz|ghz', 'db|đề xi ben': 'db|decibels?', 'w|kw|kwh|v|kv|bar|psi|pa|kcal|calo|ppm|dpi|px|fps|rpm|inch': '', 'tokens?': 'tokens?', 'vus?': 'vus?|virtual users?',
+             'độ(?: c| f)?': 'do(?: c| f)?|degrees?(?: c| f| celsius)?|c|f', 'người|thành viên|hội viên': 'nguoi|people|persons?|members?|thanh vien|hoi vien|participants?|users?', 'lần': 'lan|times?', 'trang': 'trang|pages?', 'điểm': 'diem|points?'}
+_MEASURE_NAMES = '|'.join(sorted((name for names in _MEASURES for name in re.split(r'\|(?![^(]*\))', names)), key=len, reverse=True))
 _PATTERNS = {name: {True: re.compile(pattern), False: re.compile(_plain(pattern))} for name, pattern in dict(
-    FIGURE=r'(?:(?:con )?số |giá trị )?(?P<topic>\d[\d.,]*\d|\d)(?: (?:này|đó|ở đây|trong tài liệu|trong báo cáo))?(?: (?:là|có|nghĩa là|nghĩa|thể hiện|nói lên|nói về|nói|chỉ|biểu thị|ở đâu|từ đâu))+(?: (?:số|con số|cái|điều|về|ra|gì|đâu|vậy|thế))*',
+    FIGURE=rf'(?:(?:con )?số |giá trị |mốc |mức )?(?P<topic>\d[\d.,]*\d|\d)(?: (?P<unit>{_MEASURE_NAMES}))?(?P<noun>(?: [^\W\d_]+){{1,3}}?)??(?: (?:này|đó|ở đây|trong tài liệu|trong báo cáo))?(?: (?:là|có|nghĩa là|nghĩa|thể hiện|nói lên|nói về|nói|chỉ|biểu thị|ở đâu|từ đâu))+(?: (?:số|con số|cái|điều|về|ra|gì|đâu|sao|vậy|thế))*',
     BLAMED=rf'(?P<before>.*?)(?<!\w)(?P<count>{_NUMBER}) (?P<topic>.+?) (?:mà |thì )?(?:sao|tại sao|vì sao) .*\b(?:nói|bảo|báo|trả lời|ghi|nêu|đếm|đưa ra|liệt kê)\b.*',
     CLAIMED=rf'(?P<before>.*?)(?<!\w)(?P<count>{_NUMBER}) (?P<topic>.+?) (?:(?:là )?(?:đúng|phải|chính xác)(?: (?:không|chưa|rồi|vậy|ạ|à|hả))*|hả|à|ạ|chứ|không)',
     COUNTED=r'(?P<before>.*?)\b(?:bao nhiêu|mấy|số lượng|tổng số)\b(?P<topic>.*?)(?: (?:là|có|gồm) (?:bao nhiêu|mấy))?',
@@ -149,7 +159,7 @@ class Wording:
 
 def asked_for(question, hits, states=True):
     """(what is asked for, the hits of the documents it names); None when the question asks for something else."""
-    wording = Wording(question, hits)
+    wording, everything = Wording(question, hits), hits
     hits, accented, text, trimmed, topics = wording.hits, wording.accented, wording.text, wording.trimmed, wording.topics
 
     def matched(name, part=text):
@@ -159,8 +169,10 @@ def asked_for(question, hits, states=True):
         count = match['count']
         return count and (int(re.sub(r'[.,]', '', count)) if count[0].isdigit() else {name if accented else _plain(name): value for name, value in _NUMBERS.items()}[count])
     bare = wording.bare()
-    if (figure := matched('FIGURE', bare)) and (len(figure['topic']) > 2 or not figure['topic'].isdigit()):
-        return Asked('FIGURE', (figure['topic'],)), hits
+    share = Wording(re.sub(r'(?<=\d)\s*%', ' phần trăm' if accented else ' phan tram', question), everything).bare() if '%' in question else bare
+    if (figure := matched('FIGURE', share)) and (figure['unit'] or not figure['topic'].isdigit() or int(figure['topic']) > 20):
+        # "3 giá trị cốt lõi là gì" wants the three; "1.448 test cases là gì" the figure.
+        return Asked('FIGURE', (figure['topic'],), tuple(' '.join(filter(None, (figure[part] or '' for part in ('unit', 'noun')))).split())), hits
     for name in ('BLAMED', 'CLAIMED'):
         if (match := matched(name)) and not trimmed(match['before']) and (found := topics(match['topic'])):
             return Asked('COUNT', found, (), number(match)), hits
@@ -642,12 +654,41 @@ async def _count_answer(grounded, command, asked, parts, known=False):
     return [(quotes[0].hit, f'{lead}{"t" if lead else "T"}ài liệu ghi số {what} theo từng mục:\n{listed}', quotes)]
 
 
-def _number_answer(asked, hits, parts):
-    """"1448 là gì": the sentences and cells that hold the figure, however it is written ("1,448")."""
+# What may stand between a figure and its unit: "250, 500 and 1,000 users", "1–3 seconds", "30 (ba mươi) ngày".
+_MORE_FIGURES = re.compile(r'^(?: ?\([^()\d]{2,40}\))?(?: ?(?:,|;|/|-|–|—|to|and|or|den|toi|va|hoac|hay)(?: (?:and|or|va|hoac))? ?\d[\d.,]*)*')
+
+
+def _measure(names, said):
+    return re.match(rf'(?:{names})(?= |$)', said) or re.match(rf'(?:{_plain(names)})(?= |$)', said)
+
+
+def _unit(place):
+    """How documents write the unit of the question; None for "tính năng", which measures nothing."""
+    said = ' '.join(place)
+    return next((other or re.escape(_plain(name[0])) for names, other in _MEASURES.items() if (name := _measure(names, said))), None)
+
+
+def _measured(line, wanted, unit):
+    """The line has the figure with what it measures: "500 ms", "USD 85", "30 seconds" for "30 giây", "Size (MB): 250"."""
+    known = _unit(unit) or re.escape(_plain(' '.join(unit)))
+    line = _plain(line.casefold().replace('²', '2').replace('³', '3').replace('°', ' '))
+    for match in _FIGURE.finditer(line):
+        if wanted & evidence_numbers(match[0].rstrip('.,')):
+            behind = _MORE_FIGURES.sub('', line[match.start() + len(match[0].rstrip('.,')):]).lstrip(' -')
+            before = line[:match.start()].rstrip(' (')
+            column = before.rpartition(' | ')[2] if ' | ' in line and before.endswith(':') else ''
+            if (re.match(rf'(?:{known})(?![^\W_])', behind) or re.search(rf'(?<![^\W_])(?:{known})$', before) or '%' in known and '%' in (behind[:1], *column[-3:])
+                    or re.search(rf'(?<![^\W_])(?:{known})(?![^\W_])', column)):
+                return True
+    return False
+
+
+def _number_answer(asked, hits, named):
+    """"1448 là gì": the sentences and cells that hold the figure, however it is written ("1,448"). None when there are too many."""
     wanted, found = evidence_numbers(asked.topics[0]), []
     for hit in hits:
         for line in hit.content.splitlines()[1:]:
-            if not wanted & evidence_numbers(line):
+            if not wanted & evidence_numbers(line) or asked.place and not _measured(line, wanted, asked.place):
                 continue
             if ' | ' in line:
                 cells = [cell.partition(': ') for cell in line.split(' | ')]
@@ -658,17 +699,17 @@ def _number_answer(asked, hits, parts):
                 found.append((0, hit, sentence, sentence))
     unique = list({said: (rank, hit, quote, said) for rank, hit, quote, said in found}.values())
     if not unique or len(unique) > 8:
-        return None
+        return None if unique else []
     unique.sort(key=lambda row: row[0])
     rows = unique[:4]
-    inner = [part for part in parts if part.section.hits]
+    inner = [part for part in _parts(hits) if part.section.hits]
     lines = []
     for _, hit, quote, said in rows:
         # The smallest part of the document the sentence stands in.
         place = min((part for part in inner if quote in part.text.value and any(one is hit for one in part.section.hits)), key=lambda part: len(part.text.value), default=None)
         lines.append((f'“{_quoted(place.section.label)}”' if place else _where([hit]), said))
     text = '\n'.join(f'Ở {place}:\n{said}' for place, said in lines)
-    return [(rows[0][1], f'Tài liệu nhắc tới số {asked.topics[0]} như sau.\n{text}', [EvidenceQuote(hit, quote) for _, hit, quote, _ in rows])]
+    return [(rows[0][1], f'Tài liệu nhắc tới {named} như sau.\n{text}', [EvidenceQuote(hit, quote) for _, hit, quote, _ in rows])]
 
 
 @dataclass(frozen=True)
@@ -694,6 +735,41 @@ async def _definitions(grounded, command, asked, parts, headed):
     return [(quotes[0].hit, f'Tài liệu viết ở “{_quoted(part.section.label)}”:\n{line}', quotes)] if quotes else None
 
 
+_IN_WORDS = '|'.join(('muoi', 'lam', 'tram', *map(_plain, _NUMBERS), 'one two three four five six seven eight nine ten eleven twelve [a-z]+teen [a-z]+ty hundred half'.replace(' ', '|')))
+
+
+_TIMES = {'nghin': 3, 'ngan': 3, 'k': 3, 'trieu': 6, 'tr': 6, 'ty': 9, 'ti': 9}
+
+
+def _same_amount(asked):
+    """"10 triệu" is written "10.000.000 đồng" in another document, and the other way round."""
+    amount, times = Decimal(min(evidence_numbers(asked.topics[0]), key=len)), _TIMES.get(_plain(asked.place[0]))
+    if times:
+        return [replace(asked, topics=(format((amount * 10 ** times).quantize(Decimal(1)), 'f'),), place=asked.place[1:])]
+    return [replace(asked, topics=(format((amount / 10 ** power).normalize(), 'f'),), place=(name, 'đồng')) for name, power in (('tỷ', 9), ('triệu', 6), ('nghìn', 3))
+            if amount >= 10 ** power and _plain(asked.place[-1]) in ('dong', 'vnd', 'd')]
+
+
+def _figure_answer(asked, hits, question):
+    """The figure in each document that has it; nothing for certain when it stands in many places."""
+    documents = {}
+    for hit in hits:
+        documents.setdefault(hit.document_id, []).append(hit)
+    known = asked.place and _unit(asked.place)
+    # "653 hàm xử lý" are "653 handlers".
+    for wanted in (asked, *(_same_amount(asked) if known else (replace(asked, place=()),) if asked.place else ())):
+        unit = r'\s+'.join([r'[^\W_]+'] * len(asked.place)) if wanted.place or known else ''
+        written = unit and re.search(rf'{re.escape(asked.topics[0])}\s*(?:%|{unit})', question)  # "85 dB" as it was typed.
+        found = [_number_answer(wanted, own, f'“{written[0]}”' if written else f'số {asked.topics[0]}') for own in documents.values()]
+        if None in found or sum(map(bool, found)) > 3:
+            return None
+        if any(found):
+            return [row for rows in found for row in rows]
+    if known and not any(re.search(rf'(?<![^\W_])(?:{_IN_WORDS}) (?:{known})(?![^\W_])', _plain(hit.content.casefold())) for hit in hits):
+        raise ExecutionError(ErrorCode.CONTEXT_NOT_FOUND)  # "30 ngày" is not what "30 associations" says.
+    return None
+
+
 async def topic_answer(grounded, command, question, hits):
     """Found, or None when the question names nothing in the document for certain."""
     everything = hits
@@ -703,12 +779,12 @@ async def topic_answer(grounded, command, question, hits):
     asked, hits = asked
     if not hits:
         return None
-    if asked.kind == 'FIGURE' and len({hit.document_id for hit in hits}) == 1:
-        rows = _number_answer(asked, hits, _parts(hits))
+    if asked.kind == 'FIGURE':
+        rows = _figure_answer(asked, hits, question)
         return Found(rows=tuple(rows)) if rows else None
     foreign = other_documents(hits)
     hits = tuple(hit for hit in hits if hit.external_document_id in foreign)
-    if len(foreign) != 1 or asked.kind == 'FIGURE':
+    if len(foreign) != 1:
         return None
     parts, title = _parts(hits), hits[0].title or ''
     headed = {}

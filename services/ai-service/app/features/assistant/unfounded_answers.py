@@ -77,6 +77,8 @@ def _names(text):
 def _reports_a_gap(asked, said):
     """"Ngân sách không được đề cập trong báo cáo": true, but it is the standard not-found reply that says so."""
     first = re.split(r'(?<=[.!?])\s|\n', said.strip())
+    if re.match(r'cau hoi (?:nay |tren |cua ban )?(?:de cap|hoi|yeu cau|lien quan|khong|can|ve|dang|co)\b', first[0]) and not asked.startswith('cau hoi'):
+        return True  # It talks about the question instead of answering it.
     # "Chỉ có tên trung tâm. Các thông tin khác đều không được cung cấp."
     first = ' '.join(first[:2 if first[0].startswith('chi ') else 1])
     gap = _GAP.search(first)
