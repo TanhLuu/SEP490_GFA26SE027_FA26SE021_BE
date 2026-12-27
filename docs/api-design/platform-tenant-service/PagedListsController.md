@@ -451,7 +451,7 @@ Schema `AssociationColorsResponse` (ví dụ):
 | 404 | Route constraint | Giá trị không khớp constraint có thể không match route |
 | 401 | Authentication | Chưa xác thực hoặc credential không hợp lệ |
 | 403 | Authorization | Đã xác thực nhưng chưa đạt policy/quyền |
-| 404 | `NotFoundException` | Active association was not found. |
+| 404 | `NotFoundException` | Association was not found. |
 
 Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họa):
 ```json
@@ -459,7 +459,7 @@ Ví dụ ProblemDetails cho một nhánh lỗi (giá trị traceId là minh họ
   "status": 404,
   "title": "Resource not found",
   "instance": "/api/associations/{tenantId}/colors",
-  "detail": "Active association was not found."
+  "detail": "Association was not found."
 }
 ```
 

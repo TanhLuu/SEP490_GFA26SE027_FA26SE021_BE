@@ -47,8 +47,9 @@ public sealed class PlatformPackagePolicy(CommunityPrivateClient client, TimePro
         var state = await StateAsync(tenant, ct);
         if (state.Status != "ACTIVE")
             throw new ForbiddenException("TENANT_NOT_ACTIVE");
+        // The association is open but its platform package is not: the same code as the other services.
         if (!state.Operational)
-            throw new ForbiddenException();
+            throw new ForbiddenException("PLATFORM_OPERATIONAL_ACCESS_DENIED");
     }
 
     private Task<(string Status, bool Operational)> StateAsync(Guid tenant, CancellationToken ct)

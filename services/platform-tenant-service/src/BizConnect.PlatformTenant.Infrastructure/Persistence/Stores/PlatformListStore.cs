@@ -100,11 +100,13 @@ public sealed class PlatformListStore(PlatformTenantDbContext db, TimeProvider c
 
     public async Task<AssociationColorsResponse?> GetAssociationColorsAsync(Guid tenantId, CancellationToken ct)
     {
-        // Like the directory, only expose visual identity for ACTIVE associations.
+        // Name, logo and colors only, for associations that have opened: a company keeps its applications, memberships
+        // and invoices after an association stops, and they must still say which one it is. Those being set up stay hidden.
         // This does not grant workspace or membership authorization.
         var query =
             from tenant in db.Tenants.AsNoTracking()
-            where tenant.TenantId == tenantId && tenant.Status == TenantStatus.ACTIVE
+            where tenant.TenantId == tenantId && (tenant.Status == TenantStatus.ACTIVE || tenant.Status == TenantStatus.SUSPENDED
+                || tenant.Status == TenantStatus.CLOSING || tenant.Status == TenantStatus.CLOSED)
             join profile in db.TenantProfiles.AsNoTracking()on tenant.TenantId equals profile.TenantId
             join branding in db.TenantBranding.AsNoTracking()on tenant.TenantId equals branding.TenantId into colors
             from branding in colors.DefaultIfEmpty()select new AssociationColorsResponse(tenant.TenantId, branding == null ? null : branding.PrimaryColor, branding == null ? null : branding.SecondaryColor, profile.DisplayName, tenant.Subdomain, branding != null && branding.LogoObjectKey != null && branding.LogoChecksum != null ? "/platform-tenant/api/tenants/" + tenant.TenantId + "/branding/logo/view?v=" + branding.LogoChecksum : null);

@@ -8,7 +8,7 @@ Các JSON dưới đây dùng dữ liệu minh họa.
 
 ### Overview
 
-Trả tên hiển thị của hiệp hội `ACTIVE` để Company-Membership viết nội dung lời mời vào hiệp hội. Luồng được xử lý bởi `GetAssociationColorsQuery`.
+Trả tên hiển thị của hiệp hội đã mở (đang hoạt động, tạm ngưng hoặc đã đóng) để Company-Membership viết nội dung lời mời vào hiệp hội. Luồng được xử lý bởi `GetAssociationColorsQuery`.
 
 ### API Specification
 

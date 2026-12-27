@@ -12,11 +12,13 @@ from app.features.assistant.people_roster import _GUIDE, _LISTING, _MEMBER, _ONE
 from app.features.assistant.person_details import _REACHING, _asked_fields, _asked_names, _named, _tokens, folded_words, meant_fields
 from app.features.assistant.question_followup import question_followup
 from app.features.assistant.role_evidence import _KNOWN
+from app.features.assistant.section_numbers import asks_by_number, section_named
 from app.features.assistant.table_evidence import fold
 
 _CONTINUING = re.compile(r'^(?:con|the|vay|roi|a|va|u|uh|ok|oke|tiep)\b|\b(?:thi sao|nua|luon)\b')
 _LINKING = frozenset('con the vay thi sao roi a va u uh ok oke tiep nua luon ho hai ba bon cua la do nay ay kia ta tren neu noi vua ke vi ong em co thay chi anh gi ai nhu nao'.split())
 _THIS_PERSON = re.compile(r'(?<!\w)(?:người|bạn|anh|chị|thầy|cô|em|thành viên|sinh viên|giảng viên) (?:đó|ấy|này|kia)(?!\w)', re.I)
+_NUMBERED = re.compile(r'\b(?:phan|muc|chuong|dieu|bai) (?:\d+(?:\.\d+)*|[ivx]+)\b')
 _MOST_WORDS, _MOST_NAMES, _TURNS = 14, 8, 6
 
 
@@ -106,17 +108,28 @@ def completed(hits, question, turns):
     return f"{' và '.join(_named(key, key) for key in fields)} của {whom}"
 
 
+def followup(hits, message, turns):
+    """The whole question for a turn that leans on the ones before it or names a section by its number alone. `turns`: latest first."""
+    earlier, going_on = [], False
+    for asked, _ in reversed(turns):  # "Tóm tắt I" is "tóm tắt phần I" for "còn II" as well.
+        rewritten = section_named(hits, asked, going_on)
+        whole, going_on = rewritten or asked, bool(rewritten or _NUMBERED.search(fold(asked)))
+        earlier.insert(0, whole)
+    numbered = section_named(hits, message, going_on)
+    said, turns = numbered or message, [(asked, answer) for asked, (_, answer) in zip(earlier, turns)]
+    return completed(hits, said, turns) or each_followup(hits, said, earlier) or list_followup(hits, said, earlier) or question_followup(hits, said, earlier) or numbered
+
+
 async def people_followup(grounded, request, message, history):
     from app.features.assistant.assistant_documents import retrieval_request
     from app.features.assistant.document_reading import document_hits
     from app.features.knowledge.postgres_context_retriever import PostgresContextRetriever
 
     history = document_history(history[:grounded.settings.conversation_history_max_messages])
-    if not history or len(_tokens(message)) > _MOST_WORDS:
+    if not (history or asks_by_number(message)) or len(_tokens(message)) > _MOST_WORDS:
         return None
     base = PostgresContextRetriever(grounded.execution.database, grounded.settings).statement(
         retrieval_request(request), match_only=False).order_by(None).limit(None)
     hits = await document_hits(grounded.execution.database, base)
     turns = [(user.content, assistant.content) for assistant, user in zip(history[::2], history[1::2])]
-    earlier = [asked for asked, _ in turns]
-    return completed(hits, message, turns) or each_followup(hits, message, earlier) or list_followup(hits, message, earlier) or question_followup(hits, message, earlier)
+    return followup(hits, message, turns)

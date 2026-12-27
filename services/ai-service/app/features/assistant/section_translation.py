@@ -20,7 +20,8 @@ _ASIDE = re.compile(r'\([^()\n]{12,}\)')
 _CITED = re.compile(r'\((?:sources?|see|ref\w*)\b[^()\n]{6,}\)', re.I)  # (Source: LinkedIn Help, What is LinkedIn and how can I use it?)
 _PLAIN = re.compile(r'(\d{1,2}[.)]\s+)?([A-Z][^:.|“”]{2,40}): (.{1,160})')  # "Length: 45 minutes", "1) Hall of Ropes: knots and sails".
 _LABELS = dict(pros='Ưu điểm', advantages='Ưu điểm', strengths='Điểm mạnh', cons='Nhược điểm', disadvantages='Nhược điểm', weaknesses='Điểm yếu')
-_OURS = re.compile(r'Tài liệu không có mục nào tên “|Đây là toàn bộ nội dung |(?:Mục )?“[^”]+” có \d+ |Theo (?:tài liệu|“)|(?:Đúng, |Không phải \d+, )?(?:[Tt]ài liệu (?:viết|nêu|ghi|nhắc)|[Bb]ảng ở|“[^”]+” ghi) |Ở “|\(Không thấy tài liệu |\(Phần dài chỉ ghi ')  # Written by the server around a list or a section.
+_OURS = re.compile(r'Tài liệu không có mục nào tên “|Đây là toàn bộ nội dung |(?:Mục )?“[^”]+” có \d+ |Theo (?:tài liệu|“)|Tên file ghi |Tài liệu không ghi rõ file |\(Chỗ <|(?:Đúng, |Không phải \d+, )?(?:[Tt]ài liệu (?:viết|nêu|ghi|nhắc)|[Bb]ảng ở|“[^”]+” ghi) |Ở “|\(Không thấy tài liệu |\(Phần dài chỉ ghi '
+                   r'|\w+(?: \w+)? (?:nhất|hơn) (?:là (?:mục )?“|theo từng bảng)|(?:Đúng|Không), (?:mục )?“|- Bảng ở “|Tổng ở |Giống nhau ở “|“[^”]+” (?:viết tắt của|trong tài liệu là) “|Tài liệu không (?:giải thích riêng|ghi rõ ai) |(?:Không, h|H)ai bên bằng nhau')  # Written by the server around a list or a section.
 _LABEL = re.compile(rf"({'|'.join(_LABELS)})\s*:\s*", re.I)
 _WORDS = re.compile(r'[^\W\d_]+')
 _ACRONYM = re.compile(r'\b[A-Z]{2,5}\b')  # AI, SA, PDF.
@@ -179,6 +180,8 @@ class _Names:
             values = {value for value, _ in cells} & set(short) - set(columns)
             doubtful = await _doubtful(self.writer.grounded, self.writer.command, {value: self.told[value] for value in values if value in self.told})
             self.told |= {value: f'{self.told[value]} (“{value}”)' for value in values if self.told.get(value) in doubtful}
+        # "Yearly output (MWh)" must not come back as "(GWh)": a unit is no word.
+        self.told |= {name: re.sub(r'\s*\([^()]*\)$', '', self.told[name]) + unit[0] for name in columns if name in self.told and (unit := re.search(r' \((?![^()]*[a-z]{3})[^()]{1,12}\)$', name))}
         placed = {name: f'{name}: {value}' for row in reversed(self.rows.values()) for name, value in row if name and value}
         placed |= {name: re.sub(r'^\s*[-•*]\s+', '', line).strip() for line, name in self.lines.items() if labels.count(name) > 1}
         await self._in_place({name: line for name, line in placed.items() if name in short and name not in self.told})
