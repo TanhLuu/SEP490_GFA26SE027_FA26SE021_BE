@@ -27,8 +27,12 @@ SHELL_ENV={'redis-cache','redis-control'}   # Alpine images without bash read en
 RUNTIME_KEYS={'BIZCONNECT_PUBLIC_URL','BIZCONNECT_DOMAIN'}
 # Set by compose.server.yml at start-up, so they need no new bundle.
 REDIS_KEYS={'Redis__Control__Enabled','Redis__AllowInsecure'}
+ADDRESS_KEYS={f'ForwardedHeaders__KnownNetworks__{index}' for index in range(3)}
 SERVER_KEYS={'rabbitmq':{'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS'},
-             'iam-service':REDIS_KEYS|{'Redis__Sessions__Enabled'},
+             'gateway':ADDRESS_KEYS|{'RateLimiting__Enabled','Cloudflare__EntryPort'},
+             'iam-service':REDIS_KEYS|ADDRESS_KEYS|{'Redis__Sessions__Enabled'},
+             'platform-tenant-service':ADDRESS_KEYS,
+             'insights-audit-service':ADDRESS_KEYS,
              'company-membership-service':REDIS_KEYS|{'Redis__Cache__Enabled'},
              'community-event-service':REDIS_KEYS|{'Redis__Cache__Enabled'}}
 DOCKERFILE='FROM pgvector/pgvector:pg18\nCOPY snapshot /snapshot\nCOPY demo /opt/demo\nCOPY config /config\n'
@@ -70,7 +74,9 @@ def write_config(target,local,server):
         # private bundle environment and reads K6_BASE_URL from Compose directly.
         if name == 'k6': continue
         # Server-only services (web, traefik) take no configuration from the bundle.
-        if name in WRAPPED or name not in local or local[name]==server.get(name,{}): continue
+        if name in WRAPPED or name not in local: continue
+        flags=SERVER_KEYS.get(name,set())
+        if local[name]=={key:value for key,value in server.get(name,{}).items() if key not in flags}: continue
         raise RuntimeError(name+' needs the bundle environment; add it to WRAPPED and compose.server.yml')
     for name in WRAPPED:
         env=local[name]
