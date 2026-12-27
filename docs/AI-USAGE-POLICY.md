@@ -20,7 +20,7 @@ Lựa chọn lưu trong ai_runtime_models bằng hai khóa ngoại; migration ch
 - GET `/company-membership/api/companies/{companyId}/tenants/{tenantId}/membership-benefits`: bổ sung `maxQuestionChars`; benefit AI có `limit`, `used`, `remaining`, `periodEnd`.
 - GET `/platform-tenant/api/admin/platform/ai/tenant-usage?page=&pageSize=&search=`: bảng thống kê của SA, mỗi dòng một hiệp hội với lượt hỏi hội viên (Company), lượt phân tích đã dùng/tối đa và số yêu cầu thành công/lỗi trong tháng (AI, một lần gọi nội bộ `GET /internal/ai/admin/tenants/usage?tenant_ids=…` cho cả trang).
 - GET trang hạn mức AA qua API usage hiện có: số hội viên từ Company, lượt phân tích từ AI; không đọc snapshot.
-- Nội bộ Company → AI POST `/internal/ai/assistant/limits` với tenant ký xác thực → `{max_question_chars}`.
+- Nội bộ Company → AI POST `/internal/ai/assistant/limits` với tenant ký xác thực → `{max_question_chars, max_document_pages, document_chars_per_page}`.
 
 | Mã | Thông báo giao diện |
 |---|---|

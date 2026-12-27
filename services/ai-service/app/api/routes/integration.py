@@ -230,4 +230,6 @@ async def assistant_limits(request: Request, call: Call):
         raise BoundaryError('AI_AUTH_CALLER_FORBIDDEN', 403)
     from app.features.execution.runtime_settings import pin_settings
     settings = pin_settings(request.app.state.settings)
-    return response(request, call, dict(max_question_chars=settings.assistant_max_input_chars))
+    return response(request, call, dict(max_question_chars=settings.assistant_max_input_chars,
+        max_document_pages=settings.association_document_max_pages,
+        document_chars_per_page=settings.document_chars_per_page))
