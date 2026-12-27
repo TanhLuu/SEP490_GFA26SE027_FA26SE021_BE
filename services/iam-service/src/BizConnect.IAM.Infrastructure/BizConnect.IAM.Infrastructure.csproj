@@ -22,5 +22,6 @@
   </ItemGroup>
   <ItemGroup>
     <Protobuf Include="..\..\..\..\contracts\grpc\notification\v1\email_delivery.proto" GrpcServices="Client" Link="Protos\email_delivery.proto" />
+    <Protobuf Include="..\..\..\..\contracts\grpc\notification\v1\push_devices.proto" GrpcServices="Client" Link="Protos\push_devices.proto" />
   </ItemGroup>
 </Project>

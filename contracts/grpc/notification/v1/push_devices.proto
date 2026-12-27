@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package bizconnect.notification.v1;
+
+option csharp_namespace = "BizConnect.Contracts.Notification.V1";
+
+// Called by IAM only, with the same delivery key as NotificationEmailService.
+service NotificationPushDevices {
+  // Reports which sessions of the listed accounts are still signed in. A phone registered from any other session of
+  // those accounts stops receiving pushes. Repeating a report changes nothing.
+  rpc KeepSignedIn (KeepSignedInRequest) returns (KeepSignedInResponse);
+}
+
+message KeepSignedInRequest {
+  repeated SignedInAccount accounts = 1;
+  // When IAM read the sessions (Unix milliseconds). A phone registered later is newer than the report and is kept.
+  int64 read_at_unix_ms = 2;
+}
+
+message SignedInAccount {
+  string account_id = 1;
+  repeated string session_ids = 2;
+}
+
+message KeepSignedInResponse {
+  int32 revoked = 1;
+}

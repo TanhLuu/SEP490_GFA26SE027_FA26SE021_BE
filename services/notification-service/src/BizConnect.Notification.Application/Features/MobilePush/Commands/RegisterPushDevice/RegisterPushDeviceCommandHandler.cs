@@ -10,6 +10,6 @@ public sealed class RegisterPushDeviceCommandHandler(IMobilePushDeviceStore devi
     {
         if (!(await configuration.GetStateAsync(ct)).Enabled) throw new AdminFault(503, "MOBILE_PUSH_DISABLED");
         MobilePushRules.Validate(command.AccountId, command.Request);
-        return await devices.RegisterAsync(command.AccountId, command.Request, ct);
+        return await devices.RegisterAsync(command.AccountId, command.SessionId, command.Request, ct);
     }
 }

@@ -20,7 +20,7 @@ public sealed class FakePushDeviceStore : IMobilePushDeviceStore
     public List<(Guid AccountId, RegisterPushDeviceRequest Request, Guid DeviceId)> Registered { get; } = [];
     public List<(Guid AccountId, Guid? DeviceId)> Revoked { get; } = [];
 
-    public Task<PushDeviceRegistration> RegisterAsync(Guid account, RegisterPushDeviceRequest request, CancellationToken ct)
+    public Task<PushDeviceRegistration> RegisterAsync(Guid account, Guid? session, RegisterPushDeviceRequest request, CancellationToken ct)
     {
         var id = request.PreviousDeviceId ?? Guid.NewGuid();
         Registered.Add((account, request, id));
@@ -28,6 +28,7 @@ public sealed class FakePushDeviceStore : IMobilePushDeviceStore
     }
 
     public Task RevokeAsync(Guid account, Guid? device, CancellationToken ct) { Revoked.Add((account, device)); return Task.CompletedTask; }
+    public Task<int> RevokeSignedOutAsync(SignedInAccount account, DateTimeOffset readAt, CancellationToken ct) => Task.FromResult(0);
 }
 
 /// <summary>One claimed push job. The test sets what the job points at and reads back how it was settled.</summary>

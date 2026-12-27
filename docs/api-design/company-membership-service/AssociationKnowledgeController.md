@@ -435,8 +435,8 @@ Schema `` (ví dụ):
   "allowedFileTypes": [
     "Ví dụ"
   ],
-  "maxPages": 1,
-  "charactersPerPage": 1
+  "maxPages": 25,
+  "charactersPerPage": 3000
 }
 ```
 
@@ -445,8 +445,8 @@ Schema `` (ví dụ):
 | `maxFileBytes` | Trường `MaxFileBytes` của `` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `maxDocumentsPerTenant` | Trường `MaxDocumentsPerTenant` của `` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `allowedFileTypes` | Trường `AllowedFileTypes` của `` | `array<string>` | Không nullable theo kiểu | Xem Validation | `["Ví dụ"]` |
-| `maxPages` | Trường `MaxPages` của `` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
-| `charactersPerPage` | Trường `CharactersPerPage` của `` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
+| `maxPages` | Số trang tối đa mỗi tệp, hỏi từ AI | `integer` | `null` khi AI không trả lời | Xem Validation | `25` |
+| `charactersPerPage` | Số ký tự tính là một trang, hỏi từ AI | `integer` | `null` khi AI không trả lời | Xem Validation | `3000` |
 
 ### Validation
 

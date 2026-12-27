@@ -16,11 +16,12 @@ namespace BizConnect.Notification.API.Controllers;
 public sealed class MobilePushController(IMediator mediator) : ControllerBase
 {
     private Guid Account => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private Guid? Session => Guid.TryParse(User.FindFirstValue("sid"), out var id) ? id : null;
     [HttpGet("push-configuration")]
     public async Task<object> Configuration(CancellationToken ct) => new {enabled = await mediator.Send(new GetPushConfigurationQuery(), ct)};
     [HttpPost("push-devices"), EnableRateLimiting(MobilePushRateLimit.Policy)]
     public Task<PushDeviceRegistration> Register(RegisterPushDeviceRequest request, CancellationToken ct) =>
-        mediator.Send(new RegisterPushDeviceCommand(Account, request), ct);
+        mediator.Send(new RegisterPushDeviceCommand(Account, request, Session), ct);
     [HttpDelete("push-devices/{deviceId:guid}")]
     public async Task<IActionResult> Revoke(Guid deviceId, CancellationToken ct)
     { await mediator.Send(new RevokePushDevicesCommand(Account, deviceId), ct); return NoContent(); }

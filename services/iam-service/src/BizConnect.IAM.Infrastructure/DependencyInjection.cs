@@ -71,6 +71,17 @@ public static class DependencyInjection
             AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(3)
         }).RemoveAllLoggers();
         services.AddTransient<IAccountActionMessageSender>(sp => sp.GetRequiredService<NotificationEmailSender>());
+        services.AddHttpClient<PushSignInReporter>(client =>
+        {
+            // Notification may first wait for a push being sent to the same phone (15s at most).
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.MaxResponseContentBufferSize = 32768;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(3)
+        }).RemoveAllLoggers();
+        services.AddScoped<PushSignInReader>();
+        services.AddHostedService<PushSignInSyncWorker>();
         services.AddOptions<LoginSecurityOptions>().Bind(configuration.GetSection("LoginSecurity"))
             .Validate(x => x.MaxFailedAttempts > 0 && x.MaxFailedAttempts <= 100 && x.LockoutDuration > TimeSpan.Zero
                 && x.LockoutDuration <= TimeSpan.FromDays(1), "Login security configuration is invalid.").ValidateOnStart();

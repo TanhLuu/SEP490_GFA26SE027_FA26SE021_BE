@@ -2,6 +2,7 @@ using BizConnect.Persistence;
 using BizConnect.InsightsAudit.Infrastructure.Persistence.Seeding;
 using BizConnect.Tenancy;
 using BizConnect.Caching;
+using BizConnect.Http;
 using BizConnect.InsightsAudit.API.Security;
 using BizConnect.InsightsAudit.Application;
 using BizConnect.InsightsAudit.Domain.Rules;
@@ -14,7 +15,8 @@ if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system
 var builder=WebApplication.CreateBuilder(args.Where(x=>x!="--sync-insights" && x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "insights-audit-service");
-builder.Services.AddAuditForwarding(builder.Configuration);
+// Audit records keep the address of the person, not of the Gateway.
+builder.Services.AddTrustedProxies(builder.Configuration, trustLoopback: true);
 builder.WebHost.ConfigureKestrel(k=>k.Limits.MaxRequestBodySize=65536);
 builder.Services.AddControllers().AddJsonOptions(o=>{o.JsonSerializerOptions.UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false));});builder.Services.AddEndpointsApiExplorer();builder.Services.AddSwaggerGen(o=>{
     o.AddSecurityDefinition("Bearer",new Microsoft.OpenApi.Models.OpenApiSecurityScheme{Type=Microsoft.OpenApi.Models.SecuritySchemeType.Http,Scheme="bearer",BearerFormat="JWT"});

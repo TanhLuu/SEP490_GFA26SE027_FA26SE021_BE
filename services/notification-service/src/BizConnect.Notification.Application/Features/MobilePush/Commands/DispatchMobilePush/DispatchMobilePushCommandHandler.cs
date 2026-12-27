@@ -14,7 +14,7 @@ public sealed class DispatchMobilePushCommandHandler(IMobilePushQueue queue, IMo
         var now = clock.GetUtcNow();
         await using var job = await queue.ClaimNextAsync(options.AttemptLimit, now, ct);
         if (job is null) return false;
-        string? skipped = null;
+        string? skipped = null; var reachable = true;
         if (job.OccurredAt + options.Lifetime <= now) skipped = "PUSH_EXPIRED";
         try
         {
@@ -34,14 +34,14 @@ public sealed class DispatchMobilePushCommandHandler(IMobilePushQueue queue, IMo
                 if (result.Status == PushSendStatus.InvalidToken) job.MarkDeviceInvalid();
                 if (result.Status is PushSendStatus.Sent or PushSendStatus.InvalidToken) job.Complete(null, now);
                 else if (result.Status == PushSendStatus.Rejected) job.Fail(result.Code!, final: true);
-                else job.Fail(result.Code ?? "FCM_UNAVAILABLE");
+                else { job.Fail(result.Code ?? "FCM_UNAVAILABLE"); reachable = false; }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (CryptographicException) { job.Fail("PUSH_TOKEN_KEY_UNAVAILABLE"); }
         catch (JsonException) { job.Fail("PUSH_JOB_INVALID", final: true); }
-        catch { job.Fail("PUSH_DELIVERY_UNAVAILABLE"); }
+        catch { job.Fail("PUSH_DELIVERY_UNAVAILABLE"); reachable = false; }
         await job.SaveAsync(ct);
-        return true;
+        return reachable;
     }
 }

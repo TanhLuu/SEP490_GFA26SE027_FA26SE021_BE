@@ -132,9 +132,9 @@ app.UseBizConnectRedis();
 app.UseRateLimiter();
 app.MapControllers();
 app.MapTenantStorage();
-app.MapHub<BizConnect.Notification.API.Realtime.NotificationsHub>(IamNotificationIdentity.NotificationsHubPath,
-    options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<BizConnect.Notification.API.Realtime.NotificationsHub>(IamNotificationIdentity.NotificationsHubPath);
 app.MapGrpcService<BizConnect.Notification.API.GrpcServices.GrpcNotificationEmailService>();
+app.MapGrpcService<BizConnect.Notification.API.GrpcServices.GrpcPushDeviceService>();
 app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });

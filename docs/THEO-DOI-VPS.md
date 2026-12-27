@@ -585,6 +585,22 @@ Nguyên tắc chung: **đọc log trước, sửa sau**. Không xóa volume, kh�
 | Ổ đĩa đầy (`Use%` trên 85%) | `docker system df`, `df -h /` | `docker image prune -f` (xóa image không dùng; an toàn). **Không** xóa volume |
 | RAM gần hết (`free -h`: available dưới 300 MB) | `docker stats --no-stream` | Tìm container ăn RAM bất thường, `docker compose restart <tên>` |
 
+### Giới hạn số lượt gọi
+
+Mỗi địa chỉ mạng được đếm riêng, nên một người gọi quá nhiều không làm người khác bị chặn. Khi bị chặn, API trả `429`, mã `RATE_LIMITED` và header `Retry-After` (số giây cần chờ).
+
+| Nơi giới hạn | Áp dụng cho | Mức mặc định | Cấu hình |
+|---|---|---|---|
+| Gateway | Mọi API, trừ webhook PayOS | 600 lượt / 10 giây | `RateLimiting:PermitLimit`, `RateLimiting:WindowSeconds` |
+| IAM | Đăng nhập | 60 lượt / phút | `AuthenticationRateLimit:LoginPermitLimit` |
+| IAM | Làm mới phiên (F5) | 300 lượt / phút | `AuthenticationRateLimit:RefreshPermitLimit` |
+| IAM | Mã xác thực 2 lớp | 10 lượt / phút | `MfaRateLimit:PermitLimit` |
+| IAM | Đăng ký, xác minh email, quên mật khẩu | 20 lượt / phút | `AuthRateLimit:PermitLimit` |
+
+- Gateway biết địa chỉ thật của người dùng từ Cloudflare (`CF-Connecting-IP`), và chỉ tin header này khi kết nối đến từ dải địa chỉ của Cloudflare (`Cloudflare:Networks`, theo <https://www.cloudflare.com/ips/>) hoặc từ Cloudflare Tunnel trên chính VPS (`BIZCONNECT_HTTP_PORT=127.0.0.1:80`).
+- Không nhận ra được người gọi thì Gateway **không** giới hạn, để không chặn nhầm tất cả mọi người.
+- Kiểm tra nhanh: mở **Tài khoản → Phiên & thiết bị** trên web, địa chỉ IP phải là địa chỉ mạng của bạn, không phải `172.x.x.x`.
+
 ### Khi nào cần báo nhóm phát triển
 
 - Bản mới liên tục không khỏe (`idle slot never became healthy` lặp lại nhiều lần);

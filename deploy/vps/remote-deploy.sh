@@ -7,6 +7,7 @@
 #             bash deploy/vps/remote-deploy.sh web
 #             bash deploy/vps/remote-deploy.sh restart iam-service,notification-service
 #             bash deploy/vps/remote-deploy.sh apk <mobile-commit-sha>
+#             bash deploy/vps/remote-deploy.sh fcm <firebase-project-id> < firebase-admin.json
 #             bash deploy/vps/remote-deploy.sh status
 #
 # update  : the same run as the 10-minute cron (deploy/deploy.sh update: git pull, pull images,
@@ -14,7 +15,8 @@
 # web     : update only the web slot under the shared lock.
 # restart : recreate the listed backend services even when their image did not change.
 #           gateway/web slots are refused: use update (blue/green) or deploy.sh rollback.
-# status  : active slots, pinned slot images and container health.
+# status  : active slots, pinned slot images, container health and whether FCM push is on.
+# fcm     : store the Firebase key read on stdin and turn push on (deploy/fcm/remote.sh install).
 # apk     : deploy only the APK image for the specified Mobile commit. While another
 #           deploy owns the lock, accept success only if it already serves that APK.
 # Waits (up to 15 minutes) for a running cron update instead of skipping. Prints no secrets.
@@ -132,6 +134,7 @@ audit_counts() {
 cmd_status() {
     BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh status
     echo "supports_web_only=yes"
+    bash deploy/fcm/remote.sh status || log "FCM status unavailable"
     echo "audit-sync failures in last 2h (up to 20000 log lines, current container)"
     timeout 12 docker compose --project-directory "$REPO_DIR" logs --no-color --since 2h --tail 20000 insights-audit-service 2>/dev/null |
         audit_counts || log "audit-sync counts unavailable"
@@ -169,8 +172,9 @@ main() {
                  BIZCONNECT_DEPLOY_NO_LOCK=1 bash deploy/deploy.sh web ;;
         restart) cmd_restart "${argument:-}" ;;
         apk) cmd_apk "${argument:-}" ;;
+        fcm)     bash deploy/fcm/remote.sh install "${argument:-}" ;;
         status)  [ -z "${argument:-}" ] || die "unexpected arguments"; cmd_status ;;
-        *) die "allowed commands: 'update', 'web', 'restart <service[,service...]>', 'apk <mobile-commit-sha>' or 'status'" ;;
+        *) die "allowed commands: 'update', 'web', 'restart <service[,service...]>', 'apk <mobile-commit-sha>', 'fcm <firebase-project-id>' or 'status'" ;;
     esac
 }
 
