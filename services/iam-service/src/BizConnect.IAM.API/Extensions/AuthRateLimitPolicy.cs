@@ -1,68 +1,44 @@
 using System.Threading.RateLimiting;
+using BizConnect.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace BizConnect.IAM.API.Extensions;
 
+// Every limit is per caller address. An office or a school shares one address, so sign-in and session renewal leave
+// room for many people; guessing one account's password is stopped by the account lock, not by these numbers.
 public sealed class AuthRateLimitOptions
 {
     public int PermitLimit { get; set; } = 20;
     public int WindowSeconds { get; set; } = 60;
 }
-
 public sealed class AuthenticationRateOptions
 {
-    public int LoginPermitLimit { get; set; } = 10;
-    public int RefreshPermitLimit { get; set; } = 30;
+    public int LoginPermitLimit { get; set; } = 60;
+    public int RefreshPermitLimit { get; set; } = 300;
     public int WindowSeconds { get; set; } = 60;
 }
-public abstract class AuthenticationRatePolicy(IOptions<AuthenticationRateOptions> options, bool login) : IRateLimiterPolicy<string>
-{
-    public RateLimitPartition<string> GetPartition(HttpContext context) => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = login ? options.Value.LoginPermitLimit : options.Value.RefreshPermitLimit,
-            Window = TimeSpan.FromSeconds(options.Value.WindowSeconds), QueueLimit = 0, AutoReplenishment = true
-        });
-    public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected => async (context, _) =>
-        await Results.Problem(statusCode: 429, title: "Too many requests.", extensions: new Dictionary<string, object?>
-        { ["code"] = "RATE_LIMITED", ["traceId"] = context.HttpContext.TraceIdentifier }).ExecuteAsync(context.HttpContext);
-}
-public sealed class LoginRatePolicy(IOptions<AuthenticationRateOptions> options) : AuthenticationRatePolicy(options, true);
-public sealed class RefreshRatePolicy(IOptions<AuthenticationRateOptions> options) : AuthenticationRatePolicy(options, false);
-
 public sealed class MfaRateLimitOptions
 {
-    public int PermitLimit { get; set; } = 5;
+    public int PermitLimit { get; set; } = 10;
     public int WindowSeconds { get; set; } = 60;
 }
-public sealed class MfaRateLimitPolicy(IOptions<MfaRateLimitOptions> options) : IRateLimiterPolicy<string>
-{
-    // Shared IP budget cannot be bypassed by asking for a fresh challenge.
-    public RateLimitPartition<string> GetPartition(HttpContext context) => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
-        { PermitLimit = options.Value.PermitLimit, Window = TimeSpan.FromSeconds(options.Value.WindowSeconds), QueueLimit = 0, AutoReplenishment = true });
-    public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected => async (context, _) =>
-        await Results.Problem(statusCode: 429, title: "Too many requests.", extensions: new Dictionary<string, object?>
-        { ["code"] = "RATE_LIMITED", ["traceId"] = context.HttpContext.TraceIdentifier }).ExecuteAsync(context.HttpContext);
-}
 
-public sealed class AuthRateLimitPolicy(IOptions<AuthRateLimitOptions> options) : IRateLimiterPolicy<string>
+public abstract class CallerRatePolicy(int permitLimit, int windowSeconds) : IRateLimiterPolicy<string>
 {
-    public RateLimitPartition<string> GetPartition(HttpContext context)
-        => RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = options.Value.PermitLimit,
-                Window = TimeSpan.FromSeconds(options.Value.WindowSeconds),
-                QueueLimit = 0, AutoReplenishment = true
-            });
+    public static string Caller(HttpContext context) =>
+        context.Connection.RemoteIpAddress is { } address ? ClientAddress.Key(address) : "unknown";
 
-    public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected => async (context, _) =>
-        await Results.Problem(statusCode: 429, title: "Too many requests.",
-            extensions: new Dictionary<string, object?>
-            {
-                ["code"] = "RATE_LIMITED", ["traceId"] = context.HttpContext.TraceIdentifier
-            }).ExecuteAsync(context.HttpContext);
+    public RateLimitPartition<string> GetPartition(HttpContext context) =>
+        CallerRateLimit.Partition(Caller(context), permitLimit, windowSeconds);
+    public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected => CallerRateLimit.RejectAsync;
 }
+public sealed class LoginRatePolicy(IOptions<AuthenticationRateOptions> options)
+    : CallerRatePolicy(options.Value.LoginPermitLimit, options.Value.WindowSeconds);
+public sealed class RefreshRatePolicy(IOptions<AuthenticationRateOptions> options)
+    : CallerRatePolicy(options.Value.RefreshPermitLimit, options.Value.WindowSeconds);
+// The budget belongs to the address, so asking for a fresh challenge does not renew it.
+public sealed class MfaRateLimitPolicy(IOptions<MfaRateLimitOptions> options)
+    : CallerRatePolicy(options.Value.PermitLimit, options.Value.WindowSeconds);
+public sealed class AuthRateLimitPolicy(IOptions<AuthRateLimitOptions> options)
+    : CallerRatePolicy(options.Value.PermitLimit, options.Value.WindowSeconds);

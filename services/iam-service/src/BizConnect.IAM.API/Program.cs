@@ -103,7 +103,7 @@ builder.Services.AddAuthentication().AddScheme<BizConnect.Auth.ServiceTokenAuthe
 builder.Services.AddSingleton<RedisRateSelector>(sp => context =>
 {
     var policy = context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName;
-    var caller = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var caller = CallerRatePolicy.Caller(context);
     var auth = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthenticationRateOptions>>().Value;
     var general = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthRateLimitOptions>>().Value;
     var mfa = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MfaRateLimitOptions>>().Value;

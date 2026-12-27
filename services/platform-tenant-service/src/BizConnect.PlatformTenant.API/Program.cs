@@ -2,6 +2,7 @@ using BizConnect.Persistence;
 using BizConnect.Tenancy;
 
 using BizConnect.Caching;
+using BizConnect.Http;
 using System.Text.Json.Serialization;
 using BizConnect.PlatformTenant.API.ErrorHandling;
 using BizConnect.PlatformTenant.Application;
@@ -13,7 +14,8 @@ if (args.Contains("system-seed", StringComparer.Ordinal) && args is not ["system
 var builder = WebApplication.CreateBuilder(args.Where(x => x != "--sync-ai-entitlements" && x != "system-seed").ToArray());
 builder.Services.AddBizConnectRedis();
 BizConnect.Observability.ObservabilityExtensions.AddBizConnectObservability(builder, "platform-tenant-service");
-builder.Services.AddAuditForwarding(builder.Configuration);
+// Audit records keep the address of the person, not of the Gateway.
+builder.Services.AddTrustedProxies(builder.Configuration, trustLoopback: true);
 builder.Services.AddControllers().AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 builder.Services.AddGrpc(options => options.Interceptors.Add<BizConnect.PlatformTenant.API.GrpcServices.GrpcFaultInterceptor>());
 builder.Services.AddProblemDetails();

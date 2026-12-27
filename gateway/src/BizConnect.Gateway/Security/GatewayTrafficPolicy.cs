@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Threading.RateLimiting;
+using BizConnect.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Ocelot.Requester;
 
@@ -49,7 +49,7 @@ public sealed class GatewayTrafficPolicy
     }
 
     public bool IsProxyRequest(PathString path) =>
-        // The signed provider callback must not share the opt-in browser bucket.
+        // The signed provider callback never spends a caller's quota.
         !path.Equals(new PathString("/billing-payment/api/billing/payos/webhook"))
         && proxyPrefixes.Any(prefix => path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));
 
@@ -57,23 +57,12 @@ public sealed class GatewayTrafficPolicy
     {
         if (!RateLimitingEnabled) return;
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        // No trustworthy IAM/proxy identity exists here. One shared process-local
-        // bucket avoids spoofable keys and unbounded caller-controlled partitions.
-        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ =>
-            RateLimitPartition.GetFixedWindowLimiter("public-proxy", _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = PermitLimit!.Value,
-                Window = TimeSpan.FromSeconds(WindowSeconds!.Value),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            }));
-        options.OnRejected = (context, _) =>
-        {
-            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                context.HttpContext.Response.Headers.RetryAfter =
-                    Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-            return ValueTask.CompletedTask;
-        };
+        // One quota per caller, so nobody can use up another person's. An unrecognised caller is not limited:
+        // its only key would be a proxy that everyone shares.
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+            CallerAddress.Key(context) is { } caller ? CallerRateLimit.Partition(caller, PermitLimit!.Value, WindowSeconds!.Value)
+            : RateLimitPartition.GetNoLimiter(""));
+        options.OnRejected = CallerRateLimit.RejectAsync;
     }
 
     public void ConfigureTimeout(IServiceProvider services)

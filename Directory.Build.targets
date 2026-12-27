@@ -58,6 +58,14 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.Infrastructure' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.Infrastructure'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Http/TrustedEndpoint.cs" Link="Http/TrustedEndpoint.cs" />
   </ItemGroup>
+  <!-- The caller's address behind our own proxies: the public entry point and the services that limit or record it. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.Gateway' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API' Or '$(MSBuildProjectName)' == 'BizConnect.InsightsAudit.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Http/ClientAddress.cs" Link="Http/ClientAddress.cs" />
+  </ItemGroup>
+  <!-- In-process request limits per caller and their 429 answer (code, Retry-After). -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.Gateway' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API'">
+    <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Http/CallerRateLimit.cs" Link="Http/CallerRateLimit.cs" />
+  </ItemGroup>
   <!-- Shared gRPC fault interceptor base (exception to RpcException mapping for unary calls). -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'BizConnect.B2BNetworking.API' Or '$(MSBuildProjectName)' == 'BizConnect.BillingPayment.API' Or '$(MSBuildProjectName)' == 'BizConnect.CommunityEvent.API' Or '$(MSBuildProjectName)' == 'BizConnect.CompanyMembership.API' Or '$(MSBuildProjectName)' == 'BizConnect.IAM.API' Or '$(MSBuildProjectName)' == 'BizConnect.PlatformTenant.API'">
     <Compile Include="$(MSBuildThisFileDirectory)building-blocks/Grpc/GrpcFaultInterceptor.cs" Link="Grpc/GrpcFaultInterceptor.cs" />

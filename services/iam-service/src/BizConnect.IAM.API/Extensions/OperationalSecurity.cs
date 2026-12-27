@@ -1,8 +1,7 @@
-using System.Net;
+using BizConnect.Http;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.Infrastructure.Security;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -21,18 +20,7 @@ public static class OperationalSecurity
         {
             if (origins.Length != 0) policy.WithOrigins(origins).AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("X-Correlation-ID");
         }));
-        var proxies = configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
-        if (proxies.Any(x => !IPAddress.TryParse(x, out _)))
-            throw new InvalidOperationException("Known proxies must be IP addresses.");
-        services.Configure<ForwardedHeadersOptions>(options =>
-        {
-            options.ForwardLimit = 1;
-            options.KnownNetworks.Clear(); options.KnownProxies.Clear();
-            foreach (var proxy in proxies) options.KnownProxies.Add(IPAddress.Parse(proxy));
-            // Never enable forwarding with empty trust lists: the framework would then trust every sender.
-            options.ForwardedHeaders = proxies.Length == 0 ? ForwardedHeaders.None
-                : ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        });
+        services.AddTrustedProxies(configuration);
         services.AddHealthChecks().AddCheck<IamReadinessCheck>("iam-readiness", tags: ["ready"]);
     }
 }
