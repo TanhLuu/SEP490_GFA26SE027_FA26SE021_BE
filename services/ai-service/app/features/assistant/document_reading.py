@@ -151,7 +151,8 @@ def overview_request(question):
     # Presentation wording must not turn a generic overview into a new topic.
     normalized = re.sub(r'\b(?:bang|sang) tieng viet\b', '', ' '.join(words(question)))
     normalized = re.sub(rf'\b(?:{_KINDS})(?= (?:nay|dang chon|da chon)\b)', '', normalized)  # "Tóm tắt hợp đồng này".
-    return not set(normalized.split()) - SUMMARY_WORDS
+    # "Tóm tắt điều 3" is about one article, though each of its words may stand in a request for everything.
+    return not re.search(r'\b(?:phan|muc|chuong|dieu|bai|khoan) (?:so )?\d+\b(?! cach\b)', normalized) and not re.search(r'(?<![\d.,])\d{1,2}\.\d{1,2}(?![\d,%])', question) and not set(normalized.split()) - SUMMARY_WORDS
 
 
 def asks_summary(question):

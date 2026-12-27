@@ -109,16 +109,19 @@ _PARTY = re.compile(rf"\b({'|'.join(_PARTIES)})s?\b", re.I)
 # A term of the domain that means something else in other documents: what the text must say for the first meaning, and the other one.
 _SENSES = {'plan': (r'\b(?:membership|subscription|selected|purchased|current|buy\w*|renew\w*|BizConnect)\W+(?:\w+\W+){0,3}plans?\b|\bplan version', 'kế hoạch'),
            'session': (r'\b(?:log ?-?in|log ?-?out|sign ?-?in|passwords?|authenticat\w*|tokens?)\b', 'buổi'), 'exercise': (r'\b(?:drills?|incidents?|tabletop|emergenc\w*|evacuat\w*)\b', 'bài tập'),
-           'test': (r'(?s)\A(?!.*\b(?:speaking|writing|listening|reading|exams?|students?|courses?|blood|driving|medical)\b)', 'bài kiểm tra'), 'policy': (r'\binsur', 'chính sách'), 'slot': (r'\b(?:appointments?|bookings?|patients?)\b', 'khung'), 'post': (r'\b(?:buy|sell|news|publish\w*|social)\b', 'vị trí')}
+           'test': (r'(?s)\A(?!.*\b(?:speaking|writing|listening|reading|exams?|students?|courses?|blood|driving|medical)\b)', 'bài kiểm tra'), 'policy': (r'\binsur', 'chính sách'), 'slot': (r'\b(?:appointments?|bookings?|patients?)\b', 'khung'), 'post': (r'\b(?:buy|sell|news|publish\w*|social)\b', 'vị trí'),
+           'site': (r'\b(?:web|websites?|pages?|links?|urls?|online|domains?|browsers?|hosting)\b', 'địa điểm'), 'check': (r'\bcheck(?:s|ed|ing)?[ -]?in\b', 'kiểm tra')}
 # Ordinary words the model leaves standing in a Vietnamese sentence, with their one meaning.
 _WORDS = {term: meaning for term, meaning in _TERMS.items() if term not in _SENSES} | dict(
     area='lĩnh vực', background='bối cảnh', collaboration='hợp tác', customer='khách hàng', device='thiết bị', enterprise='doanh nghiệp', environment='môi trường', feature='tính năng', input='đầu vào',
     item='hạng mục', latency='độ trễ', milestone='mốc', model='mô hình', network='mạng', objective='mục tiêu', output='đầu ra', performance='hiệu năng', policy='chính sách', testing='kiểm thử', release='bản phát hành',
     developer='lập trình viên', passed='đạt', failed='không đạt', defect='lỗi', report='báo cáo', requirement='yêu cầu', resource='tài nguyên', restart='khởi động lại', scope='phạm vi', service='dịch vụ', strategy='chiến lược', supplier='nhà cung cấp', user='người dùng', version='phiên bản', portal='cổng thông tin', workbook='bảng tính', spreadsheet='bảng tính',
-    escalator='thang cuốn', elevator='thang máy', firework='pháo hoa', caretaker='người trông coi', warehouse='nhà kho', forklift='xe nâng', driver='tài xế', van='xe tải nhỏ', disclaimer='lưu ý miễn trừ', platform='nền tảng', capstone='đồ án', system='hệ thống')
+    escalator='thang cuốn', elevator='thang máy', firework='pháo hoa', caretaker='người trông coi', warehouse='nhà kho', forklift='xe nâng', driver='tài xế', van='xe tải nhỏ', disclaimer='lưu ý miễn trừ', platform='nền tảng', capstone='đồ án', system='hệ thống',
+    site='trang web', check='điểm danh')
 _GIVEN = frozenset(re.findall(r'([a-zA-Z][\w/ -]*) = [^;]+;', SECTION_TRANSLATION_PROMPT.instruction))  # Already in the prompt itself.
 _PHRASES = {'use case': 'tình huống sử dụng', 'test case': 'ca kiểm thử', 'unit test': 'kiểm thử đơn vị', 'integration test': 'kiểm thử tích hợp', 'system test': 'kiểm thử hệ thống',
-            'load test': 'kiểm thử tải', 'acceptance test': 'kiểm thử chấp nhận', 'man-day': 'ngày công', 'non-functional': 'phi chức năng', 'happy case': 'trường hợp bình thường', 'use case diagram': 'sơ đồ tình huống sử dụng'}
+            'load test': 'kiểm thử tải', 'acceptance test': 'kiểm thử chấp nhận', 'man-day': 'ngày công', 'non-functional': 'phi chức năng', 'happy case': 'trường hợp bình thường', 'use case diagram': 'sơ đồ tình huống sử dụng',
+            'under concurrent use': 'khi nhiều người dùng cùng lúc', 'concurrent user': 'người dùng cùng lúc'}
 
 
 # Headings nearly every report, contract or manual has: they need no model, and always read the same.

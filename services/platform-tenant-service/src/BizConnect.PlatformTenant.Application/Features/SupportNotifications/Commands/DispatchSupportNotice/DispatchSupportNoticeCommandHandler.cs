@@ -57,7 +57,7 @@ public sealed class DispatchSupportNoticeCommandHandler(ISupportNoticeOutbox out
             var ids = Checked(await recipients.ForTenantAsync(fact.TenantId, "AA", ct));
             return new(notice.EventId, SubscriptionRenewalNotice.Topic, fact.TenantId,
                 fact.Days == 1 ? "Gói nền tảng sẽ hết hạn trong 24 giờ" : "Gói nền tảng sắp hết hạn",
-                $"Kỳ gói kết thúc vào {fact.EndsAt:dd/MM/yyyy HH:mm} UTC. Hãy gia hạn để tiếp tục sử dụng.",
+                $"Kỳ gói kết thúc lúc {fact.EndsAt.ToOffset(TimeSpan.FromHours(7)):HH:mm 'ngày' dd/MM/yyyy}. Hãy gia hạn để tiếp tục sử dụng.",
                 "PLATFORM_SUBSCRIPTION", fact.SubscriptionId, ids);
         }
 
