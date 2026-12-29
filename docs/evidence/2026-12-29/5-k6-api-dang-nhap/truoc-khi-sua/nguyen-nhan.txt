@@ -1,0 +1,23 @@
+SỐ LIỆU TÌM NGUYÊN NHÂN - 29/12/2026
+
+1. Mã lỗi ở lượt 100 người (Prometheus, 408 lệnh gọi lỗi)
+   500: HiepHoiCuaToi 67, QuyenLoi 27, DanhBaB2B 11, ThongBaoChuaDoc 10, BaiMuaBan 8, ThongBao 3, LichHen 1, BangTin 1
+   503: SuKien 110, BangTin 88, BaiMuaBan 38, DanhBaB2B 35, LichHen 9
+
+2. Log PostgreSQL, 22:45:26 - 22:46:52
+   354 dòng "FATAL: remaining connection slots are reserved for roles with the SUPERUSER attribute"
+   max_connections = 100, superuser_reserved_connections = 3
+
+3. Log company-membership-service cùng thời gian
+   818 dòng "53300: remaining connection slots are reserved for roles with the SUPERUSER attribute"
+
+4. CPU của PostgreSQL (100% = 1 nhân): 120% ở 20 người, 210% ở 50 người, 375% ở 100 người
+
+5. Số schema hiệp hội trong mỗi database: company_membership_db 58, notification_db 58, community_event_db 58
+
+6. Số giao dịch database cho một lần gọi API (đo bằng pg_stat_database, 3 lần gọi, đã trừ hoạt động nền; sai số khoảng 70)
+   ThongBao khoảng 740, DanhBaB2B khoảng 250, HiepHoiCuaToi khoảng 180
+
+7. Chỗ lặp qua từng schema trong code
+   services/notification-service/.../Stores/InAppNotificationStore.cs   (AcrossAsync)
+   services/company-membership-service/.../Stores/CompanyStore.cs, CompanyDirectoryStore.cs, MembershipStore.cs   (TenantsAsync)

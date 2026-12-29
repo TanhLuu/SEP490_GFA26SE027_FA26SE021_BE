@@ -1,0 +1,18 @@
+THỜI GIAN VÀ SỐ GIAO DỊCH DATABASE CHO MỘT LẦN GỌI API - 29/12/2026
+
+Một người dùng, 20 lần gọi mỗi API, lấy trung vị thời gian đáp. Số giao dịch đo bằng pg_stat_database, đã trừ hoạt động nền.
+Hoạt động nền thay đổi liên tục nên số dưới vài chục giao dịch chỉ để tham khảo. "-" là dưới 1,5.
+
+API                 trước ms    sau ms   company_membership        notification           
+                                               trước         sau         trước         sau
+TaiKhoan                   6         9             -           2             -           -
+ThongBao                 303        70             -           -           532          57
+ThongBaoChuaDoc          114        39             -           -           179          15
+SuKien                   413       182           734          76             -           -
+BangTin                  367       157           697          84             -           -
+DanhBaB2B                597       170             8           3             -           -
+BaiMuaBan                608       150            14           7             -           -
+LichHen                  160       105             -          40             -           -
+HiepHoiCuaToi            156        49           349          28             -           -
+QuyenLoi                  68        81             9          12             -           -
+HoaDon                    26        33             9           -             -           -

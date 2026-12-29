@@ -1,0 +1,198 @@
+
+==================================================================
+ 0. THÔNG TIN MÁY CHỦ
+==================================================================
+Thời điểm (giờ VN): 2026-12-29 22:36:33
+Máy chủ: <may-chu> | Ubuntu 24.04.5 LTS | Docker 29.10.1
+Tên miền: bizsep490.xyz
+Commit đang chạy: b1d832f9 Merge pull request #74 from TanhLuu/develop
+CPU: 8 nhân | RAM: 15Gi tổng, 10Gi còn trống | Ổ đĩa /: 35G / 61G (60%)
+
+==================================================================
+ 1. CONTAINER VÀ RESTART POLICY (Docker tự bật lại container chết)
+==================================================================
+SERVICE                      STATUS
+ai-demo-tls                  Up 3 weeks
+ai-service                   Up 5 hours (healthy)
+apk                          Up 23 hours
+autoheal                     Up 3 weeks (healthy)
+b2b-networking-service       Up 5 hours (healthy)
+billing-payment-service      Up 5 hours (healthy)
+community-event-service      Up 5 hours (healthy)
+company-membership-service   Up 5 hours (healthy)
+database-backup              Up 3 weeks (healthy)
+gateway-blue                 Up 47 hours (healthy)
+gateway-green                Up 10 hours (healthy)
+grafana                      Up 7 days
+iam-service                  Up 5 hours (healthy)
+insights-audit-service       Up 5 hours (healthy)
+notification-service         Up 5 hours (healthy)
+ollama                       Up 5 days (healthy)
+ollama-tailscale             Up 3 weeks (healthy)
+platform-tenant-service      Up 5 hours (healthy)
+postgres                     Up 3 weeks (healthy)
+prometheus                   Up 3 weeks (healthy)
+rabbitmq                     Up 3 weeks (healthy)
+redis-cache                  Up 3 weeks (healthy)
+redis-control                Up 3 weeks (healthy)
+traefik                      Up 3 weeks (healthy)
+web-blue                     Up 23 hours (healthy)
+web-green                    Up 7 hours (healthy)
+Đang chạy: 26 container
+Restart policy của các container đang chạy:
+       26 unless-stopped
+  => ĐẠT: 26 container chạy, không container lỗi
+  => ĐẠT: mọi container chạy lâu dài có restart: unless-stopped
+
+==================================================================
+ 2. WEB VÀ API QUA TRAEFIK
+==================================================================
+GET /health/ready -> 200   |   GET / -> 200
+  => ĐẠT: web và API trả 200
+
+==================================================================
+ 3. AUTOHEAL (tự khởi động lại container bị treo)
+==================================================================
+autoheal: Up 3 weeks (healthy)
+  AUTOHEAL_CONTAINER_LABEL=bizconnect.autoheal
+  AUTOHEAL_INTERVAL=30
+Số container được theo dõi: 20
+Lịch sử khởi động lại do autoheal (5 lần gần nhất):
+autoheal-1  | 22-12-2026 03:07:43 Container /deploy-community-event-service-1 (b1148d0ddbd4) found to be restarting - don't restart
+autoheal-1  | 22-12-2026 03:49:19 Container /deploy-community-event-service-1 (b1148d0ddbd4) found to be restarting - don't restart
+  => ĐẠT: autoheal chạy, theo dõi 20 container
+
+==================================================================
+ 4. BLUE-GREEN (cập nhật gateway và web không gián đoạn)
+==================================================================
+Slot đang phục vụ (header Traefik trả về):
+X-Bizconnect-Gateway-Slot: green
+X-Bizconnect-Web-Slot: green
+Phiên bản ghim của từng slot (.env):
+GATEWAY_BLUE_IMAGE=ghcr.io/tanhluu/bizconnect-gateway@sha256:c04099e876b5...
+GATEWAY_GREEN_IMAGE=ghcr.io/tanhluu/bizconnect-gateway@sha256:182c6fe7b65e...
+WEB_BLUE_IMAGE=ghcr.io/tanhluu/bizconnect-web@sha256:276bb0c37a63...
+WEB_GREEN_IMAGE=ghcr.io/tanhluu/bizconnect-web@sha256:1a44cd27fcfd...
+gateway-blue: Up 47 hours (healthy)
+gateway-green: Up 10 hours (healthy)
+web-blue: Up 23 hours (healthy)
+web-green: Up 7 hours (healthy)
+Lịch sử chuyển slot:
+2026-12-27T17:02:29Z web: now serving from blue (previous slot green kept running for rollback)
+2026-12-28T16:30:51Z web: switching traffic green -> blue
+2026-12-28T16:30:55Z web: now serving from blue (previous slot green kept running for rollback)
+2026-12-29T05:11:26Z gateway: switching traffic blue -> green
+2026-12-29T05:11:30Z gateway: now serving from green (previous slot blue kept running for rollback)
+  => ĐẠT: 4 slot đã ghim phiên bản, slot đang phục vụ trả lời qua Traefik
+
+==================================================================
+ 5. TỰ CẬP NHẬT (cron 10 phút)
+==================================================================
+*/10 * * * * /root/SEP490_GFA26SE027_FA26SE021_BE/deploy/deploy.sh update >> /root/bizconnect-update.log 2>&1
+Lần chạy gần nhất:
+2026-12-29T15:10:44Z update complete
+2026-12-29T15:20:43Z update complete
+2026-12-29T15:30:43Z update complete
+Số lần cập nhật thành công: 423
+  => ĐẠT: cron bật, 423 lần cập nhật thành công
+
+==================================================================
+ 6. SAO LƯU DATABASE TỰ ĐỘNG (02:00 giờ VN)
+==================================================================
+Lịch trong container: 0 19 * * *   (UTC; '0 19' = 02:00 giờ VN)
+Các lần sao lưu do cron ghi log:
+database-backup-1  | 2026-12-24T19:00:29.449052275Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-25T19:00:30.428234980Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-26T19:00:29.533034799Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-27T19:00:28.190382376Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-28T19:00:29.687701772Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+Bản mới nhất của từng database:
+  ai_db                    20261228T190009Z-5c4d41d2.dump  21M
+  b2b_networking_db        20261228T190006Z-9ebcc2cb.dump  884K
+  billing_payment_db       20261228T190007Z-63f9e951.dump  804K
+  community_event_db       20261228T190004Z-895ddbba.dump  11M
+  company_membership_db    20261228T190002Z-6d9055f6.dump  9.2M
+  iam_db                   20261228T190001Z-d98ae1d5.dump  808K
+  insights_audit_db        20261228T190008Z-6c3e2f95.dump  3.1M
+  manual                   ai_db_before_da1291c4bf82_20261223065435.dump  20M
+  notification_db          20261228T190007Z-c8ba5422.dump  2.7M
+  platform_tenant_db       20261228T190001Z-68ec4d26.dump  376K
+Tổng dung lượng sao lưu: 693M
+  => LỖI: chưa thấy lần sao lưu tự động hoặc thiếu database (10/9)
+
+==================================================================
+ 7. FCM (push thông báo)
+==================================================================
+compose_file=compose.ai-tailscale.yml (fcm configured)
+credential=present
+fcm=enabled
+  => ĐẠT: notification-service chạy với FCM bật
+
+==================================================================
+ 8. GIÁM SÁT (Prometheus, Grafana)
+==================================================================
+Prometheus /-/ready -> 200 | Grafana /api/health -> 200
+  => ĐẠT: Prometheus và Grafana hoạt động
+
+==================================================================
+ 9. DIỄN TẬP AUTOHEAL (container tạm luôn báo unhealthy)
+==================================================================
+Đã tạo container giả lập bị treo; chờ autoheal xử lý (tối đa 90 giây)...
+29-12-2026 15:37:07 Container /evidence-autoheal-drill (71a0eb0d8993) found to be unhealthy - Restarting container now with 30s timeout
+Đã xóa container giả lập.
+  => ĐẠT: autoheal tự khởi động lại container treo (1 lần)
+
+==================================================================
+ 10. DIỄN TẬP SAO LƯU + KHÔI PHỤC (database tạm, không đụng database thật)
+==================================================================
+Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+Khôi phục thử: /backups/iam_db/20261229T153713Z-86b28e9b.dump -> bizconnect_restore_evidence
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+NOTICE:  database "bizconnect_restore_evidence" does not exist, skipping
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+createdb: error: database creation failed: ERROR:  template database "template1" has a collation version mismatch
+DETAIL:  The template database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in the template database that use the default collation and run ALTER DATABASE template1 REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+Không hoàn tất backup/restore. Không tạo/xóa DB; kiểm tra cấu hình, quyền và archive.
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "bizconnect_restore_evidence" does not exist
+Số bảng khôi phục được: 
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+dropdb: error: database removal failed: ERROR:  database "bizconnect_restore_evidence" does not exist
+  => LỖI: khôi phục thử thất bại
+
+==================================================================
+ 11. KIỂM THỬ TẢI NHỎ (k6, chế độ verify)
+==================================================================
+Metrics: requests=5 rps=0.7 p95_ms=20 p99_ms=20 error_pct=0.00 vus_max=2
+
+================ TỔNG KẾT (verify) ================
+KQ    Bài                     Nghỉ s    VUs   Request    Req/s   p95 ms   p99 ms Lỗi %   RAM MB
+ĐẠT Bài 1 health            1-3           1         5      1.0        2        2    0.00    10706
+ĐẠT Bài 2 articles          1-3           2        20      3.6       25       40    0.00    10761
+ĐẠT Bài 3 landing+articles  1-3           2         5      0.7       20       20    0.00    10701
+File kết quả: tests/loadtests/results/  |  Grafana: dashboard 'Verified Load Tests', chọn Test ID ở trên
+  => ĐẠT: k6: các bài kiểm thử đạt
+
+==================================================================
+ TỔNG KẾT
+==================================================================
+[ĐẠT] 26 container chạy, không container lỗi
+[ĐẠT] mọi container chạy lâu dài có restart: unless-stopped
+[ĐẠT] web và API trả 200
+[ĐẠT] autoheal chạy, theo dõi 20 container
+[ĐẠT] 4 slot đã ghim phiên bản, slot đang phục vụ trả lời qua Traefik
+[ĐẠT] cron bật, 423 lần cập nhật thành công
+[LỖI] chưa thấy lần sao lưu tự động hoặc thiếu database (10/9)
+[ĐẠT] notification-service chạy với FCM bật
+[ĐẠT] Prometheus và Grafana hoạt động
+[ĐẠT] autoheal tự khởi động lại container treo (1 lần)
+[LỖI] khôi phục thử thất bại
+[ĐẠT] k6: các bài kiểm thử đạt
+
+Đã lưu bằng chứng vào: /root/SEP490_GFA26SE027_FA26SE021_BE/evidence/evidence-20261229-223633.txt
