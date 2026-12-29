@@ -83,7 +83,8 @@ echo "Các lần sao lưu do cron ghi log:"
 $P logs --timestamps database-backup 2>/dev/null | grep -E 'Đã backup|Không hoàn tất' | tail -5
 echo "Bản mới nhất của từng database:"
 $P exec -T database-backup sh -c 'for d in /backups/*/; do f=$(ls -t $d*.dump 2>/dev/null | head -1); printf "  %-24s %s  %s\n" "$(basename $d)" "$(basename "$f")" "$(du -h "$f" | cut -f1)"; done'
-ndb=$($P exec -T database-backup sh -c 'ls -d /backups/*/ 2>/dev/null | wc -l')
+# Only the databases' own folders; /backups/manual holds archives made by hand.
+ndb=$($P exec -T database-backup sh -c 'ls -d /backups/*_db/ 2>/dev/null | wc -l')
 echo "Tổng dung lượng sao lưu: $($P exec -T database-backup du -sh /backups | cut -f1)"
 $P logs database-backup 2>/dev/null | grep -q 'Đã backup' && [ "$ndb" -eq 9 ] && pass "cron tự sao lưu đủ 9 database" || fail "chưa thấy lần sao lưu tự động hoặc thiếu database ($ndb/9)"
 
@@ -116,7 +117,8 @@ if [ "$LIVE" = 1 ]; then
     $P exec -T database-backup python3 /opt/backup/backup.py dump-all --config /run/bizconnect-backup/config.json
     latest=$($P exec -T database-backup sh -c 'ls -t /backups/iam_db/*.dump | head -1')
     echo "Khôi phục thử: $latest -> bizconnect_restore_evidence"
-    $P exec -T postgres bash /run/demo-config/run sh -c 'dropdb -U "$POSTGRES_USER" --if-exists bizconnect_restore_evidence; createdb -U "$POSTGRES_USER" bizconnect_restore_evidence'
+    # template0: createdb refuses template1 once the image's collation library is newer than the one it was created with.
+    $P exec -T postgres bash /run/demo-config/run sh -c 'dropdb -U "$POSTGRES_USER" --if-exists bizconnect_restore_evidence; createdb -U "$POSTGRES_USER" -T template0 bizconnect_restore_evidence'
     $P exec -T database-backup python3 /opt/backup/backup.py restore --config /run/bizconnect-backup/config.json \
         --archive "$latest" --target-database bizconnect_restore_evidence --confirm-target bizconnect_restore_evidence --apply
     tables=$($P exec -T postgres bash /run/demo-config/run sh -c 'psql -U "$POSTGRES_USER" -d bizconnect_restore_evidence -Atc "select count(*) from pg_stat_user_tables"' | tr -d '[:space:]')
