@@ -7,8 +7,8 @@ public sealed class GetB2BCompanyPageQueryHandler(IB2BSnapshotStore store) : IRe
 {
     public async Task<IReadOnlyList<B2BCompanySnapshot>> Handle(GetB2BCompanyPageQuery r, CancellationToken ct)
     {
-        if (r.Size is < 1 or > 100 || r.After == Guid.Empty)
+        if (r.Size is < 1 or > 100 || r.After == Guid.Empty || r.TenantId == Guid.Empty)
             throw new BusinessException(400, "INVALID_PAGINATION");
-        return await store.ReadAsync(null, r.After, r.Size, B2BSnapshotRules.Project, ct);
+        return await store.ReadAsync(null, r.After, r.Size, B2BSnapshotRules.Project, ct, r.TenantId);
     }
 }

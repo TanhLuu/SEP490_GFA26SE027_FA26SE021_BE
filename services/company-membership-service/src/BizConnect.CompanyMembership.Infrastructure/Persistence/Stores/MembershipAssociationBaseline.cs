@@ -26,6 +26,7 @@ public static class MembershipAssociationBaseline
         foreach (var command in db.GetService<IMigrationsSqlGenerator>().Generate(Operations(db), model))
             await db.Database.ExecuteSqlRawAsync(command.CommandText, ct);
         await db.Database.ExecuteSqlRawAsync(RowSecurity(schema), ct);
+        await db.Database.ExecuteSqlRawAsync(CompanyTenants.Index.AttachSql(CompanyTenants.Tables), ct);
         var history = db.GetService<IHistoryRepository>();
         await db.Database.ExecuteSqlRawAsync(history.GetCreateIfNotExistsScript(), ct);
         foreach (var migration in db.Database.GetMigrations())

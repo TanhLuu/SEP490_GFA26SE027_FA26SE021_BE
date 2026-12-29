@@ -26,7 +26,9 @@ public sealed class CompanyAuthorityBehavior<TRequest, TResponse>(ICurrentActor 
                 type.GetProperty("OwnerCompanyId")?.GetValue(request) is Guid owner && owner != own)
                 throw new RequestFailure(403, "COMPANY_CONTEXT_MISMATCH");
         }
-        if (directory) await source.RefreshDirectoryAsync(ct);
+        // The answer names companies of the requested association only, so only those are read again.
+        if (directory) await source.RefreshDirectoryAsync(
+            type.GetProperty("TenantId")?.GetValue(request) is Guid tenant && tenant != Guid.Empty ? tenant : null, ct);
         if (mutation)
             foreach (var property in new[] { "FromCompanyId", "ToCompanyId", "TargetCompanyId" })
                 if (type.GetProperty(property)?.GetValue(request) is Guid company && company != actor.CompanyId)

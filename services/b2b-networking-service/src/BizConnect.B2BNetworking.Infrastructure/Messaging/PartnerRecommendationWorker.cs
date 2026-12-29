@@ -28,7 +28,7 @@ public sealed class PartnerRecommendationWorker(IServiceScopeFactory scopes, Rec
                 if (now >= nextDirectory)
                 {
                     nextDirectory = now.AddMinutes(options.DirectoryRefreshMinutes);
-                    await RunAsync<ICompanyAuthority>((authority, ct) => authority.RefreshDirectoryAsync(ct), "directory refresh", stoppingToken);
+                    await RunAsync<ICompanyAuthority>((authority, ct) => authority.RefreshDirectoryAsync(null, ct), "directory refresh", stoppingToken);
                 }
                 if (now >= nextSweep)
                 {

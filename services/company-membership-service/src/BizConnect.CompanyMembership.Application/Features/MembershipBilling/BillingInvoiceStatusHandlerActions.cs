@@ -153,7 +153,8 @@ public sealed class BillingInvoiceStatusHandlerActions(ICompanyDataStore store, 
     public async Task<int> BillingStatusActivateDeferredAsync(Guid companyId, CancellationToken ct){
         var members = (await store.ListAsync<Membership>(x => x.CompanyId == companyId, ct)).ToDictionary(x => x.MembershipId);
         var ids = members.Keys.ToArray();
-        var pending = await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == PackageSubscriptionStatus.PENDING && x.BillingInvoiceId != null, ct);
+        var pending = await store.ListAsync<MembershipPackageSubscription>(x => ids.Contains(x.MembershipId) && x.Status == PackageSubscriptionStatus.PENDING && x.BillingInvoiceId != null,
+            members.Values.Select(x => x.TenantId).ToArray(), ct);
         var activated = 0;
         foreach (var candidate in pending.OrderBy(x => x.CreatedAt).ThenBy(x => x.SubscriptionId))
         {

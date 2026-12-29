@@ -11,7 +11,7 @@ public sealed partial class InAppNotificationStore
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         // Account-wide serialisation plus stable schema/notification ordering for concurrent clears.
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({LockKey("inbox-delete", accountId)})", ct);
-        var counts = await AcrossAsync(async (platformOnly, token) =>
+        var counts = await AcrossAsync(accountId, async (platformOnly, token) =>
         {
             var candidates = from r in db.NotificationRecipients
                              join n in db.Notifications on r.NotificationId equals n.NotificationId

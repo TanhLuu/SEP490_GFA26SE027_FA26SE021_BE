@@ -12,7 +12,8 @@ using BizConnect.CompanyMembership.Infrastructure.External;
 namespace BizConnect.CompanyMembership.Infrastructure.Persistence.Stores;
 /// <summary>Data access for company-membership. With per-association schemas (Isolated storage) it also resolves which
 /// association a request touches when the route names none (company-wide business routes, service work):
-/// a lookup by key finds the owning schema and keeps it for the rest of the request, lists span every READY schema,
+/// a lookup by key finds the owning schema and keeps it for the rest of the request, lists span the schemas of the
+/// company they ask for (<see cref="CompanyTenants"/>) or, when they name none, every READY schema,
 /// and writes always run in the owner's schema. Once a request belongs to an association it stays there (other
 /// associations' rows are not visible to it), and new rows for a different association are refused.</summary>
 public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fanOut = null) : ICompanyDataStore, ICompanyQueryStore
@@ -48,7 +49,13 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
             return await operation();
     }
 
-    internal Task<IReadOnlyList<Guid>> TenantsAsync(CancellationToken ct) => (fanOut ?? throw new InvalidOperationException("Association storage is not configured.")).ReadyTenantsAsync(ct);
+    private TenantFanOut Associations => fanOut ?? throw new InvalidOperationException("Association storage is not configured.");
+    internal Task<IReadOnlyList<Guid>> TenantsAsync(CancellationToken ct) => Associations.ReadyTenantsAsync(ct);
+    /// <summary>The associations holding rows of any of these companies.</summary>
+    internal Task<IReadOnlyList<Guid>> TenantsAsync(IReadOnlyCollection<Guid> companies, CancellationToken ct) => Associations.ReadyTenantsAsync(CompanyTenants.Index, companies, ct);
+    /// <summary>The associations an unscoped read has to visit: those of the company it asks for, otherwise all.</summary>
+    private Task<IReadOnlyList<Guid>> TenantsAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct) =>
+        CompanyTenants.CompanyOf(predicate) is { } company ? TenantsAsync([company], ct) : TenantsAsync(ct);
     // PostgreSQL orders uuid by its canonical bytes, which is the ordinal order of the canonical text.
     internal static string Key(Guid value) => value.ToString("D");
     public async Task<long> CountAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
@@ -57,7 +64,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
         if (!Association<T>() || !Unscoped || _owner is not null)
             return await InOwner(() => db.Set<T>().LongCountAsync(predicate, ct));
         long total = 0;
-        foreach (var tenant in await TenantsAsync(ct))
+        foreach (var tenant in await TenantsAsync(predicate, ct))
             using (TenantData.ForTenant(tenant))
                 total += await db.Set<T>().LongCountAsync(predicate, ct);
         return total;
@@ -98,13 +105,17 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
         return await InOwner(() => db.Set<T>().SingleOrDefaultAsync(predicate, ct));
     }
 
-    public async Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
+    public Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
+        where T : class => ListAsync(predicate, () => TenantsAsync(predicate, ct), ct);
+    public Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, IReadOnlyCollection<Guid> tenants, CancellationToken ct)
+        where T : class => ListAsync(predicate, () => Task.FromResult<IReadOnlyList<Guid>>(tenants.Distinct().Order().ToArray()), ct);
+    private async Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, Func<Task<IReadOnlyList<Guid>>> tenants, CancellationToken ct)
         where T : class
     {
         if (!Association<T>() || !Unscoped || _owner is not null)
             return await InOwner(async () => (IReadOnlyList<T>)await db.Set<T>().AsNoTracking().Where(predicate).ToArrayAsync(ct));
         var rows = new List<T>();
-        foreach (var tenant in await TenantsAsync(ct))
+        foreach (var tenant in await tenants())
             using (TenantData.ForTenant(tenant))
                 rows.AddRange(await db.Set<T>().AsNoTracking().Where(predicate).ToArrayAsync(ct));
         return rows;
@@ -124,7 +135,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
         var key = order.Compile();
         var rows = new List<T>();
         var total = 0;
-        foreach (var tenant in await TenantsAsync(ct))
+        foreach (var tenant in await TenantsAsync(predicate, ct))
             using (TenantData.ForTenant(tenant))
             {
                 var query = db.Set<T>().AsNoTracking().Where(predicate);
@@ -209,7 +220,7 @@ public sealed class CompanyStore(CompanyMembershipDbContext db, TenantFanOut? fa
     {
         if (!Unscoped || _owner is not null)
             return true;
-        foreach (var tenant in await TenantsAsync(ct))
+        foreach (var tenant in await TenantsAsync(predicate, ct))
             using (TenantData.ForTenant(tenant))
                 if (await db.Set<T>().AnyAsync(predicate, ct))
                 {

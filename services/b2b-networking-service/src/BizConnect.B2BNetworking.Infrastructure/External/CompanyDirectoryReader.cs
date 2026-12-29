@@ -9,24 +9,35 @@ using Microsoft.Extensions.Logging;
 
 namespace BizConnect.B2BNetworking.Infrastructure.External;
 
-/// <summary>Shares only an in-flight service-authorized read, never actor state or a DbContext. No TTL.</summary>
+/// <summary>Shares only an in-flight service-authorized read of the same association, never actor state or a DbContext.
+/// No TTL.</summary>
 public sealed class CompanyDirectoryReader(IServiceScopeFactory scopes, IConfiguration config,
     IHostApplicationLifetime lifetime, ILogger<CompanyDirectoryReader> logger)
 {
     private readonly object gate = new();
-    private Task<IReadOnlyList<CompanySnapshot>>? running;
+    /// <summary>By association; <see cref="Guid.Empty"/> is the read of every company.</summary>
+    private readonly Dictionary<Guid, Task<IReadOnlyList<CompanySnapshot>>> running = [];
 
-    public Task<IReadOnlyList<CompanySnapshot>> ReadAsync(CancellationToken ct)
+    public Task<IReadOnlyList<CompanySnapshot>> ReadAsync(Guid? tenant, CancellationToken ct)
     {
+        var key = tenant ?? Guid.Empty;
         ct.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (running is null || running.IsCompleted) running = FetchAsync();
-            return running.WaitAsync(ct);
+            if (!running.TryGetValue(key, out var read) || read.IsCompleted) running[key] = read = ReleasedAsync(key);
+            return read.WaitAsync(ct);
         }
     }
 
-    private async Task<IReadOnlyList<CompanySnapshot>> FetchAsync()
+    private async Task<IReadOnlyList<CompanySnapshot>> ReleasedAsync(Guid key)
+    {
+        // Leaves the lock before reading, so that this entry is stored before it is removed.
+        await Task.Yield();
+        try { return await FetchAsync(key); }
+        finally { lock (gate) running.Remove(key); }
+    }
+
+    private async Task<IReadOnlyList<CompanySnapshot>> FetchAsync(Guid tenant)
     {
         var limit = config.GetValue("B2BAuthorities:DirectoryMaxPages", 10);
         if (limit is < 1 or > 100) throw new RequestFailure(503, "COMPANY_SYNC_LIMIT_INVALID");
@@ -54,7 +65,8 @@ public sealed class CompanyDirectoryReader(IServiceScopeFactory scopes, IConfigu
                     tokenAge.Restart();
                 }
                 var pageTimer = Stopwatch.StartNew();
-                var result = await client.GetCompanyPageAsync(new GetCompanyPageRequest { After = after?.ToString("D") ?? "", Size = 100 },
+                var result = await client.GetCompanyPageAsync(new GetCompanyPageRequest
+                    { After = after?.ToString("D") ?? "", Size = 100, TenantId = tenant == Guid.Empty ? "" : tenant.ToString("D") },
                     headers, deadline: http.Deadline, cancellationToken: timeout.Token);
                 var rpcMs = pageTimer.Elapsed.TotalMilliseconds;
                 bytes += result.CalculateSize();

@@ -47,6 +47,49 @@ public interface ITenantSchemaLookup
     string? ReadySchema(Guid tenantId);
     ValueTask<string?> ReadySchemaAsync(Guid tenantId, CancellationToken ct);
     Task<IReadOnlyList<Guid>> ReadyTenantsAsync(CancellationToken ct);
+    /// <summary>Only the READY associations that <paramref name="index"/> lists for any of <paramref name="keys"/>.</summary>
+    Task<IReadOnlyList<Guid>> ReadyTenantsAsync(TenantIndex index, IReadOnlyCollection<Guid> keys, CancellationToken ct);
+}
+
+/// <summary>A shared table naming the associations that hold rows of one company or one account, so that a read
+/// spanning associations visits those schemas instead of every schema. Triggers in each association schema fill it in
+/// the transaction that adds the rows, whoever writes them. An entry may outlive its rows: the visit then finds none.</summary>
+/// <param name="Name">The table in <c>public</c>.</param>
+/// <param name="KeyColumn">The indexed column; it has the same name in the association tables.</param>
+public sealed record TenantIndex(string Name, string KeyColumn)
+{
+    public string Table { get; } = TenantSchemaNames.Registry("public." + Name);
+
+    /// <summary>For the service's shared migrations.</summary>
+    public string CreateSql => $$"""
+        CREATE TABLE {{Table}} ({{KeyColumn}} uuid NOT NULL, tenant_id uuid NOT NULL, PRIMARY KEY ({{KeyColumn}}, tenant_id));
+        ALTER TABLE {{Table}} ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE {{Table}} FORCE ROW LEVEL SECURITY;
+        CREATE POLICY bizconnect_tenant_isolation ON {{Table}}
+            USING (coalesce(current_setting('app.tenant_scope',true),'') <> 'tenant' OR tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid)
+            WITH CHECK (coalesce(current_setting('app.tenant_scope',true),'') <> 'tenant' OR tenant_id = nullif(current_setting('app.tenant_id',true),'')::uuid);
+        CREATE FUNCTION {{Table}}_add() RETURNS trigger LANGUAGE plpgsql AS $index$ BEGIN
+            -- The schema is t_<tenant id>. Sorted, so that concurrent writers take the keys in one order.
+            INSERT INTO {{Table}} ({{KeyColumn}}, tenant_id)
+            SELECT DISTINCT {{KeyColumn}}, substr(TG_TABLE_SCHEMA, 3)::uuid FROM added ORDER BY 1 ON CONFLICT DO NOTHING;
+            RETURN NULL;
+        END $index$;
+        """;
+
+    public string DropSql => $"DROP FUNCTION {Table}_add(); DROP TABLE {Table};";
+
+    /// <summary>For an association's migrations, where the tables are on the search path: keeps the index current
+    /// from now on and adds the rows that already exist.</summary>
+    public string AttachSql(params string[] tables) => string.Concat(tables.Select(table => $"""
+        CREATE TRIGGER {Name}_add AFTER INSERT ON "{table}" REFERENCING NEW TABLE AS added
+            FOR EACH STATEMENT EXECUTE FUNCTION {Table}_add();
+        INSERT INTO {Table} ({KeyColumn}, tenant_id)
+            SELECT DISTINCT {KeyColumn}, substr(current_schema(), 3)::uuid FROM "{table}" ORDER BY 1 ON CONFLICT DO NOTHING;
+
+        """));
+
+    public string DetachSql(params string[] tables) =>
+        string.Concat(tables.Select(table => $"DROP TRIGGER {Name}_add ON \"{table}\";\n"));
 }
 
 public sealed record TenantSchemaState(Guid TenantId, string SchemaName, string Status, int AppliedMigrations,
@@ -87,6 +130,22 @@ public sealed class TenantSchemaRegistry(NpgsqlDataSource data, TimeProvider clo
     {
         await using var connection = await data.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"SELECT tenant_id FROM {_table} WHERE status = 'READY' ORDER BY tenant_id", connection);
+        return await TenantsAsync(command, ct);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ReadyTenantsAsync(TenantIndex index, IReadOnlyCollection<Guid> keys, CancellationToken ct)
+    {
+        if (keys.Count == 0) return [];
+        await using var connection = await data.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand($"""
+            SELECT tenant_id FROM {_table} WHERE status = 'READY'
+                AND tenant_id IN (SELECT tenant_id FROM {index.Table} WHERE {index.KeyColumn} = ANY($1)) ORDER BY tenant_id
+            """, connection) { Parameters = { new() { Value = keys.ToArray() } } };
+        return await TenantsAsync(command, ct);
+    }
+
+    private static async Task<IReadOnlyList<Guid>> TenantsAsync(NpgsqlCommand command, CancellationToken ct)
+    {
         var tenants = new List<Guid>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct)) tenants.Add(reader.GetGuid(0));
@@ -202,15 +261,21 @@ public sealed class TenantWorkScopes(ITenantSchemaLookup registry)
 }
 
 /// <summary>Reads that legitimately span associations (one company's memberships everywhere) and resources reached
-/// without an association in the route: once per READY association schema.</summary>
+/// without an association in the route: once per READY association schema, or only per association that a
+/// <see cref="TenantIndex"/> lists when the company or account is known.</summary>
 public sealed class TenantFanOut(ITenantSchemaLookup registry)
 {
     public Task<IReadOnlyList<Guid>> ReadyTenantsAsync(CancellationToken ct) => registry.ReadyTenantsAsync(ct);
+    public Task<IReadOnlyList<Guid>> ReadyTenantsAsync(TenantIndex index, IReadOnlyCollection<Guid> keys, CancellationToken ct) =>
+        registry.ReadyTenantsAsync(index, keys, ct);
 
-    public async Task<List<T>> CollectAsync<T>(Func<CancellationToken, Task<IEnumerable<T>>> query, CancellationToken ct)
+    public async Task<List<T>> CollectAsync<T>(Func<CancellationToken, Task<IEnumerable<T>>> query, CancellationToken ct) =>
+        await CollectAsync(await registry.ReadyTenantsAsync(ct), query, ct);
+
+    public async Task<List<T>> CollectAsync<T>(IReadOnlyList<Guid> tenants, Func<CancellationToken, Task<IEnumerable<T>>> query, CancellationToken ct)
     {
         var results = new List<T>();
-        foreach (var tenant in await registry.ReadyTenantsAsync(ct))
+        foreach (var tenant in tenants)
             using (TenantData.ForTenant(tenant)) results.AddRange(await query(ct));
         return results;
     }

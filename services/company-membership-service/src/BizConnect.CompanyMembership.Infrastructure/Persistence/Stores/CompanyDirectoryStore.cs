@@ -61,7 +61,7 @@ public sealed class CompanyDirectoryStore(CompanyMembershipDbContext db, Company
         }
 
         if (scope.Unscoped)
-            foreach (var tenant in await scope.TenantsAsync(ct))
+            foreach (var tenant in await scope.TenantsAsync(ids, ct))
                 using (TenantData.ForTenant(tenant))
                     await CountActiveAsync();
         else
