@@ -51,7 +51,8 @@ public sealed class GrpcCompanyB2BDirectoryService(IMediator mediator) : Company
     {
         Guid? after = string.IsNullOrWhiteSpace(request.After) ? null : Guid.Parse(request.After);
         int size = request.HasSize ? request.Size : 100;
-        var snapshots = await mediator.Send(new GetB2BCompanyPageQuery(after, size), context.CancellationToken);
+        Guid? tenant = string.IsNullOrWhiteSpace(request.TenantId) ? null : Guid.Parse(request.TenantId);
+        var snapshots = await mediator.Send(new GetB2BCompanyPageQuery(after, size, tenant), context.CancellationToken);
         var response = new B2BCompanyPageResponse();
         foreach (var s in snapshots)
         {

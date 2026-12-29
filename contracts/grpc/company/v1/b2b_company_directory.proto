@@ -16,6 +16,8 @@ message GetCompanySnapshotRequest {
 message GetCompanyPageRequest {
   string after = 1;
   optional int32 size = 2;
+  // Only companies with a membership (any status) in this association; empty for every company.
+  string tenant_id = 3;
 }
 
 message B2BIndustryItem {

@@ -51,9 +51,9 @@ public sealed class CompanyAuthority(PrivateAuthorityClient http, B2BNetworkingD
         return snapshot.Status == "ACTIVE" && await db.Companies.AsNoTracking().AnyAsync(x => x.CompanyId == company && x.Status == "ACTIVE", ct);
     }
 
-    public async Task RefreshDirectoryAsync(CancellationToken ct)
+    public async Task RefreshDirectoryAsync(Guid? tenant, CancellationToken ct)
     {
-        var snapshots = await directory.ReadAsync(ct);
+        var snapshots = await directory.ReadAsync(tenant, ct);
         foreach (var page in snapshots.Chunk(100)) await ApplyPageAsync(page, ct);
     }
 

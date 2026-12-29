@@ -65,7 +65,7 @@ public sealed class TestBoundaries : ICompanyAuthority, IB2BPackageAccess, IMemb
     public int AiCalls { get; private set; }
     public int Releases { get; private set; }
     public Task<bool> RefreshAsync(Guid company, CancellationToken ct) => Task.FromResult(true);
-    public Task RefreshDirectoryAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task RefreshDirectoryAsync(Guid? tenant, CancellationToken ct) => Task.CompletedTask;
     public Task RequireAsync(object request, CancellationToken ct) => Task.CompletedTask;
     public Task RequireCompanyAsync(Guid company, CancellationToken ct) => Task.CompletedTask;
     public Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct) => Task.CompletedTask;

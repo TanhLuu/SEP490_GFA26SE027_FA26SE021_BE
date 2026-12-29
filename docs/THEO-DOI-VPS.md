@@ -413,7 +413,7 @@ Một bản sao lưu chưa từng được khôi phục thử thì chưa chắc 
 
 ```bash
 # 1. Tạo database tạm (trống)
-docker compose exec postgres bash /run/demo-config/run sh -c 'createdb -U "$POSTGRES_USER" bizconnect_restore_check'
+docker compose exec postgres bash /run/demo-config/run sh -c 'createdb -U "$POSTGRES_USER" -T template0 bizconnect_restore_check'
 
 # 2. Chọn bản sao lưu iam_db mới nhất
 latest=$(docker compose exec -T database-backup sh -c 'ls -t /backups/iam_db/*.dump | head -1'); echo "$latest"
