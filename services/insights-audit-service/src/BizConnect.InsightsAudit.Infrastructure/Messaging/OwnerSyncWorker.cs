@@ -1,4 +1,3 @@
-using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Infrastructure.External;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,17 +14,15 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
     {
         if (!config.GetValue<bool>("OwnerSync:Schedule:Enabled")) return;
         var seconds = config.GetValue("OwnerSync:Schedule:IntervalSeconds", 900);
-        var days = config.GetValue("OwnerSync:Schedule:LookbackDays", 2);
         var pages = config.GetValue("OwnerSync:Schedule:MaxPages", 100);
         var rawTenants = config.GetSection("OwnerSync:Schedule:TenantIds").Get<string[]>() ?? [];
-        if (seconds < 60 || days is < 1 or > 31 || pages is < 1 or > 10000 ||
+        if (seconds < 60 || pages is < 1 or > 10000 ||
             rawTenants.Any(x => !Guid.TryParse(x, out var id) || id == Guid.Empty))
             throw new InvalidOperationException("Invalid Insights synchronization schedule.");
         var tenants = rawTenants.Select(Guid.Parse).ToHashSet();
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
         do
         {
-            var today = BizConnect.Time.VietnamTime.DayStart(clock.GetUtcNow());
             // Platform's authenticated global lifecycle evidence includes newly provisioned tenants.
             // Replayed evidence must discover them too; schedule configuration may contain old seed IDs.
             try
@@ -51,34 +48,25 @@ public sealed class OwnerSyncWorker(IServiceScopeFactory scopes, IConfiguration 
             }
             foreach (var producer in OwnerProjectionSync.Channels.Keys)
             {
-                // Platform evidence was synchronized by tenant discovery above; Platform publishes no snapshots.
+                // Platform evidence was synchronized by tenant discovery above.
                 if (producer == "platform-tenant-service") continue;
                 Guid?[] targets = producer == "iam-service"
                     ? [null, .. tenants.Select(x => (Guid?)x)]
                     : tenants.Select(x => (Guid?)x).ToArray();
                 foreach (var tenant in targets)
                 {
-                    // Reconcile the two projections independently: an unavailable snapshot endpoint
-                    // cannot prevent audit ingestion, and an audit rejection cannot suppress metrics.
-                    foreach (var projection in new[] { "evidence", "snapshots" })
+                    try
                     {
-                        if (projection == "snapshots" && (tenant is null || !ReportingCatalog.SnapshotProducers.Contains(producer))) continue;
-                        try
-                        {
-                            using var scope = scopes.CreateScope();
-                            var sync = scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>();
-                            var count = projection == "evidence"
-                                ? await sync.SyncEvidenceAsync(producer, tenant, pages, ct)
-                                : await sync.SyncSnapshotsAsync(producer, tenant!.Value, today.AddDays(1 - days), today.AddDays(1), ct);
-                            log.LogInformation("Insights sync {Producer} {Tenant}: {Count} {Projection}", producer, tenant, count, projection);
-                        }
-                        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-                        catch
-                        {
-                            // Never log request payloads, JWTs, credentials or dependency exception bodies.
-                            log.LogWarning("Insights {Projection} sync failed for {Producer} {Tenant}; retry on next cycle",
-                                projection, producer, tenant);
-                        }
+                        using var scope = scopes.CreateScope();
+                        var sync = scope.ServiceProvider.GetRequiredService<OwnerProjectionSync>();
+                        var count = await sync.SyncEvidenceAsync(producer, tenant, pages, ct);
+                        log.LogInformation("Insights sync {Producer} {Tenant}: {Count} evidence", producer, tenant, count);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+                    catch
+                    {
+                        // Never log request payloads, JWTs, credentials or dependency exception bodies.
+                        log.LogWarning("Insights evidence sync failed for {Producer} {Tenant}; retry on next cycle", producer, tenant);
                     }
                 }
             }

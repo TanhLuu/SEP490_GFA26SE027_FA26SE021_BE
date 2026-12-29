@@ -100,14 +100,11 @@ public static class DependencyInjection
         services.AddSingleton(Messaging.RabbitMqOptions.Read(configuration));
         services.AddSingleton<Messaging.RabbitMqConnection>();
         services.AddSingleton<BizConnect.BillingPayment.Application.IntegrationEvents.IEventTransport, Messaging.RabbitMqEventTransport>();
-        services.AddSingleton<Messaging.RabbitMqInboxAdapter>();
         services.AddOwnedDatabase<BillingPaymentDbContext>(options => new BillingPaymentDbContext(options));
-        services.AddHostedService<Messaging.RabbitMqInboxWorker>();
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Payments.IPaymentSynchronizationQueue, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.PaymentSynchronizationStore>();
         services.AddHostedService<BizConnect.BillingPayment.Infrastructure.Messaging.PaymentSynchronizationWorker>();
         services.AddHostedService<BizConnect.BillingPayment.Infrastructure.Messaging.AutomaticReceiptWorker>();
         services.AddScoped<BizConnect.BillingPayment.Application.IntegrationEvents.IOutboxStore, Messaging.OutboxStore>();
-        services.AddScoped<BizConnect.BillingPayment.Application.IntegrationEvents.IInboxProcessor, Messaging.InboxProcessor>();
         services.AddHealthChecks().AddCheck<Messaging.DeliveryReadiness>("billing-readiness", tags: new[] { "readiness" });
         services.AddSingleton<Microsoft.Extensions.Hosting.IHostedService>(provider => new Messaging.BillingDeliveryWorker(provider.GetRequiredService<IServiceScopeFactory>(), configuration, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Messaging.BillingDeliveryWorker>>()));
         services.AddScoped<BizConnect.BillingPayment.Application.Features.Insights.IInsightsStore, BizConnect.BillingPayment.Infrastructure.Persistence.Stores.InsightsStore>();

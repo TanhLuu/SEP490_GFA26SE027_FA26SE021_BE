@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Claims;
 using BizConnect.Contracts.Insights.V1;
 using Grpc.Core;
@@ -42,8 +41,6 @@ public static class InsightEvidenceRequests
     private const string ForbiddenScopeCode = "FORBIDDEN_SCOPE";
     private const string InvalidRequestCode = "INVALID_REQUEST";
     private const string InvalidChannelOrSizeCode = "INVALID_CHANNEL_OR_SIZE";
-    private const string InvalidPeriodCode = "INVALID_PERIOD";
-    private const string InvalidPeriodAlignmentCode = "INVALID_PERIOD_ALIGNMENT";
 
     /// <summary>True when the signed <see cref="ScopeClaim"/> equals the canonical "D" form of <paramref name="tenantId"/>,
     /// or "PLATFORM" when no tenant is requested.</summary>
@@ -80,19 +77,6 @@ public static class InsightEvidenceRequests
         _ => throw new ArgumentOutOfRangeException(nameof(parsing), parsing, null)
     };
 
-    /// <summary>Daily snapshots are scoped to one association only; a PLATFORM token or empty tenant is forbidden.</summary>
-    public static void RequireSnapshotScope(ClaimsPrincipal user, Guid? tenantId)
-    {
-        if (!MatchesScope(user, tenantId) || tenantId is null || tenantId == Guid.Empty)
-            throw ForbiddenScope();
-    }
-
-    public static void RequireSnapshotScope(ServerCallContext context, Guid? tenantId)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        RequireSnapshotScope(context.GetHttpContext().User, tenantId);
-    }
-
     /// <summary>Checks the signed scope binding for an evidence page according to the service's rule, in the same order as
     /// the original copies (claim match first, then the tenant requirement, then the platform/channel exception).</summary>
     public static void RequireEvidenceScope(ClaimsPrincipal user, Guid? tenantId, string channel, InsightEvidenceScopeRule rule)
@@ -128,26 +112,6 @@ public static class InsightEvidenceRequests
     public static bool IsAllowedChannel(string? channel, IReadOnlyCollection<string> allowedChannels)
         => channel is not null && allowedChannels.Contains(channel, StringComparer.Ordinal);
 
-    /// <summary>Parses one daily snapshot window: both instants round-trip, UTC, start is a Vietnam business-day start,
-    /// end is exactly one day later and start is not in the future.</summary>
-    public static (DateTimeOffset Start, DateTimeOffset End) ValidateDailySnapshotPeriod(string startText, string endText, DateTimeOffset? now = null)
-    {
-        if (!DateTimeOffset.TryParse(startText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start) ||
-            !DateTimeOffset.TryParse(endText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var end))
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, InvalidPeriodCode));
-        }
-
-        if (start.Offset != TimeSpan.Zero || end.Offset != TimeSpan.Zero ||
-            !BizConnect.Time.VietnamTime.IsDayStart(start) || end - start != TimeSpan.FromDays(1) ||
-            start > (now ?? DateTimeOffset.UtcNow))
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, InvalidPeriodAlignmentCode));
-        }
-
-        return (start, end);
-    }
-
     /// <summary>HTTP engagement-signals window: non-empty association/company, UTC, positive span up to 366 days,
     /// ending no later than one minute from now.</summary>
     public static bool IsValidSignalWindow(Guid tenantId, Guid companyId, DateTimeOffset start, DateTimeOffset end, DateTimeOffset? now = null)
@@ -159,24 +123,9 @@ public static class InsightEvidenceRequests
 }
 
 /// <summary>Maps owner-service items to their proto messages. The wire values are unchanged: ids in "D" format, instants
-/// in "O" format, decimals in the invariant culture, absent values as empty strings.</summary>
+/// in "O" format, absent values as empty strings.</summary>
 public static class InsightProto
 {
-    public static OwnerMetricItem ToMetricItem(string producer, string code, Guid? tenantId, string dimensionType, Guid? dimensionId,
-        string? dimensionLabel, decimal value, DateTimeOffset periodStart, DateTimeOffset periodEnd, DateTimeOffset capturedAt) => new()
-    {
-        Producer = producer,
-        Code = code,
-        TenantId = tenantId?.ToString("D") ?? string.Empty,
-        DimensionType = dimensionType,
-        DimensionId = dimensionId?.ToString("D") ?? string.Empty,
-        DimensionLabel = dimensionLabel ?? string.Empty,
-        Value = value.ToString(CultureInfo.InvariantCulture),
-        PeriodStart = periodStart.ToString("O"),
-        PeriodEnd = periodEnd.ToString("O"),
-        CapturedAt = capturedAt.ToString("O")
-    };
-
     public static OwnerEvidenceItem ToEvidenceItem(Guid eventId, string producer, string eventType, int payloadVersion, Guid? tenantId,
         string category, string action, string resourceType, Guid? resourceId, string result, Guid? actorId, Guid? correlationId,
         DateTimeOffset occurredAt, string? ipAddress = null) => new()

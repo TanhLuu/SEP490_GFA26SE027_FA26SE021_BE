@@ -15,7 +15,7 @@ public sealed class DeliveryReadiness(IServiceScopeFactory scopes, IEventTranspo
             var db = scope.ServiceProvider.GetRequiredService<BillingPaymentDbContext>();
             if (!await db.Database.CanConnectAsync(ct))
                 return HealthCheckResult.Unhealthy("DATABASE_NOT_READY");
-            if ((RabbitMqOptions.Read(config).Enabled || RabbitMqOptions.Read(config).InboxEnabled || bool.TryParse(config["Workers:Outbox:Enabled"], out var enabled) && enabled) && !await transport.ReadyAsync(ct))
+            if ((RabbitMqOptions.Read(config).Enabled || bool.TryParse(config["Workers:Outbox:Enabled"], out var enabled) && enabled) && !await transport.ReadyAsync(ct))
                 return HealthCheckResult.Unhealthy("BROKER_NOT_READY");
             return HealthCheckResult.Healthy("DATABASE_READY; BROKER_DISABLED_OR_VERIFIED");
         }

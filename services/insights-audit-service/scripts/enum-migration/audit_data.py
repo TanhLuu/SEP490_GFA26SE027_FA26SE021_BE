@@ -9,7 +9,6 @@ TARGETS={
   'AuditExportJob':{'status':'QUEUED PROCESSING READY FAILED EXPIRED'},
   'ReportExportJob':{'status':'QUEUED PROCESSING READY FAILED EXPIRED'},
   'AuditEvent':{'category':'SECURITY BUSINESS ADMIN PAYMENT PRIVILEGED_ACCESS','actor_type':'ACCOUNT SYSTEM PROVIDER'},
-  'MetricSnapshot':{'dimension_type':'NONE PACKAGE INDUSTRY EVENT_TYPE OTHER'},
   'InboxMessage':{'status':'PENDING PROCESSED FAILED'}}),
  'community-event-service':('community_event_db',{
   'articles':{'status':'DRAFT PUBLISHED ARCHIVED','visibility':'PUBLIC MEMBERS_ONLY'},

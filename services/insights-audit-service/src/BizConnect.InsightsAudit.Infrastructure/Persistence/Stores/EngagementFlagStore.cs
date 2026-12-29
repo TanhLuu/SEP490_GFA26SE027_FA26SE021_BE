@@ -64,9 +64,12 @@ public sealed class EngagementFlagStore(InsightsAuditDbContext db) : IEngagement
     public Task MarkAlertedAsync(IReadOnlyList<Guid> flagIds, DateTimeOffset at, CancellationToken ct) =>
         db.MemberEngagementFlags.Where(x => flagIds.Contains(x.FlagId)).ExecuteUpdateAsync(s => s.SetProperty(x => x.AlertedAt, at), ct);
 
-    /// <summary>Associations Insights already holds member data for; the worker evaluates each of them.</summary>
+    /// <summary>
+    /// Every association in the audit log: the platform's lifecycle events reach it as soon as an association is created and
+    /// audit records are never deleted. The worker evaluates each of them.
+    /// </summary>
     public async Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) =>
-        await db.MetricSnapshots.AsNoTracking().Select(x => x.TenantId).Distinct().ToArrayAsync(ct);
+        await db.AuditEvents.AsNoTracking().Where(x => x.TenantId != null).Select(x => x.TenantId!.Value).Distinct().ToArrayAsync(ct);
 }
 
 public static class EngagementFlagQueries
