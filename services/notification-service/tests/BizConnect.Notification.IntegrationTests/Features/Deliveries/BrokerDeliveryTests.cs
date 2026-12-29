@@ -129,7 +129,7 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>(); db.ChangeTracker.Clear();
         Assert.All(await db.OutboxMessages.ToListAsync(), x => { Assert.Equal(OutboxStatus.PUBLISHED, x.Status); Assert.Null(x.LastError); });
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF02")]
     public async Task LegacyPushJobWithoutTenant_UsesPublicRecipient()
     {
         await SeedDeviceAsync(factory.External.Account);
@@ -162,7 +162,7 @@ public sealed class BrokerDeliveryTests : IAsyncLifetime
         using var scope = factory.Services.CreateScope(); Assert.Single(await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().OutboxMessages.ToListAsync());
         Assert.Single(factory.External.Realtime, x => x.AccountId == factory.External.Account);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF02")]
     public async Task ConsumedMembershipEmail_UsesEmailChannelAndDoesNotResendOnReplay()
     {
         var tenant = await TenantAsync(); var eventId = Guid.NewGuid();

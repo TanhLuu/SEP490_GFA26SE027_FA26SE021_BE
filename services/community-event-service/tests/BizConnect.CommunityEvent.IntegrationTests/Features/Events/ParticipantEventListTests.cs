@@ -21,7 +21,7 @@ namespace BizConnect.CommunityEvent.IntegrationTests.Features.Events;
 
 public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task ParticipantViewsShowWhatIsAheadSoonestFirstAndThePastNewestFirst()
     {
         var tenant = await TenantAsync();
@@ -115,7 +115,7 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         }, rows);
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task OnlineDraftPersistsWithoutLinkAndDatabaseRejectsMixedLocations()
     {
         var tenant = await TenantAsync();
@@ -135,7 +135,7 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         var error = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal("ck_events_format", Assert.IsType<Npgsql.PostgresException>(error.InnerException).ConstraintName);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task ParticipantSeesFormatButOnlyConfirmedRegistrationGetsCurrentMeetingLink()
     {
         var tenant = await TenantAsync();

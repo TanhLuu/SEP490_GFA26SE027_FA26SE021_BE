@@ -15,6 +15,7 @@ using Xunit;
 namespace BizConnect.B2BNetworking.IntegrationTests.Features.Networking;
 
 [Collection(TestCollection.Name)]
+[Trait("Flow", "MF03")]
 public sealed class NetworkingFlowsTests : IAsyncLifetime
 {
     private readonly PostgreSqlFixture fixture;

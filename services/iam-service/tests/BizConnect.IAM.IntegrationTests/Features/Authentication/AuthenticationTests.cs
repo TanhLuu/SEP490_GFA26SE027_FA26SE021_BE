@@ -16,7 +16,7 @@ using Xunit;
 namespace BizConnect.IAM.IntegrationTests.Features.Authentication;
 public sealed class AuthenticationTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task FiveWrongPasswords_PersistLockout_AndUnlockAfterFifteenMinutes()
     {
         var account = await SeedAccountAsync();
@@ -36,7 +36,7 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         using var allowed = await LoginAsync(account);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task UnverifiedEmail_IsRejectedWithoutSession()
     {
         var account = await SeedAccountAsync(false);
@@ -45,7 +45,7 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         using var scope = Factory.Services.CreateScope();
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<IAMDbContext>().Sessions.ToListAsync());
     }
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task AdministrationAccount_IsRefusedOnBusinessMobileBeforeMfa()
     {
         var account = await SeedAccountAsync();
@@ -55,7 +55,7 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         using var scope = Factory.Services.CreateScope();
         Assert.Empty(await scope.ServiceProvider.GetRequiredService<IAMDbContext>().Sessions.ToListAsync());
     }
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task CustomStaff_ReceivesEnrollmentChallengeWithoutRefreshToken()
     {
         var account = await SeedAccountAsync();
@@ -69,7 +69,7 @@ public sealed class AuthenticationTests(PostgreSqlFixture fixture) : Integration
         Assert.Single(await db.Sessions.ToListAsync());
         Assert.Empty(await db.RefreshTokens.ToListAsync());
     }
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task ReusedRefreshToken_RevokesSessionAndDescendants()
     {
         var account = await SeedAccountAsync();

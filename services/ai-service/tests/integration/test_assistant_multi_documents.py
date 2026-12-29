@@ -8,7 +8,7 @@ from sqlalchemy import select,func,update
 from app.db.tenancy import tenant_scope
 from app.models import AiContextDocument,AiExecution
 
-pytestmark=pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 async def ask(host,tenant,allowed,selected,question):

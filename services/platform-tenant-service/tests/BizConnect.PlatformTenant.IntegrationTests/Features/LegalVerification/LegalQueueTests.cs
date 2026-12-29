@@ -11,6 +11,7 @@ using Xunit;
 
 namespace BizConnect.PlatformTenant.IntegrationTests.Features.LegalVerification;
 
+[Trait("Flow", "MF01")]
 public sealed class LegalQueueTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]

@@ -27,6 +27,7 @@ public sealed class TestIamHandler : HttpMessageHandler
 {
     public Guid Account { get; set; } = Guid.NewGuid();
     public Guid Tenant { get; set; } = Guid.NewGuid();
+    public bool SuperAdmin { get; set; }
     public HashSet<string> Permissions { get; } = ["INSIGHTS_REPORT_READ", "INSIGHTS_EXPORT"];
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
@@ -40,6 +41,7 @@ public sealed class TestIamHandler : HttpMessageHandler
             var scope = new EffectivePermissionsResponse { ScopeType = input.ScopeType, ScopeId = input.ScopeId, MfaVerified = true };
             if (input.ScopeType == "TENANT" && input.ScopeId == Tenant.ToString("D"))
             { scope.Roles.Add(new RoleItem { Code = "STAFF", Type = "CUSTOM" }); scope.Permissions.AddRange(Permissions); }
+            if (input.ScopeType == "PLATFORM" && SuperAdmin) scope.Roles.Add(new RoleItem { Code = "SUPER_ADMIN", Type = "SYSTEM" });
             reply = scope;
         }
         else throw new InvalidOperationException("Unexpected IAM RPC.");

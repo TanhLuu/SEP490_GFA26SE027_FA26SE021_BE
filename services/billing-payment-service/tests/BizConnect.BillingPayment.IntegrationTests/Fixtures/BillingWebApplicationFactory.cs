@@ -1,5 +1,6 @@
 using BizConnect.BillingPayment.Application.Common;
 using BizConnect.BillingPayment.Application.Features.Payments;
+using BizConnect.BillingPayment.Application.Features.PayoutAccounts;
 using BizConnect.BillingPayment.Infrastructure.External;
 using BizConnect.BillingPayment.Infrastructure.Persistence;
 using BizConnect.Caching;
@@ -20,6 +21,7 @@ public sealed class BillingWebApplicationFactory(PostgreSqlFixture fixture) : We
     public TestPayOsSecretResolver SecretResolver { get; } = new();
     public TestPayOsHandler PayOsHandler { get; } = new();
     public CommitFailureInterceptor CommitFailure { get; } = new();
+    public TestReceivingAccountServices ReceivingAccounts { get; } = new();
     public string ApplicationConnectionString => fixture.ApplicationConnectionString;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -62,6 +64,13 @@ public sealed class BillingWebApplicationFactory(PostgreSqlFixture fixture) : We
 
             services.RemoveAll<IPayOsClient>();
             services.AddSingleton<IPayOsClient>(_ => new PayOsClient(new HttpClient(PayOsHandler), SecretResolver));
+
+            services.RemoveAll<IPayOsAccountProbe>();
+            services.RemoveAll<IWebhookRegistrar>();
+            services.RemoveAll<IStepUpVerifier>();
+            services.AddSingleton<IPayOsAccountProbe>(ReceivingAccounts);
+            services.AddSingleton<IWebhookRegistrar>(ReceivingAccounts);
+            services.AddSingleton<IStepUpVerifier>(ReceivingAccounts);
 
             services.RemoveAll<IPaymentActivityGuard>();
             services.RemoveAll<ITenantActivityGuard>();

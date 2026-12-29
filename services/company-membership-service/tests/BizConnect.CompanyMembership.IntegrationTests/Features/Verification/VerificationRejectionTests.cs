@@ -12,6 +12,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.Verification;
 
+[Trait("Flow", "MF02")]
 public sealed class VerificationRejectionTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]

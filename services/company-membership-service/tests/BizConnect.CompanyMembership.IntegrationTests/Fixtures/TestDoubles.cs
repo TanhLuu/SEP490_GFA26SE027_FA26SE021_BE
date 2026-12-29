@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Documents;
 using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
 
@@ -85,13 +88,14 @@ public sealed class TestPlatformMembershipQuota : IPlatformMembershipQuota
 
 public sealed class TestBillingMembershipFeeClient : IBillingMembershipFeeClient
 {
+    private readonly ConcurrentDictionary<Guid, BillingInvoiceReference> invoices = new();
     private int createCalls;
     public int CreateCalls => Volatile.Read(ref createCalls);
 
     public Task<BillingInvoiceReference> CreateAsync(MembershipFeeInvoiceRequestV1 request, CancellationToken ct)
     {
         Interlocked.Increment(ref createCalls);
-        return Task.FromResult(new BillingInvoiceReference(
+        var invoice = new BillingInvoiceReference(
             Guid.NewGuid(),
             request.TenantId,
             "MEMBERSHIP_FEE",
@@ -101,14 +105,50 @@ public sealed class TestBillingMembershipFeeClient : IBillingMembershipFeeClient
             "TENANT",
             request.TenantId,
             request.DueAt,
-            "ISSUED"));
+            "ISSUED");
+        invoices[request.MembershipFeeObligationId] = invoice;
+        return Task.FromResult(invoice);
     }
 
     public Task<BillingInvoiceReference?> FindBySourceAsync(Guid tenantId, Guid obligationId, CancellationToken ct) =>
-        Task.FromResult<BillingInvoiceReference?>(null);
+        Task.FromResult(invoices.GetValueOrDefault(obligationId));
+
+    /// <summary>Billing received the money: the invoice of this purchase is paid.</summary>
+    public BillingInvoiceReference Pay(Guid obligationId) => invoices[obligationId] = invoices[obligationId] with { Status = "PAID" };
 
     public Task<bool> CanReceiveAsync(Guid tenantId, CancellationToken ct) => Task.FromResult(true);
 
     public Task CancelAsync(Guid tenantId, Guid obligationId, Guid companyId, string reason, CancellationToken ct) =>
         Task.CompletedTask;
+}
+
+/// <summary>Keeps uploaded files in memory; the production adapter needs a configured folder.</summary>
+public sealed class TestDocumentStorage : IDocumentStorage
+{
+    private readonly ConcurrentDictionary<string, (byte[] Bytes, string ContentType)> files = new(StringComparer.Ordinal);
+
+    public async Task<StoredDocument> PutAsync(string kind, Guid id, Stream content, string contentType, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        var key = $"{kind}-{id:N}-{Guid.NewGuid():N}.bin";
+        files[key] = (buffer.ToArray(), contentType);
+        return new(key, contentType, Convert.ToHexString(SHA256.HashData(buffer.ToArray())).ToLowerInvariant());
+    }
+
+    public Task<DocumentDownload> ReadAsync(string kind, Guid id, string key, string checksum, string fileName, CancellationToken ct) =>
+        Task.FromResult(new DocumentDownload(files[key].Bytes, files[key].ContentType, fileName));
+
+    public Task DeleteAsync(string kind, Guid id, string key, CancellationToken ct)
+    {
+        files.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Stands in for IAM: every company has one owner to reach.</summary>
+public sealed class TestCompanyOwners : ICompanyOwnerLookup
+{
+    public Task<IReadOnlyList<CompanyOwnerRecipient>> LookupAsync(Guid tenantId, IReadOnlyList<Guid> companyIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CompanyOwnerRecipient>>(companyIds.Select(id => new CompanyOwnerRecipient(id, Guid.NewGuid(), "owner@integration.test", "Chủ doanh nghiệp")).ToArray());
 }

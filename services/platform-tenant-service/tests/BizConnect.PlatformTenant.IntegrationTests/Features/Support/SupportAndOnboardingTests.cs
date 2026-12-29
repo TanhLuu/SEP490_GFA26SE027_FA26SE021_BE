@@ -89,7 +89,7 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
             new SupportReplyInput(Guid.NewGuid(), request.Version, "Unauthorized"));
         await AssertErrorAsync(response, HttpStatusCode.Forbidden);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task DuplicateSubdomain_IsRejectedWithoutChange()
     {
         await SeedTenantAsync(subdomain: "existing"); var tenant = await SeedTenantAsync(); Authenticate(superAdmin: true);
@@ -98,14 +98,14 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         using var scope = Factory.Services.CreateScope();
         Assert.Null((await scope.ServiceProvider.GetRequiredService<PlatformTenantDbContext>().Tenants.SingleAsync(x => x.TenantId == tenant.TenantId)).Subdomain);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task ReservedSubdomain_IsRejected()
     {
         var tenant = await SeedTenantAsync(); Authenticate(superAdmin: true);
         using var response = await Client.PutAsJsonAsync($"/api/admin/tenants/{tenant.TenantId}/site", new SetTenantSubdomainRequest("admin", tenant.Version));
         await AssertErrorAsync(response, HttpStatusCode.BadRequest);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task InitialPlanWithoutApprovedLegalDossier_IsRejected()
     {
         var tenant = await SeedTenantAsync(TenantStatus.PENDING); Authenticate();
@@ -119,7 +119,7 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         await AssertErrorAsync(response, HttpStatusCode.Conflict, "LEGAL_VERIFICATION_REQUIRED");
         Assert.Empty(await db.TenantSubscriptions.ToListAsync());
     }
-    [Theory]
+    [Theory, Trait("Flow", "MF01")]
     [InlineData("storage/ensure")]
     [InlineData("complete-provisioning")]
     public async Task UnpaidTenant_CannotProvisionStorageOrActivate(string action)
@@ -141,7 +141,7 @@ public sealed class SupportAndOnboardingTests(PostgreSqlFixture fixture) : Integ
         Assert.Empty(await db.TenantSubscriptions.ToListAsync());
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task VerifiedPayment_ProvisionsStorageBeforeActivatingTenant()
     {
         var tenant = await SeedTenantAsync(TenantStatus.PENDING); var now = DateTimeOffset.UtcNow; var invoiceId = Guid.NewGuid();

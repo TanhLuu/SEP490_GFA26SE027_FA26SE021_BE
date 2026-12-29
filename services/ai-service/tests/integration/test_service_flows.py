@@ -12,6 +12,7 @@ from app.models import AiContextDocument, AiContextEmbedding, AiExecution
 pytestmark = pytest.mark.integration
 
 
+@pytest.mark.mf05
 async def test_expired_legacy_chat_lease_refreshes_on_same_plan(ai_host):
     from app.features.entitlement.schemas import EntitlementSnapshot
     from app.features.entitlement.service import EntitlementProjection, require_entitlement
@@ -35,6 +36,7 @@ async def test_expired_legacy_chat_lease_refreshes_on_same_plan(ai_host):
             assert current.ai_usage_limits is None and current.source_revision == 2
 
 
+@pytest.mark.mf05
 async def test_assistant_reads_selected_documents_and_returns_source_citations(ai_host):
     tenant = await ai_host.tenant(); other_tenant = await ai_host.tenant()
     selected = await ai_host.document(tenant)
@@ -57,6 +59,7 @@ async def test_assistant_reads_selected_documents_and_returns_source_citations(a
             assert await session.scalar(select(func.count()).select_from(AiContextEmbedding)) >= 2
 
 
+@pytest.mark.mf05
 async def test_signed_tenant_cannot_be_replaced_by_the_request_body(ai_host):
     a = await ai_host.tenant(); b = await ai_host.tenant(); document = await ai_host.document(b)
     ai_host.models.calls.clear()
@@ -65,6 +68,7 @@ async def test_signed_tenant_cannot_be_replaced_by_the_request_body(ai_host):
     assert not ai_host.models.calls
 
 
+@pytest.mark.mf06
 async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_provider_call(ai_host):
     # Current product allowance counts engagement analyses, not chat questions.
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS", analyses=1)
@@ -87,6 +91,7 @@ async def test_monthly_analysis_quota_exhausted_rejects_without_new_analysis_or_
             assert await session.scalar(select(func.count()).select_from(AiExecution)) == 1
 
 
+@pytest.mark.mf06
 async def test_shipped_model_classifies_activity_and_missing_signals_without_provider(ai_host):
     tenant = await ai_host.tenant(capability="ADVANCED_ANALYTICS")
     subjects = [str(uuid4()) for _ in range(3)]
@@ -117,6 +122,7 @@ async def test_shipped_model_classifies_activity_and_missing_signals_without_pro
     assert not ai_host.models.calls
 
 
+@pytest.mark.mf05
 async def test_tenant_schema_switch_reads_only_its_own_documents_without_sql_filter(ai_host):
     a = await ai_host.tenant(); b = await ai_host.tenant(); identity = str(uuid4())
     await ai_host.document(a, external_id=identity); await ai_host.document(b, external_id=identity, text="Foreign policy.")

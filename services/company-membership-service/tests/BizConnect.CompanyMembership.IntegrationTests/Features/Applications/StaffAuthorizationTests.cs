@@ -8,6 +8,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.Applications;
 
+[Trait("Flow", "MF02")]
 public sealed class StaffAuthorizationTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]
