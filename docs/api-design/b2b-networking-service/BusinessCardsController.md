@@ -339,8 +339,10 @@ Schema `ConnectionView` (ví dụ):
 | 401 | `UNAUTHENTICATED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ACTIVE_COMPANIES_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `ACTIVE_COMPANY_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
+| 403 | `ACTIVE_MEMBERSHIP_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `B2B_PACKAGE_DISABLED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `BUSINESS_NEED_OWNER_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
+| 403 | `ELIGIBLE_TARGET_COMPANY_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `EVENT_CONTEXT_PROOF_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `MEMBERSHIP_BENEFIT_LIMIT_REACHED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `SAME_TENANT_MEMBERSHIP_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
