@@ -292,7 +292,7 @@ services/ai-service/.venv/Scripts/python.exe -m pip install -r services/ai-servi
 services/ai-service/.venv/Scripts/python.exe services/ai-service/scripts/generate_grpc.py
 ```
 
-- scikit-learn chỉ dùng khi huấn luyện lại model phân loại hội viên trên máy dev (nhóm `dev`, cài bằng `uv sync`; xem [hướng dẫn](MEMBER-RENEWAL-TRAINING.md)), không có trong bản chạy thật. Giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
+- scikit-learn chỉ dùng khi huấn luyện lại model phân loại hội viên trên máy dev (nhóm `dev`, cài bằng `uv sync`; xem [hướng dẫn](../ai/MEMBER-RENEWAL-TRAINING.md)), không có trong bản chạy thật. Giữ dưới 1.14 vì bản đó bỏ tham số `C` của hồi quy logistic.
 - `tests/integration/requirements.txt`: pytest và các gói chỉ dùng khi chạy test.
 - Thư viện chính: FastAPI, Uvicorn, SQLAlchemy async + asyncpg, Alembic, Pydantic, LangChain (`langchain-text-splitters`, `langchain-openai`), gRPC, Redis, pypdf, python-docx, OpenTelemetry.
 
@@ -476,7 +476,7 @@ $ai | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $infra 'ai.environmen
 ```
 
 - Prometheus: http://127.0.0.1:9090. Grafana: http://127.0.0.1:3000, user `admin`, mật khẩu tự sinh trong volume `grafana-data`.
-- Nếu chạy toàn bộ backend bằng Compose, bộ giám sát đã đi kèm cấu hình chính; xem [hướng dẫn Compose](../deploy/README.md).
+- Nếu chạy toàn bộ backend bằng Compose, bộ giám sát đã đi kèm cấu hình chính; xem [hướng dẫn Compose](../../deploy/README.md).
 - Số liệu vận hành được xem trực tiếp qua Grafana. Các endpoint `/health/live`, `/health/ready` tiếp tục phục vụ kiểm tra tiến trình và phụ thuộc của từng service.
 
 ---
@@ -574,13 +574,13 @@ Tất cả phải trả **200**. Chỉ `/health` trả 200 thì chưa đủ đ�
       'Push:Fcm:DataProtectionKeysPath' = $pushKeysPath } | ConvertTo-Json -Compress | dotnet user-secrets set --project (Api 'notification')
    ```
 
-   Sau đó restart Notification. Firebase không có màn hình SA; xem [CAU-HINH-FCM.md](CAU-HINH-FCM.md) nếu cần đổi project hoặc đường dẫn khóa.
+   Sau đó restart Notification. Firebase không có màn hình SA; xem [CAU-HINH-FCM.md](../van-hanh/CAU-HINH-FCM.md) nếu cần đổi project hoặc đường dẫn khóa.
 
 ---
 
 ## 13. Dữ liệu mẫu (seed)
 
-Tùy chọn. Chạy sau khi Backend đã chạy (mục 11) và đã tạo Super Admin theo mục 10. Bộ seed tạo dữ liệu qua API thật: 30 hiệp hội, 105 doanh nghiệp, 150 nhân sự, nội dung và các trường hợp để thử. Hướng dẫn từng bước cho máy khác: [CHAY-SEED-DEMO.md](CHAY-SEED-DEMO.md). Chi tiết kỹ thuật: [tools/development/demo_seed/README.md](../tools/development/demo_seed/README.md).
+Tùy chọn. Chạy sau khi Backend đã chạy (mục 11) và đã tạo Super Admin theo mục 10. Bộ seed tạo dữ liệu qua API thật: 30 hiệp hội, 105 doanh nghiệp, 150 nhân sự, nội dung và các trường hợp để thử. Hướng dẫn từng bước cho máy khác: [CHAY-SEED-DEMO.md](CHAY-SEED-DEMO.md). Chi tiết kỹ thuật: [tools/development/demo_seed/README.md](../../tools/development/demo_seed/README.md).
 
 ```powershell
 cd .\tools\development\demo_seed

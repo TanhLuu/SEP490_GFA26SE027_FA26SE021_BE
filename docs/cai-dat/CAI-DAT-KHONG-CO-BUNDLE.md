@@ -31,7 +31,7 @@ Mỗi container nhận cấu hình qua biến môi trường. Khi chạy local, 
 | Địa chỉ service | `IamApi__*`, `BillingApi__*`, `AiServiceAuthentication__BaseUrl`, `AI_LOCAL_OLLAMA_URL`… | mọi service | Có | `export.py` chuyển `localhost` sang tên container |
 | Lưu file | `PrivateFileStorage__*`, `DocumentStorage__*`, `Exports__*` | platform, company, community, insights | Có | Mặc định trong appsettings; Docker dùng named volume |
 | PayOS nền tảng | `PayOS__*` (Client ID, API Key, Checksum Key, link trả về, webhook) | billing-payment | Khi thanh toán | Tài khoản PayOS, mục 12 |
-| Push Android | `Push__Fcm__*`, `GOOGLE_APPLICATION_CREDENTIALS` | notification | Khi cần push | File khóa Firebase Admin, mục 12 và [CAU-HINH-FCM.md](CAU-HINH-FCM.md) |
+| Push Android | `Push__Fcm__*`, `GOOGLE_APPLICATION_CREDENTIALS` | notification | Khi cần push | File khóa Firebase Admin, mục 12 và [CAU-HINH-FCM.md](../van-hanh/CAU-HINH-FCM.md) |
 | Tên miền | `BIZCONNECT_DOMAIN`, `BIZCONNECT_PUBLIC_URL` | traefik, web, link PayOS/email | Có (server) | `deploy/server.conf`, hoặc `.env` trên server |
 | SA đầu tiên | `BootstrapSuperAdmin__*` | iam | Chỉ một lần | Mục 10, tự gỡ sau khi tạo |
 
@@ -103,7 +103,7 @@ docker compose -f compose.build.yml up -d --build
 
 ### 4.1 Dựng VPS mới từ đầu
 
-Mục này là cách nhanh cho bản demo. Muốn làm theo hướng production (khóa SSH, không mở cổng web, deploy key, backup, giám sát), xem [TRIEN-KHAI-PRODUCTION.md](TRIEN-KHAI-PRODUCTION.md).
+Mục này là cách nhanh cho bản demo. Muốn làm theo hướng production (khóa SSH, không mở cổng web, deploy key, backup, giám sát), xem [TRIEN-KHAI-PRODUCTION.md](../van-hanh/TRIEN-KHAI-PRODUCTION.md).
 
 Yêu cầu:
 - Ubuntu 22.04/24.04;

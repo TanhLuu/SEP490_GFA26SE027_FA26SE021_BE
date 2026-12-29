@@ -1,4 +1,0 @@
-{
-  "tenantId": "REPLACE_WITH_REAL_TENANT_GUID",
-  "accessToken": "OPTIONAL_B2B_ACCESS_TOKEN_FOR_INCLUDE_B2B"
-}

@@ -58,7 +58,7 @@ Các hạng mục dưới đây thuộc định hướng phát triển ở các 
 - LangChain RecursiveCharacterTextSplitter chia section tài liệu và ChatOpenAI gọi model chat self-hosted. Ứng dụng giữ truy hồi hybrid, quyền tenant/tài liệu, quota, cache và lưu nguồn tham khảo.
 - Chatbot chỉ dùng tài liệu ACTIVE được cấp quyền; không có công cụ đọc trạng thái tài khoản/dịch vụ. B2B matching và phân tích mức tham gia là module độc lập.
 - Trích dẫn có định danh tài liệu, phiên bản và đoạn trích. DOCX/TXT không cung cấp số trang cố định; không cam kết mọi câu trả lời đều chính xác chỉ vì có citation.
-- Chi tiết giới hạn, vận hành và kiểm chứng: [AI-CONVERSATION-PIPELINE.md](AI-CONVERSATION-PIPELINE.md).
+- Chi tiết giới hạn, vận hành và kiểm chứng: [AI-CONVERSATION-PIPELINE.md](../ai/AI-CONVERSATION-PIPELINE.md).
 
 ### 4.2. Vector Embeddings: `qwen3-embedding:0.6b` Qua Ollama Cục Bộ
 - **Quyết định kỹ thuật**: Hệ thống sử dụng mô hình embedding tiên tiến `qwen3-embedding:0.6b` triển khai trực tiếp trên cụm máy chủ cục bộ thông qua Ollama:

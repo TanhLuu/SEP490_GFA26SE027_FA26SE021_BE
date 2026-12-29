@@ -1,6 +1,6 @@
 # Tin tức hiệp hội: hướng dẫn sử dụng
 
-Cập nhật 22/12/2026, theo code hiện tại. Bản báo cáo triển khai ngày 15/10/2026 còn trong lịch sử Git. Sơ đồ trạng thái: [Vòng đời cộng đồng](VONG-DOI-CONG-DONG.md). API: [community-news.md](../contracts/api/community-news.md).
+Cập nhật 22/12/2026, theo code hiện tại. Bản báo cáo triển khai ngày 15/10/2026 còn trong lịch sử Git. Sơ đồ trạng thái: [Vòng đời cộng đồng](VONG-DOI-CONG-DONG.md). API: [community-news.md](../../contracts/api/community-news.md).
 
 ## Quản trị hiệp hội (Web, Cộng đồng → Tin tức)
 

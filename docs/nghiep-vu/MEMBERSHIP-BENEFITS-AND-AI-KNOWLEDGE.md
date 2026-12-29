@@ -1,10 +1,8 @@
 # Hạn mức gói hội viên và tài liệu trợ lý AI
 
-Phạm vi chatbot hiện hành (18/11/2026): chỉ đọc tài liệu; xem [pipeline](AI-CONVERSATION-PIPELINE.md). Các kết quả kiểm thử cũ bên dưới là nhật ký lịch sử, không mô tả phiên bản hiện tại.
+Phạm vi chatbot hiện hành (18/11/2026): chỉ đọc tài liệu; xem [pipeline](../ai/AI-CONVERSATION-PIPELINE.md). Các kết quả kiểm thử cũ bên dưới là nhật ký lịch sử, không mô tả phiên bản hiện tại.
 
-> Tài liệu lịch sử triển khai 14/10. Phần danh mục quyền lợi bên dưới đã được thay bằng bốn hạn mức trên phiên bản gói; hợp đồng hiện tại: [membership-benefits-knowledge.md](../contracts/openapi/membership-benefits-knowledge.md). Không dùng mô tả danh mục/route/DB cũ để triển khai mới.
-
-Báo cáo triển khai ban đầu. Xem kết quả tiếp nối và kiểm chứng ngày 14/10/2026 tại [SA-COMPANIES-AND-MOBILE-BUSINESS.md](SA-COMPANIES-AND-MOBILE-BUSINESS.md). Lượt tiếp nối không ghi DB, không apply migration, không commit/push.
+> Tài liệu lịch sử triển khai 14/10. Phần danh mục quyền lợi bên dưới đã được thay bằng bốn hạn mức trên phiên bản gói; hợp đồng hiện tại: [membership-benefits-knowledge.md](../../contracts/openapi/membership-benefits-knowledge.md). Không dùng mô tả danh mục/route/DB cũ để triển khai mới.
 
 ## 1. Hạn mức theo gói hội viên
 

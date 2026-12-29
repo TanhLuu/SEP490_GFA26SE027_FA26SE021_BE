@@ -35,7 +35,7 @@ stateDiagram-v2
 - Sửa được ở cả ba trạng thái; trạng thái giữ nguyên, bản trước được lưu vào lịch sử và không báo lại.
 - Xóa vĩnh viễn được ở mọi trạng thái và không lấy lại được. Chỉ muốn ẩn bài thì dùng Lưu trữ.
 
-Hợp đồng: [community-news.md](../contracts/api/community-news.md).
+Hợp đồng: [community-news.md](../../contracts/api/community-news.md).
 
 ## 4. Thông báo từ hiệp hội
 
@@ -49,7 +49,7 @@ stateDiagram-v2
 - Gửi rồi thì không sửa, không thu hồi.
 - Nhắc lại chỉ tới người chưa đọc, tối đa 3 lần, cách nhau ít nhất 24 giờ.
 
-Hợp đồng: [community-notices.md](../contracts/api/community-notices.md).
+Hợp đồng: [community-notices.md](../../contracts/api/community-notices.md).
 
 ## 5. Khảo sát
 
@@ -67,7 +67,7 @@ stateDiagram-v2
 - Kết quả chỉ hiệp hội xem.
 - Đóng sớm không cần lý do và không báo cho hội viên; ai mở khảo sát sẽ thấy đã đóng. Hủy sau giờ mở thì báo kèm lý do.
 
-Hợp đồng: [community-surveys.md](../contracts/api/community-surveys.md).
+Hợp đồng: [community-surveys.md](../../contracts/api/community-surveys.md).
 
 ## 6. Biểu quyết
 
@@ -94,7 +94,7 @@ stateDiagram-v2
 - **Hệ thống tự hủy** khi hết giờ mà chưa chốt được danh sách, hoặc hiệp hội bị tạm đình chỉ trong lúc biểu quyết. Phiên bị hủy không có kết quả.
 - Chưa chốt được danh sách thì AA thấy lý do và có nút chốt lại.
 
-Hợp đồng: [voting-event-lifecycle.md](../contracts/api/voting-event-lifecycle.md).
+Hợp đồng: [voting-event-lifecycle.md](../../contracts/api/voting-event-lifecycle.md).
 
 ## 7. Sự kiện
 
@@ -150,7 +150,7 @@ stateDiagram-v2
 
 BizConnect **không chuyển tiền trả lại**. Phí đã vào thẳng tài khoản của hiệp hội, nên hiệp hội tự chuyển khoản cho doanh nghiệp bên ngoài hệ thống, rồi vào mục Theo dõi hoàn phí để **ghi nhận** ngày và mã giao dịch. Doanh nghiệp được báo khi hiệp hội ghi nhận.
 
-Hợp đồng: [voting-event-lifecycle.md](../contracts/api/voting-event-lifecycle.md), [event-fee-pricing.md](../contracts/api/event-fee-pricing.md).
+Hợp đồng: [voting-event-lifecycle.md](../../contracts/api/voting-event-lifecycle.md), [event-fee-pricing.md](../../contracts/api/event-fee-pricing.md).
 
 ## 8. Khi nào hội viên được báo
 
@@ -210,7 +210,7 @@ Lúc này hội viên không mở được nội dung cộng đồng, nên tin *
 - Hiệp hội đã đóng rồi mở lại thì các tin đã bỏ **không** gửi lại, kể cả khi đóng và mở lại chỉ cách nhau vài phút: tin đến hạn trước lần đóng gần nhất đều bị bỏ, tin đến hạn sau vẫn gửi. Ví dụ khảo sát hẹn giờ mở sau khi hiệp hội mở lại thì vẫn có lời mời. Bài viết và thông báo từ hiệp hội vẫn xem được trong ứng dụng.
 - Hội viên rời hiệp hội trong lúc tin bị giữ thì không nhận tin dành cho hội viên nữa. Người đã đăng ký hoặc trả phí sự kiện vẫn nhận đủ tin về đăng ký và tiền của mình, dù còn là hội viên hay không.
 
-Lời mời vào hiệp hội (`MEMBERSHIP_INVITATION`) không thuộc mục Cộng đồng nhưng cũng chỉ báo trên ứng dụng: xem [membership-lifecycle.md](../contracts/api/membership-lifecycle.md).
+Lời mời vào hiệp hội (`MEMBERSHIP_INVITATION`) không thuộc mục Cộng đồng nhưng cũng chỉ báo trên ứng dụng: xem [membership-lifecycle.md](../../contracts/api/membership-lifecycle.md).
 
 ## 9. Dành cho dev
 

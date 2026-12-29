@@ -19,7 +19,7 @@
 - Seed mới không còn tạo MembershipContact. Đã kiểm tra phần lập seed với schema thật của 9 DB trong giao dịch chỉ đọc: 332 bản ghi dự kiến, không chạy ghi lại seed.
 - Bản sao source, SQL khôi phục bảng liên hệ và kết quả kiểm tra nằm tại `../../audit-member-industry-2026-10-16/` tính từ thư mục docs.
 
-Contract: [member-profile-industries.md](../contracts/api/member-profile-industries.md), đã đồng bộ sang Web/Mobile.
+Contract: [member-profile-industries.md](../../contracts/api/member-profile-industries.md), đã đồng bộ sang Web/Mobile.
 
 ## Kiểm tra
 

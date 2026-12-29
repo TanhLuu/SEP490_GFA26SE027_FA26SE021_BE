@@ -19,7 +19,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 8 | `GET` | `/api/business-registrations/{registrationId}/documents` | `Documents` | [Chi tiết](#8-get-apibusiness-registrationsregistrationiddocuments) |
 | 9 | `POST` | `/api/business-registrations/{registrationId}/cancel` | `Cancel` | [Chi tiết](#9-post-apibusiness-registrationsregistrationidcancel) |
 
-Luồng tổng thể: [Vòng đời hồ sơ doanh nghiệp](../../VONG-DOI-HO-SO-DOANH-NGHIEP.md).
+Luồng tổng thể: [Vòng đời hồ sơ doanh nghiệp](../../nghiep-vu/VONG-DOI-HO-SO-DOANH-NGHIEP.md).
 
 ## 1. POST /api/business-registrations
 

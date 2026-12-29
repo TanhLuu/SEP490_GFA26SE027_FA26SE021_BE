@@ -89,7 +89,7 @@ flowchart TD
 
 ## 4. Tài liệu liên quan
 
-- [API vòng đời của SA](api-design/platform-tenant-service/AdminTenantOperationsController.md)
-- [Hồ sơ pháp lý hiệp hội](../contracts/api/association-legal-verification.md)
-- [Tạm đình chỉ và kiểm tra thanh toán](../contracts/api/temporary-tenant-suspension.md)
-- [Bỏ phiếu và sự kiện](../contracts/api/voting-event-lifecycle.md)
+- [API vòng đời của SA](../api-design/platform-tenant-service/AdminTenantOperationsController.md)
+- [Hồ sơ pháp lý hiệp hội](../../contracts/api/association-legal-verification.md)
+- [Tạm đình chỉ và kiểm tra thanh toán](../../contracts/api/temporary-tenant-suspension.md)
+- [Bỏ phiếu và sự kiện](../../contracts/api/voting-event-lifecycle.md)

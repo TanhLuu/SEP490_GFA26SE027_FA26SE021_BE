@@ -438,7 +438,7 @@ docker compose exec postgres bash /run/demo-config/run sh -c 'dropdb -U "$POSTGR
 
 **❌ Nếu lệnh 3 báo `Không hoàn tất`:** database tạm không trống, hoặc tên gõ sai. Chạy lệnh 5 rồi làm lại từ lệnh 1.
 
-> Khôi phục dữ liệu **thật** vào database đang chạy là việc khác, nguy hiểm hơn nhiều: cần dừng các service và có kế hoạch riêng. Xem [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md), và nhờ người hiểu hệ thống làm cùng.
+> Khôi phục dữ liệu **thật** vào database đang chạy là việc khác, nguy hiểm hơn nhiều: cần dừng các service và có kế hoạch riêng. Xem [deploy/backup/RUNBOOK.md](../../deploy/backup/RUNBOOK.md), và nhờ người hiểu hệ thống làm cùng.
 
 ---
 
@@ -633,11 +633,11 @@ Chạy trong `~/SEP490_GFA26SE027_FA26SE021_BE` (xem [mục 0](#0-chuẩn-bị-m
 | Kết quả sao lưu tự động | `docker compose logs --timestamps database-backup \| tail -20` |
 | Sao lưu ngay | `docker compose exec database-backup python3 /opt/backup/backup.py dump-all --config /run/bizconnect-backup/config.json` |
 | Cron đang bật | `crontab -l` |
-| Chạy toàn bộ bài k6 (bản nhỏ) | `bash tests/loadtests/run-all.sh <tên-miền-con>` — xem [tests/loadtests/README.md](../tests/loadtests/README.md) |
+| Chạy toàn bộ bài k6 (bản nhỏ) | `bash tests/loadtests/run-all.sh <tên-miền-con>` — xem [tests/loadtests/README.md](../../tests/loadtests/README.md) |
 
 **Lịch nên làm:**
 - **Mỗi ngày:** [mục 1](#1-kiểm-tra-nhanh-mỗi-ngày-1-phút).
 - **Mỗi tuần:** chép bản sao lưu ra ngoài ([6.5](#65-chép-bản-sao-lưu-ra-khỏi-vps)); xem autoheal đã khởi động lại gì ([mục 4](#4-tự-khởi-động-lại-container-bị-treo-autoheal)).
 - **Mỗi tháng:** khôi phục thử ([6.6](#66-khôi-phục-thử-nên-làm-mỗi-tháng-một-lần)).
 
-Tài liệu liên quan: [TRIEN-KHAI-PRODUCTION.md](TRIEN-KHAI-PRODUCTION.md) (cài đặt từ đầu), [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md) (sao lưu và khôi phục chi tiết), [deploy/traefik/README.md](../deploy/traefik/README.md) (blue-green chi tiết).
+Tài liệu liên quan: [TRIEN-KHAI-PRODUCTION.md](TRIEN-KHAI-PRODUCTION.md) (cài đặt từ đầu), [deploy/backup/RUNBOOK.md](../../deploy/backup/RUNBOOK.md) (sao lưu và khôi phục chi tiết), [deploy/traefik/README.md](../../deploy/traefik/README.md) (blue-green chi tiết).

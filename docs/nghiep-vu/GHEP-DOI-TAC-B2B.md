@@ -130,11 +130,10 @@ kiểm tra logic/SQL, không dùng kết quả này để tuyên bố chất lư
 `audit-matching-fix-20261020/evaluate_real_model.py`: chạy ranker thực, PostgreSQL/pgvector và Ollama
 `nomic-embed-text` thật; không đổi trọng số theo kết quả. 46 doanh nghiệp giả lập: bộ 10 câu cũ đạt 8/10 hạng đầu,
 10/10 top 3 (MRR 0,900); thêm 6 câu đạt 6/6 hạng đầu. Sáu câu bổ sung vẫn trên cùng tập doanh nghiệp, không phải
-tập độc lập đủ lớn để suy rộng độ chính xác. Có truy vấn vẫn nhầm hạng đầu. Kết quả trước đây của Claude được giữ.
+tập độc lập đủ lớn để suy rộng độ chính xác. Có truy vấn vẫn nhầm hạng đầu.
 
 Các phép đo này dùng adapter vector chẩn đoán trực tiếp, không đo quota, đăng nhập, mạng Gateway, giao diện hay
 lời giải thích model. Lượt đầu gồm tạo vector bài mất khoảng 2,65 giây; các lượt đã có vector trong bộ mẫu khoảng
 0,10–0,23 giây. Không áp các thời gian này thành cam kết cho hiệp hội lớn hoặc toàn luồng người dùng.
 
-Các số đo năm 2026-10 ở trên có trước bước xác minh sản phẩm. Kiểm chứng revision mới được ghi trong
-`AI-PRODUCT-MATCHING-VALIDATION-20261119.md`.
+Các số đo tháng 10/2026 ở trên có trước bước xác minh sản phẩm.

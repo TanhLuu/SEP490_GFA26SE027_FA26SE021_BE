@@ -138,4 +138,4 @@ Cứ chạy lại đúng lệnh `all`, hoặc chỉ các bước còn lại, ví
 - Không commit `secrets.local.json`, `.seed_state/` hay `TAI_KHOAN_DEMO.md`. Cả ba đã nằm trong `.gitignore`.
 - Thanh toán có sẵn trong dữ liệu demo được ghi nhận trực tiếp, không đi qua PayOS thật. Thanh toán bạn tự thực hiện sau đó sẽ đi qua PayOS như bình thường.
 
-Chi tiết kỹ thuật của bộ seed: [tools/development/demo_seed/README.md](../tools/development/demo_seed/README.md).
+Chi tiết kỹ thuật của bộ seed: [tools/development/demo_seed/README.md](../../tools/development/demo_seed/README.md).

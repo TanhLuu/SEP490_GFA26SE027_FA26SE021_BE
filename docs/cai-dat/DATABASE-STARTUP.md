@@ -18,7 +18,7 @@ startup không tự sinh migration hoặc suy đoán cách đổi dữ liệu. K
 Seed không chạy lại khi cập nhật code hoặc khi quản trị viên sửa/xóa giá trị mặc định.
 Startup service không tạo tài khoản SA, hiệp hội, doanh nghiệp, hóa đơn, provider AI mẫu hay dữ liệu demo.
 Riêng Compose chính có job `ai-model-catalog-init` đăng ký provider Ollama và hai model khi danh mục AI trống;
-job giữ nguyên danh mục đã có dữ liệu. Xem [hướng dẫn Compose](../deploy/README.md).
+job giữ nguyên danh mục đã có dữ liệu. Xem [hướng dẫn Compose](../../deploy/README.md).
 
 ## Cấu hình trên VPS
 

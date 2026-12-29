@@ -10,4 +10,4 @@
 
 Kiểm tra: Billing 202 unit test; Web 93 test liên quan, typecheck và lint đạt. Truy vấn báo cáo, danh sách đối chiếu và phát hiện kênh chung đã chạy ở chế độ read-only trên PostgreSQL local, không tạo DB/container. Không chạy giao dịch thật hoặc integration suite tạo DB. Không cần migration.
 
-Hợp đồng: [API](../contracts/api/association-revenue-and-receiver-cancellation.md).
+Hợp đồng: [API](../../contracts/api/association-revenue-and-receiver-cancellation.md).

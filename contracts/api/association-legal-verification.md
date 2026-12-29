@@ -37,7 +37,7 @@ Quy tắc chính:
 - Yêu cầu giấy tờ bắt buộc quá hạn: hệ thống tự tạm đình chỉ ở lần kiểm tra kế tiếp (2 phút một lần), hoặc ngay lúc hiệp hội gửi hồ sơ nếu gửi trước lần kiểm tra đó (hồ sơ vẫn được nhận); SA vẫn có thể bấm tạm đình chỉ ngay (dùng luồng tạm đình chỉ hiện có, có lịch sử và thông báo).
 - Hiệp hội ACTIVE thiếu loại giấy tờ bắt buộc trong các hồ sơ đã APPROVED: hệ thống tự mở `REVERIFICATION` mức `SUSPEND`, hạn 14 ngày, đúng các loại còn thiếu (xem `required-document-enforcement.md`). Duyệt hoặc hủy yêu cầu đó thì khôi phục, nếu lần đình chỉ gần nhất đúng là do yêu cầu này.
 - Danh bạ hiệp hội `GET /platform-tenant/api/associations` có thêm `legalVerifiedAt`.
-- Khi đang khởi tạo, danh sách/chi tiết hiệp hội của SA (`onboarding`) và hồ sơ khởi tạo của AA (`activation.onboarding`) trả bước hiện tại, tính từ hồ sơ mới nhất đã gửi. `NEEDS_SUPPLEMENT` (sửa cùng hồ sơ) và `DOCUMENTS_REJECTED` (lập hồ sơ mới) kèm `reason`. Bản nháp hồ sơ mới chưa gửi không che kết quả lần trước. Xem [vòng đời hiệp hội](../../docs/VONG-DOI-HIEP-HOI.md).
+- Khi đang khởi tạo, danh sách/chi tiết hiệp hội của SA (`onboarding`) và hồ sơ khởi tạo của AA (`activation.onboarding`) trả bước hiện tại, tính từ hồ sơ mới nhất đã gửi. `NEEDS_SUPPLEMENT` (sửa cùng hồ sơ) và `DOCUMENTS_REJECTED` (lập hồ sơ mới) kèm `reason`. Bản nháp hồ sơ mới chưa gửi không che kết quả lần trước. Xem [vòng đời hiệp hội](../../docs/nghiep-vu/VONG-DOI-HIEP-HOI.md).
 
 ## Yêu cầu thay đổi hồ sơ hiệp hội
 

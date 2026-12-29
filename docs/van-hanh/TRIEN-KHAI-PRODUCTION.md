@@ -57,7 +57,7 @@ Làm xong, hệ thống đạt được:
 Kiểm tra thêm:
 - VPS chạy **Ubuntu 22.04 hoặc 24.04**, tối thiểu 4 vCPU, 8 GB RAM, 40 GB ổ trống.
 - Tài khoản GitHub của bạn có quyền **Admin** trên repo BE (thấy tab **Settings** trong repo).
-- Trên GitHub, tab **Packages** đã có đủ image: 10 image `bizconnect-*` của service, `bizconnect-web` và `bizconnect-demo-data`. Nếu chưa có, làm theo [CAI-DAT-KHONG-CO-BUNDLE.md](CAI-DAT-KHONG-CO-BUNDLE.md) trước.
+- Trên GitHub, tab **Packages** đã có đủ image: 10 image `bizconnect-*` của service, `bizconnect-web` và `bizconnect-demo-data`. Nếu chưa có, làm theo [CAI-DAT-KHONG-CO-BUNDLE.md](../cai-dat/CAI-DAT-KHONG-CO-BUNDLE.md) trước.
 
 > **VPS đang chạy bản demo theo cách cũ** (repo ở `/root/...`): vẫn làm từ Bước 2. Web cũ tiếp tục chạy cho tới Bước 28. Dữ liệu nằm trong Docker volume nên **không mất**.
 
@@ -770,7 +770,7 @@ docker compose exec postgres bash /run/demo-config/run sh -c 'dropdb -U "$POSTGR
 
 **✅ Kết quả đúng:** lệnh restore in `Đã restore vào đúng DB tạm được chỉ định.`, lệnh đếm in một số lớn hơn 0, không có chữ `error`.
 
-> Script restore chỉ chấp nhận database tạm trống tên `bizconnect_restore_...`; nó không bao giờ ghi vào database đang chạy. Chi tiết xem [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md).
+> Script restore chỉ chấp nhận database tạm trống tên `bizconnect_restore_...`; nó không bao giờ ghi vào database đang chạy. Chi tiết xem [deploy/backup/RUNBOOK.md](../../deploy/backup/RUNBOOK.md).
 
 ## Bước 36. Kết nối Google Drive để chép backup ra ngoài
 
@@ -902,7 +902,7 @@ Lệnh quản lý slot:
 ./deploy/deploy.sh rollback web          # quay về bản web trước đó (tức thì)
 ```
 
-Xong thì mở web, thử đăng nhập và vài chức năng chính. Nếu bản mới lỗi, tạm gỡ dòng cron cập nhật bằng `crontab -e`, rollback bằng lệnh trên rồi xem log theo bảng dưới; nếu không tạm dừng cron, lần chạy sau sẽ cập nhật lại bản mới. Rollback chỉ đổi gateway/web, không hoàn tác backend hay migration dữ liệu. Khi phải khôi phục dữ liệu từ backup thì làm theo [deploy/backup/RUNBOOK.md](../deploy/backup/RUNBOOK.md).
+Xong thì mở web, thử đăng nhập và vài chức năng chính. Nếu bản mới lỗi, tạm gỡ dòng cron cập nhật bằng `crontab -e`, rollback bằng lệnh trên rồi xem log theo bảng dưới; nếu không tạm dừng cron, lần chạy sau sẽ cập nhật lại bản mới. Rollback chỉ đổi gateway/web, không hoàn tác backend hay migration dữ liệu. Khi phải khôi phục dữ liệu từ backup thì làm theo [deploy/backup/RUNBOOK.md](../../deploy/backup/RUNBOOK.md).
 
 > **Lần cập nhật đầu tiên sau khi repo có blue-green**: cấu trúc container thay đổi (gateway/web tách thành gateway-blue/green, web-blue/green) nên có thể gián đoạn. Sao lưu trước, giữ nguyên `.env`, project Compose và các volume hiện có; không chạy `down -v`. Lần đầu hai slot có thể cùng một phiên bản, nên chưa có bản cũ riêng để rollback.
 
@@ -961,7 +961,7 @@ Các bước trên đưa phần **hạ tầng** (server, mạng, quyền truy c�
 | # | Giới hạn | Vì sao chưa đạt | Hướng xử lý |
 |---|---|---|---|
 | 1 | Bí mật nằm trong image `bizconnect-demo-data` | Ai có quyền đọc package là đọc được toàn bộ khóa | Đưa cấu hình ra file trên server (`/etc/bizconnect`, quyền 600) hoặc secret manager (Vault, Infisical, Doppler); image chỉ còn code |
-| 2 | Production dùng chung bộ khóa với máy phát triển | Khóa được sinh trên máy dev rồi xuất sang server | Sinh bộ khóa mới riêng cho production (xem [CAI-DAT-KHONG-CO-BUNDLE.md](CAI-DAT-KHONG-CO-BUNDLE.md)), và sinh ngay trên server |
+| 2 | Production dùng chung bộ khóa với máy phát triển | Khóa được sinh trên máy dev rồi xuất sang server | Sinh bộ khóa mới riêng cho production (xem [CAI-DAT-KHONG-CO-BUNDLE.md](../cai-dat/CAI-DAT-KHONG-CO-BUNDLE.md)), và sinh ngay trên server |
 | 3 | Service chạy cấu hình môi trường `Development` | Bundle được xuất từ cấu hình phát triển | Chuẩn bị cấu hình `Production` cho từng service và kiểm thử lại |
 | 4 | Dữ liệu khởi tạo từ snapshot demo, gồm tài khoản demo dùng chung mật khẩu | Snapshot phục vụ demo | Production bắt đầu từ database trống: chỉ migration và tạo SA |
 | 5 | Chưa quay lại được phiên bản cũ theo tag | Image BE và Web dùng chung biến `BIZCONNECT_IMAGE_TAG`, nhưng tag `sha-<commit>` của hai repo khác nhau | Tách biến tag cho Web, gắn số phiên bản phát hành chung cho mỗi lần release |
