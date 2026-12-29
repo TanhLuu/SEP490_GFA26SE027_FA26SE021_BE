@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.InsightsAudit.Application.Features.MemberEngagement;
+using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Domain.Rules;
+using BizConnect.InsightsAudit.Infrastructure.Persistence;
 using BizConnect.InsightsAudit.IntegrationTests.Fixtures;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +54,27 @@ public sealed class EngagementEvaluationTests(PostgreSqlFixture fixture) : IAsyn
     {
         client.Dispose();
         await factory.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task ScheduledRun_FindsEveryAssociationOfTheAuditLogOnce()
+    {
+        var other = Guid.NewGuid();
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>();
+        // Two records of one association, one of another, and one platform-wide record that names no association.
+        foreach (var tenant in new Guid?[] { factory.Iam.Tenant, factory.Iam.Tenant, other, null })
+            db.AuditEvents.Add(new AuditEvent
+            {
+                AuditEventId = Guid.NewGuid(), TenantId = tenant, Category = AuditCategory.ADMIN, Action = "Tenant_ACTIVE",
+                ActorType = AuditActorType.SYSTEM, ResourceType = "Tenant", ResourceId = tenant, Result = "SUCCESS",
+                OccurredAt = clock.GetUtcNow(), IngestedAt = clock.GetUtcNow()
+            });
+        await db.SaveChangesAsync();
+
+        var known = await scope.ServiceProvider.GetRequiredService<IEngagementFlagStore>().KnownTenantsAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { factory.Iam.Tenant, other }.Order(), known.Order());
     }
 
     [Fact]

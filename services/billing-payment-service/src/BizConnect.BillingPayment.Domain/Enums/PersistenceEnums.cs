@@ -16,5 +16,4 @@ public enum PaymentIntentStatus { CREATED, PENDING, SUCCEEDED, FAILED, CANCELLED
 public enum TransactionType { PAYMENT }
 public enum PaymentTransactionStatus { PENDING, SUCCEEDED, FAILED, REVERSED }
 public enum WebhookStatus { RECEIVED, PROCESSED, REJECTED, FAILED }
-public enum InboxStatus { PENDING, PROCESSED, FAILED }
 public enum OutboxStatus { PENDING, PUBLISHED, FAILED }

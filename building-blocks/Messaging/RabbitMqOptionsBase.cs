@@ -83,7 +83,7 @@ public abstract class RabbitMqOptionsBase
     };
 }
 
-/// <summary>Inbox options shared by the services that consume bound queues (billing-payment, platform-tenant).</summary>
+/// <summary>Inbox options for services that consume bound queues (platform-tenant).</summary>
 public abstract class RabbitMqInboxOptionsBase : RabbitMqOptionsBase
 {
     public bool InboxEnabled { get; set; }

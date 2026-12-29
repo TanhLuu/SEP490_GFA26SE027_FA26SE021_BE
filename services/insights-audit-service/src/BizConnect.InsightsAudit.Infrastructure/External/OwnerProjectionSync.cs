@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using BizConnect.Http;
 using BizConnect.InsightsAudit.Application.Features.Audit;
-using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Domain.Rules;
 using BizConnect.Contracts.Insights.V1;
 using Grpc.Core;
@@ -17,9 +16,8 @@ using Microsoft.IdentityModel.Tokens;
 namespace BizConnect.InsightsAudit.Infrastructure.External;
 
 public sealed record EvidencePage(IReadOnlyList<OwnerEvidence> Items, Guid? Next);
-public sealed record SyncResult(int Snapshots, int Evidence);
 
-public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, IAuditStore audit, IReportStore reports, TimeProvider clock)
+public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, IAuditStore audit, TimeProvider clock)
 {
     /// <summary>Evidence of one association, read with that association's token.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> Channels = new Dictionary<string, string[]>
@@ -116,43 +114,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new InsightsFailure(InsightsFailureKind.Unavailable, "SOURCE_DEPENDENCY_UNAVAILABLE"); }
     }
 
-    internal async Task<OwnerMetric[]> GetSnapshotsGrpcAsync(string producer, Guid tenant, DateTimeOffset day, Guid correlation, CancellationToken ct)
-    {
-        try
-        {
-            var root = DestinationRoot(producer);
-            using var channel = GrpcChannel.ForAddress(root, new GrpcChannelOptions { HttpClient = http, DisposeHttpClient = false, MaxReceiveMessageSize = (int)Math.Min(http.MaxResponseContentBufferSize, 1048576) });
-            var grpcClient = new InsightsSyncService.InsightsSyncServiceClient(channel);
-            var headers = new Metadata
-            {
-                { "Authorization", "Bearer " + Token(producer, tenant) },
-                { "x-correlation-id", correlation.ToString("D") }
-            };
-
-            var req = new GetDailySnapshotsRequest
-            {
-                TenantId = tenant.ToString("D"),
-                Start = day.ToString("O", CultureInfo.InvariantCulture),
-                End = day.AddDays(1).ToString("O", CultureInfo.InvariantCulture)
-            };
-
-            var res = await grpcClient.GetDailySnapshotsAsync(req, headers, deadline: DateTime.UtcNow.Add(http.Timeout), cancellationToken: ct);
-            return res.Metrics.Select(m => new OwnerMetric(
-                m.Producer,
-                m.Code,
-                Guid.Parse(m.TenantId),
-                m.DimensionType,
-                string.IsNullOrWhiteSpace(m.DimensionId) ? null : Guid.Parse(m.DimensionId),
-                string.IsNullOrEmpty(m.DimensionLabel) ? null : m.DimensionLabel,
-                decimal.Parse(m.Value, CultureInfo.InvariantCulture),
-                DateTimeOffset.Parse(m.PeriodStart, CultureInfo.InvariantCulture),
-                DateTimeOffset.Parse(m.PeriodEnd, CultureInfo.InvariantCulture),
-                DateTimeOffset.Parse(m.CapturedAt, CultureInfo.InvariantCulture)
-            )).ToArray();
-        }
-        catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? InsightsFailureKind.Unauthenticated : error.StatusCode == StatusCode.PermissionDenied ? InsightsFailureKind.Forbidden : InsightsFailureKind.Unavailable, "GRPC_AUTHORITY_REJECTED"); }
-    }
-
     internal async Task<EvidencePage> GetEvidenceGrpcAsync(string producer, Guid? tenant, string channelName, Guid? after, int size, Guid correlation, CancellationToken ct)
     {
         try
@@ -196,41 +157,6 @@ public sealed class OwnerProjectionSync(HttpClient http, IConfiguration config, 
             return new EvidencePage(items, next);
         }
         catch (RpcException error) { throw new InsightsFailure(error.StatusCode == StatusCode.Unauthenticated ? InsightsFailureKind.Unauthenticated : error.StatusCode == StatusCode.PermissionDenied ? InsightsFailureKind.Forbidden : InsightsFailureKind.Unavailable, "GRPC_AUTHORITY_REJECTED"); }
-    }
-
-    public async Task<SyncResult> RunAsync(string producer, Guid? tenant, DateTimeOffset start, DateTimeOffset end, int maxPages, CancellationToken ct)
-    {
-        ReportingRules.Require(ChannelsFor(tenant).ContainsKey(producer) && maxPages is >= 1 and <= 10000, "INVALID_SYNC_SOURCE");
-        ReportingRules.Period(start, end);
-        ReportingRules.Require(BizConnect.Time.VietnamTime.IsDayStart(start) && BizConnect.Time.VietnamTime.IsDayStart(end) && tenant != Guid.Empty);
-        // Audit evidence is independent of daily statistics. A metric outage must not lose audit freshness.
-        var evidence = await SyncEvidenceAsync(producer, tenant, maxPages, ct);
-        var snapshots = tenant is { } scope && ReportingCatalog.SnapshotProducers.Contains(producer)
-            ? await SyncSnapshotsAsync(producer, scope, start, end, ct) : 0;
-        return new(snapshots, evidence);
-    }
-
-    public async Task<int> SyncSnapshotsAsync(string producer, Guid tenant, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
-    {
-        ReportingRules.Require(ReportingCatalog.SnapshotProducers.Contains(producer), "INVALID_SYNC_SOURCE");
-        ReportingRules.Period(start, end);
-        ReportingRules.Require(BizConnect.Time.VietnamTime.IsDayStart(start) && BizConnect.Time.VietnamTime.IsDayStart(end) && tenant != Guid.Empty);
-        var correlation = Guid.NewGuid();
-        var snapshots = 0;
-
-        for (var day = start; day < end; day = day.AddDays(1))
-        {
-            var metrics = await GetSnapshotsGrpcAsync(producer, tenant, day, correlation, ct);
-            ReportingRules.Require(metrics.Length <= 120, "SOURCE_CONTRACT_INVALID", InsightsFailureKind.Unavailable);
-            foreach (var metric in metrics)
-            {
-                ReportingRules.Require(metric.Producer == producer && metric.TenantId == tenant && metric.PeriodStart == day && metric.PeriodEnd == day.AddDays(1), "SOURCE_SCOPE_MISMATCH", InsightsFailureKind.Unavailable);
-                await reports.CaptureAsync(metric, ct);
-                snapshots++;
-            }
-        }
-
-        return snapshots;
     }
 
     public async Task<int> SyncEvidenceAsync(string producer, Guid? tenant, int maxPages, CancellationToken ct,

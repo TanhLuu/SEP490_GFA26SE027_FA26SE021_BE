@@ -320,7 +320,6 @@ services:
       RabbitMQ__UserName: ${RABBITMQ_DEFAULT_USER:?Inject an external Development broker username}
       RabbitMQ__Password: ${RABBITMQ_DEFAULT_PASS:?Inject an external Development broker password}
       RabbitMQ__TlsEnabled: "false"
-      RabbitMQ__InboxEnabled: "false"
       Workers__Outbox__Enabled: ${BILLING_OUTBOX_ENABLED:-false}
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=billing_payment_db;Username=billing_payment_user;Password=${BILLING_PAYMENT_DB_PASSWORD:-billing_payment_dev_password}"
       ConnectionStrings__DatabaseAdmin: "${DATABASE_ADMIN_CONNECTION:-}"

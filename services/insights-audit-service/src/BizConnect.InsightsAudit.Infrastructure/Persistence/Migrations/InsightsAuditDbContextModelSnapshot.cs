@@ -539,120 +539,12 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MetricDefinition", b =>
-                {
-                    b.Property<Guid>("MetricDefinitionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("metric_definition_id");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("code");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(3000)
-                        .HasColumnType("character varying(3000)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("Unit")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("unit");
-
-                    b.HasKey("MetricDefinitionId");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("MetricDefinition", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_metric_unit", "unit IN ('COUNT','PERCENT','AMOUNT','SCORE')");
-                        });
-                });
-
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MetricSnapshot", b =>
-                {
-                    b.Property<Guid>("MetricSnapshotId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("metric_snapshot_id");
-
-                    b.Property<DateTimeOffset>("CapturedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("captured_at");
-
-                    b.Property<Guid?>("DimensionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("dimension_id");
-
-                    b.Property<string>("DimensionLabel")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("dimension_label");
-
-                    b.Property<string>("DimensionType")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("dimension_type");
-
-                    b.Property<Guid>("MetricDefinitionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("metric_definition_id");
-
-                    b.Property<decimal>("NumericValue")
-                        .HasPrecision(24, 6)
-                        .HasColumnType("numeric(24,6)")
-                        .HasColumnName("numeric_value");
-
-                    b.Property<DateTimeOffset>("PeriodEnd")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_end");
-
-                    b.Property<DateTimeOffset>("PeriodStart")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("period_start");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tenant_id");
-
-                    b.HasKey("MetricSnapshotId");
-
-                    b.HasIndex("TenantId", "PeriodStart", "PeriodEnd");
-
-                    b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd")
-                        .IsUnique();
-
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("MetricDefinitionId", "TenantId", "DimensionType", "DimensionId", "PeriodStart", "PeriodEnd"), false);
-
-                    b.ToTable("MetricSnapshot", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_snapshot_dimension", "dimension_type IN ('NONE','PACKAGE','INDUSTRY') AND ((dimension_type = 'NONE' AND dimension_id IS NULL) OR (dimension_type <> 'NONE' AND dimension_id IS NOT NULL))");
-
-                            t.HasCheckConstraint("ck_snapshot_period", "period_start < period_end");
-                        });
-                });
-
             modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MemberEngagementFlag", b =>
                 {
                     b.HasOne("BizConnect.InsightsAudit.Domain.Entities.EngagementEvaluation", null)
                         .WithMany()
                         .HasForeignKey("EvaluationId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("BizConnect.InsightsAudit.Domain.Entities.MetricSnapshot", b =>
-                {
-                    b.HasOne("BizConnect.InsightsAudit.Domain.Entities.MetricDefinition", null)
-                        .WithMany()
-                        .HasForeignKey("MetricDefinitionId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

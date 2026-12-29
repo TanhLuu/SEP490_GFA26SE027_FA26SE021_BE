@@ -41,7 +41,7 @@ public abstract class BillingIntegrationTestBase : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<BillingPaymentDbContext>();
         await db.Database.ExecuteSqlRawAsync("""
             SELECT set_config('app.tenant_scope', 'system', false);
-            TRUNCATE TABLE "Invoice", "InvoiceStatusHistory", "PaymentIntent", "PaymentTransaction", "PaymentWebhookEvent", "PayoutAccount", "Receipt", "InboxMessage", "OutboxMessage" CASCADE;
+            TRUNCATE TABLE "Invoice", "InvoiceStatusHistory", "PaymentIntent", "PaymentTransaction", "PaymentWebhookEvent", "PayoutAccount", "Receipt", "OutboxMessage" CASCADE;
         """);
     }
 
