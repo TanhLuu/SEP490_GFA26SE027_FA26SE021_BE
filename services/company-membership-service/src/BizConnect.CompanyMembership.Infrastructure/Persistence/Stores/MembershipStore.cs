@@ -64,7 +64,7 @@ public sealed class MembershipStore(CompanyMembershipDbContext db, CompanyStore 
         // One company's invitations from every association, merged in the listing order before paging.
         var items = new List<MembershipInvitation>();
         var total = 0;
-        foreach (var tenant in await scope.TenantsAsync(ct))
+        foreach (var tenant in companyId is { } one ? await scope.TenantsAsync([one], ct) : await scope.TenantsAsync(ct))
             using (TenantData.ForTenant(tenant))
             {
                 var part = await InvitationsCoreAsync(tenantId, companyId, status, 1, page * pageSize, now, ct, search);

@@ -10,12 +10,21 @@ public sealed class B2BSnapshotStore(CompanyMembershipDbContext db, TenantFanOut
 {
     private sealed record MemberRow(BizConnect.CompanyMembership.Domain.Entities.Membership Member, DateTimeOffset? LastCancellation);
 
-    public async Task<T> ReadAsync<T>(Guid? companyId, Guid? after, int? size, Func<B2BSnapshotBatch, T> select, CancellationToken ct)
+    public async Task<T> ReadAsync<T>(Guid? companyId, Guid? after, int? size, Func<B2BSnapshotBatch, T> select, CancellationToken ct, Guid? tenant = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(db.Database.IsNpgsql() ? IsolationLevel.RepeatableRead : IsolationLevel.Serializable, ct);
         var companies = db.Companies.AsNoTracking().AsQueryable();
         if (companyId is not null)
             companies = companies.Where(x => x.CompanyId == companyId);
+        else if (tenant is { } one)
+        {
+            // One association's directory: every company with a membership there, in any status.
+            Guid[] members;
+            using (TenantData.ForTenant(one))
+                members = await db.Memberships.AsNoTracking().Where(x => x.TenantId == one && (after == null || x.CompanyId.CompareTo(after.Value) > 0))
+                    .Select(x => x.CompanyId).Distinct().OrderBy(x => x).Take(size ?? int.MaxValue).ToArrayAsync(ct);
+            companies = companies.Where(x => members.Contains(x.CompanyId)).OrderBy(x => x.CompanyId);
+        }
         else
             companies = companies.Where(x => after == null || x.CompanyId.CompareTo(after.Value) > 0).OrderBy(x => x.CompanyId);
         if (size is not null)
@@ -42,7 +51,7 @@ public sealed class B2BSnapshotStore(CompanyMembershipDbContext db, TenantFanOut
             }, db.MembershipHistories.Where(h => h.MembershipId == x.MembershipId &&
                 h.ToStatus == BizConnect.CompanyMembership.Domain.Enums.MembershipStatus.CANCELLED)
                 .Max(h => (DateTimeOffset?)h.OccurredAt))).ToArrayAsync(token);
-        var memberships = (associations is null ? [..await MembershipsAsync(ct)] : await associations.CollectAsync(MembershipsAsync, ct)).OrderBy(x => x.Member.CompanyId).ThenBy(x => x.Member.MembershipId).ToArray();
+        var memberships = (associations is null ? [..await MembershipsAsync(ct)] : await associations.CollectAsync(await associations.ReadyTenantsAsync(CompanyTenants.Index, ids, ct), MembershipsAsync, ct)).OrderBy(x => x.Member.CompanyId).ThenBy(x => x.Member.MembershipId).ToArray();
         var result = select(new(rows, industries, memberships.Select(x => x.Member).ToArray(),
             memberships.ToDictionary(x => x.Member.MembershipId, x => x.LastCancellation)));
         await tx.CommitAsync(ct);

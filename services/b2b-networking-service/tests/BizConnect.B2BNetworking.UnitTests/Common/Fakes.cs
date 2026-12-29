@@ -48,12 +48,13 @@ public static class Expect
     }
 }
 
-/// <summary>Live company status; records which companies were refreshed.</summary>
+/// <summary>Live company status; records which companies and which association's directory were refreshed.</summary>
 public sealed class Authority(bool active = true) : ICompanyAuthority
 {
     public readonly List<Guid> Refreshed = new();
+    public readonly List<Guid?> Directories = new();
     public Task<bool> RefreshAsync(Guid company, CancellationToken ct) { Refreshed.Add(company); return Task.FromResult(active); }
-    public Task RefreshDirectoryAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task RefreshDirectoryAsync(Guid? tenant, CancellationToken ct) { Directories.Add(tenant); return Task.CompletedTask; }
 }
 
 /// <summary>B2B package of the association; can be switched off or fail with a specific company-check error.</summary>

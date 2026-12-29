@@ -9,6 +9,9 @@ public interface ICompanyDataStore
         where T : class;
     Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken ct)
         where T : class;
+    /// <summary>The same list when the associations holding the rows are already known, so no other one is read.</summary>
+    Task<IReadOnlyList<T>> ListAsync<T>(Expression<Func<T, bool>> predicate, IReadOnlyCollection<Guid> tenants, CancellationToken ct)
+        where T : class => ListAsync(predicate, ct);
     void Add<T>(T entity)
         where T : class;
     void Remove<T>(T entity)

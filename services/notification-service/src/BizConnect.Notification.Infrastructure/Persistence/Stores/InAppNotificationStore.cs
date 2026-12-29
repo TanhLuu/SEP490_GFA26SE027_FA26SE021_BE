@@ -15,7 +15,8 @@ using NotificationRecord = BizConnect.Notification.Domain.Entities.Notification;
 namespace BizConnect.Notification.Infrastructure.Persistence.Stores;
 
 /// <summary>In-app notifications. An association's notifications are kept in its schema; notifications without an
-/// association stay in public. An account's inbox spans both: public and every READY association schema.</summary>
+/// association stay in public. An account's inbox spans both: public and the schemas of the associations that have
+/// notified it (<see cref="AccountTenants"/>).</summary>
 public sealed partial class InAppNotificationStore(NotificationDbContext db, IFcmRuntimeConfigurationSource push, TenantFanOut? fanOut = null)
     : IInAppNotificationStore
 {
@@ -90,13 +91,13 @@ public sealed partial class InAppNotificationStore(NotificationDbContext db, IFc
     private bool Isolated => fanOut is not null;
 
     /// <summary>Runs <paramref name="query"/> where the account's notifications are: in public for notifications without
-    /// an association (<c>platformOnly</c>) and then in each READY association schema; once without schemas (tests).</summary>
-    private async Task<List<T>> AcrossAsync<T>(Func<bool, CancellationToken, Task<T>> query, CancellationToken ct)
+    /// an association (<c>platformOnly</c>) and then in each association that has notified it; once without schemas (tests).</summary>
+    private async Task<List<T>> AcrossAsync<T>(Guid accountId, Func<bool, CancellationToken, Task<T>> query, CancellationToken ct)
     {
         if (!Isolated) return [await query(false, ct)];
         var results = new List<T>();
         using (TenantData.ForSystem()) results.Add(await query(true, ct));
-        foreach (var tenant in (await fanOut!.ReadyTenantsAsync(ct)).Order())
+        foreach (var tenant in (await fanOut!.ReadyTenantsAsync(AccountTenants.Index, [accountId], ct)).Order())
             using (TenantData.ForTenant(tenant)) results.Add(await query(false, ct));
         return results;
     }
@@ -122,7 +123,7 @@ public sealed partial class InAppNotificationStore(NotificationDbContext db, IFc
             return new(items, page, pageSize, total, await UnreadCountAsync(accountId, ct));
         }
         // Each place returns its newest page*pageSize; the merged order is the single-table order (uuid order = canonical text).
-        var parts = await AcrossAsync(async (platformOnly, token) =>
+        var parts = await AcrossAsync(accountId, async (platformOnly, token) =>
         {
             var query = Inbox(accountId, unreadOnly, null, platformOnly);
             return (Total: await query.CountAsync(token), Unread: await Inbox(accountId, true, null, platformOnly).CountAsync(token),
@@ -134,14 +135,14 @@ public sealed partial class InAppNotificationStore(NotificationDbContext db, IFc
     }
 
     public async Task<InAppNotificationView?> GetAsync(Guid accountId, Guid id, CancellationToken ct) =>
-        (await AcrossAsync((platformOnly, token) => Inbox(accountId, false, id, platformOnly).SingleOrDefaultAsync(token), ct))
+        (await AcrossAsync(accountId, (platformOnly, token) => Inbox(accountId, false, id, platformOnly).SingleOrDefaultAsync(token), ct))
             .FirstOrDefault(x => x is not null);
 
     public async Task<int> UnreadCountAsync(Guid accountId, CancellationToken ct) =>
-        (await AcrossAsync((platformOnly, token) => Inbox(accountId, true, null, platformOnly).CountAsync(token), ct)).Sum();
+        (await AcrossAsync(accountId, (platformOnly, token) => Inbox(accountId, true, null, platformOnly).CountAsync(token), ct)).Sum();
 
     public async Task<bool> MarkReadAsync(Guid accountId, Guid notificationId, DateTimeOffset now, CancellationToken ct) =>
-        (await AcrossAsync(async (platformOnly, token) =>
+        (await AcrossAsync(accountId, async (platformOnly, token) =>
         {
             var row = await (from recipient in db.NotificationRecipients
                              join notification in db.Notifications on recipient.NotificationId equals notification.NotificationId
@@ -159,7 +160,7 @@ public sealed partial class InAppNotificationStore(NotificationDbContext db, IFc
         }, ct)).Any(found => found);
 
     public async Task<int> MarkAllReadAsync(Guid accountId, DateTimeOffset now, CancellationToken ct) =>
-        (await AcrossAsync((platformOnly, token) =>
+        (await AcrossAsync(accountId, (platformOnly, token) =>
             db.NotificationRecipients.Where(x => x.AccountId == accountId && x.InAppStatus == RecipientStatus.UNREAD && x.CreatedAt <= now &&
                     (!platformOnly || db.Notifications.Any(n => n.NotificationId == x.NotificationId && n.TenantId == null)))
                 .ExecuteUpdateAsync(set => set.SetProperty(x => x.InAppStatus, RecipientStatus.READ).SetProperty(x => x.ReadAt, now), token), ct)).Sum();
