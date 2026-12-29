@@ -34,6 +34,8 @@ ANSWER = "Hội phí hằng năm là 2000000 VND."
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "integration: real PostgreSQL Testcontainers and FastAPI lifecycle")
+    config.addinivalue_line("markers", "mf05: main flow 5, members look up association knowledge")
+    config.addinivalue_line("markers", "mf06: main flow 6, analyse activity and support member care")
 
 
 @pytest.fixture(scope="session")
@@ -86,6 +88,7 @@ class ModelHttp:
         self.operation_outputs = []
         self.read_outputs = []
         self.reader_outputs = []
+        self.care_outputs = []
 
     async def handle(self, request):
         assert request.url.host == "models.integration.test", "Unexpected external model destination"
@@ -102,6 +105,10 @@ class ModelHttp:
             content = {name: "" for name in properties} | ({"verdict": "KHONG_RO"} if "verdict" in properties else {})
         elif set(properties) in ({"notes"}, {"label"}, {"labels"}, {"about"}, {"items"}):
             content = summary_output(properties, body["messages"][-1]["content"])
+        elif set(properties) == {"observations", "suggested_actions"}:
+            content = self.care_outputs.pop(0) if self.care_outputs else {
+                "observations": ["Hội viên chưa tham gia sự kiện nào trong kỳ này."],
+                "suggested_actions": ["Gọi điện hỏi thăm và mời hội viên tham gia sự kiện gần nhất."]}
         elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:

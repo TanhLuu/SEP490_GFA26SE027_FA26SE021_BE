@@ -2,7 +2,7 @@ import pytest
 
 from app.features.assistant.intent_router import explicit_personal_lookup
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 async def ask_policy(host, tenant, question, documents):

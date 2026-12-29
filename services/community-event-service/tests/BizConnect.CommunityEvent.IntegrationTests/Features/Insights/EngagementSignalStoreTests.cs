@@ -14,6 +14,7 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.IntegrationTests.Features.Insights;
 
+[Trait("Flow", "MF06")]
 public sealed class EngagementSignalStoreTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]

@@ -13,6 +13,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests.Features.Payments;
 
+[Trait("Flow", "MF02")]
 public sealed class PaymentIntentTests(PostgreSqlFixture fixture) : BillingIntegrationTestBase(fixture)
 {
     [Fact]

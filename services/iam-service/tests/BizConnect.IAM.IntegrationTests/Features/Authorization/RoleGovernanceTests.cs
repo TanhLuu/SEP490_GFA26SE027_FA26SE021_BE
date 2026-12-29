@@ -14,6 +14,7 @@ using Xunit;
 
 namespace BizConnect.IAM.IntegrationTests.Features.Authorization;
 
+[Trait("Flow", "MF01")]
 public sealed class RoleGovernanceTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     [Fact]

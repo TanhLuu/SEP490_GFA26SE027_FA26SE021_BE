@@ -11,7 +11,7 @@ from app.features.execution.grounded_execution import create_grounded_execution_
 from app.features.knowledge.schemas import GroundedExecutionRequest
 from tests.integration.test_assistant_long_live import long_text
 
-pytestmark=pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 async def test_long_overview_reads_every_section_of_both_documents(ai_host):

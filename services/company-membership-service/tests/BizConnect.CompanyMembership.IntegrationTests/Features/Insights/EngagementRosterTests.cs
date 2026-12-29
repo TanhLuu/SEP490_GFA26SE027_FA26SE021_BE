@@ -9,6 +9,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.Insights;
 
+[Trait("Flow", "MF06")]
 public sealed class EngagementRosterTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Theory]

@@ -1,6 +1,6 @@
 # BizConnect.B2BNetworking.IntegrationTests
 
-Bộ kiểm thử có 8 ca cho hành vi hiện có trong service.
+Bộ kiểm thử cho hành vi hiện có trong service. Các ca thuộc đăng nhập và sáu luồng chính mang nhãn luồng; danh sách và cách chạy: [Integration test theo luồng](../../../../tests/flows/README.md).
 
 ## Yêu cầu và chạy
 

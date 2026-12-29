@@ -16,6 +16,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.MembershipPackages;
 
+[Trait("Flow", "MF02")]
 public sealed class PackagePurchaseRuleTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]

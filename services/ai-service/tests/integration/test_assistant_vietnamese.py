@@ -2,7 +2,7 @@ import pytest
 
 from tests.integration import conftest
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 @pytest.mark.parametrize('source', [

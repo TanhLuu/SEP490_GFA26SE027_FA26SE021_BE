@@ -162,7 +162,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         Assert.Equal(new[] { "Survey 50", "Vote 50" }, due.Select(x => x.Title).Order());
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task PaidCancellationRemainsDiscoverableInANewScope()
     {
         var tenant = await TenantAsync();
@@ -308,7 +308,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         Assert.DoesNotContain("account_id", columns); Assert.DoesNotContain("membership_id", columns);
         Assert.DoesNotContain("vote_eligibility_id", columns); Assert.DoesNotContain("company_id", columns);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task FullEvent_PutsNewRegistrationOnWaitlist()
     {
         var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant); Authenticate(tenant, true);
@@ -321,7 +321,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(EventRegistrationStatus.WAITLISTED, (await db.EventRegistrations.AsNoTracking().SingleAsync(x => x.AccountId == Factory.Iam.Account)).Status);
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task PaidEvent_HoldsSeatForFifteenMinutes()
     {
         var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant, true); Authenticate(tenant, true);
@@ -332,7 +332,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         Assert.Equal(EventRegistrationStatus.PENDING_PAYMENT, row.Status);
         Assert.Equal(Factory.Clock.GetUtcNow().ToUnixTimeSeconds() + 900, row.HoldExpiresAt!.Value.ToUnixTimeSeconds());
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task VenueCheckInDuringEvent_CreatesAttendance()
     {
         var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant, duringEvent: true); Authenticate(tenant, true);
@@ -345,7 +345,7 @@ public sealed class CommunityFlowsTests(PostgreSqlFixture fixture) : Integration
         using var response = await Client.PostAsJsonAsync($"/api/tenants/{tenant}/events/{e.EventId}/check-in/venue", new VenueCheckInRequest(code));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode); Assert.Single(await db.Attendances.ToListAsync());
     }
-    [Fact]
+    [Fact, Trait("Flow", "MF04")]
     public async Task VenueCheckInBeforeEvent_IsRejected()
     {
         var tenant = await TenantAsync(); var e = await SeedEventAsync(tenant); Authenticate(tenant, true);

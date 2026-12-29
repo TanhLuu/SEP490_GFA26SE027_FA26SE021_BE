@@ -1,4 +1,6 @@
 using BizConnect.CompanyMembership.Application.Common;
+using BizConnect.CompanyMembership.Application.Features.Companies;
+using BizConnect.CompanyMembership.Application.Features.Documents;
 using BizConnect.CompanyMembership.Application.Features.MembershipQuota;
 using BizConnect.CompanyMembership.Application.IntegrationEvents;
 using BizConnect.CompanyMembership.Infrastructure.Persistence;
@@ -52,6 +54,12 @@ public sealed class CompanyMembershipWebApplicationFactory(PostgreSqlFixture fix
 
             services.RemoveAll<IBillingMembershipFeeClient>();
             services.AddSingleton<IBillingMembershipFeeClient>(BillingClient);
+
+            services.RemoveAll<ICompanyOwnerLookup>();
+            services.AddSingleton<ICompanyOwnerLookup, TestCompanyOwners>();
+
+            services.RemoveAll<IDocumentStorage>();
+            services.AddSingleton<IDocumentStorage, TestDocumentStorage>();
         });
     }
 }

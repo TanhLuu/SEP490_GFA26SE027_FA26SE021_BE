@@ -12,7 +12,7 @@ from app.features.knowledge.schemas import RetrievalRequest
 from tests.documents.files import docx_bytes, marked
 from tests.integration.file_pipeline import upload
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DOC = Path(__file__).parents[1] / "fixtures/documents/membership-policy.doc"
 SUPPORT = "Ban Tiếp nhận phụ trách hỗ trợ hồ sơ doanh nghiệp vào các buổi sáng."

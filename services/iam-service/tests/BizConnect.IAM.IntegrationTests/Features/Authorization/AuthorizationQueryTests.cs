@@ -41,7 +41,7 @@ public sealed class AuthorizationQueryTests(PostgreSqlFixture fixture) : Integra
         await change(scope.ServiceProvider.GetRequiredService<IAMDbContext>());
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "Auth")]
     public async Task Subject_IsActiveOnlyForAVerifiedActiveAccountOnADeviceThatIsNotRevoked()
     {
         var account = await SeedAccountAsync();
@@ -70,7 +70,7 @@ public sealed class AuthorizationQueryTests(PostgreSqlFixture fixture) : Integra
         Assert.False((await SubjectAsync(unverified.AccountId, unverifiedSession.SessionId)).Active);
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task ProcessedProvisioningCommands_AreReadByAggregateOrByAccount()
     {
         var account = Guid.NewGuid();

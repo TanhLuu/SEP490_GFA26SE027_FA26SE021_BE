@@ -8,7 +8,7 @@ from app.db.tenancy import tenant_scope
 from app.models import AiConversationMessage, AiExecution
 from tests.integration.conftest import ANSWER
 
-pytestmark=pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 # A standalone question needs no planning call; one that points back ("đó") still does.
 REFERRING='Hội phí hằng năm đó là bao nhiêu?'
 

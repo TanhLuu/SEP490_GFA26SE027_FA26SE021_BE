@@ -5,7 +5,7 @@ import pytest
 from app.db.tenancy import tenant_scope
 from app.features.knowledge.service import ContextIngestionService
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 async def test_follow_up_reuses_correct_document_and_switches_topics(ai_host):

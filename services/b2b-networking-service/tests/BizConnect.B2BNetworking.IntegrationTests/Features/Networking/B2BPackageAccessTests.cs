@@ -17,6 +17,7 @@ namespace BizConnect.B2BNetworking.IntegrationTests.Features.Networking;
 
 /// <summary>The refusal must name the real reason: a missing membership is not a missing package.</summary>
 [Collection(TestCollection.Name)]
+[Trait("Flow", "MF03")]
 public sealed class B2BPackageAccessTests : IAsyncLifetime
 {
     private readonly PostgreSqlFixture fixture;

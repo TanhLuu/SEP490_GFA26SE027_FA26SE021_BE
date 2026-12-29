@@ -39,6 +39,8 @@ public sealed class TestIamHandler : HttpMessageHandler
     public Guid Membership { get; } = Guid.NewGuid();
     public Guid Tenant { get; set; }
     public bool Owner { get; set; }
+    /// <summary>Signs in as the association administrator instead of a staff member.</summary>
+    public bool Administrator { get; set; }
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         IMessage reply;
@@ -50,7 +52,7 @@ public sealed class TestIamHandler : HttpMessageHandler
             var input = GetEffectivePermissionsRequest.Parser.ParseFrom(bytes.AsSpan(5).ToArray());
             var permissions = new EffectivePermissionsResponse { ScopeType = input.ScopeType, ScopeId = input.ScopeId, MfaVerified = true };
             if (!Owner && input.ScopeType == "TENANT" && input.ScopeId == Tenant.ToString("D"))
-            { permissions.Roles.Add(new RoleItem { Code = "STAFF", Type = "CUSTOM" }); permissions.Permissions.AddRange(CommunityPermissions.All); }
+            { permissions.Roles.Add(Administrator ? new RoleItem { Code = "ASSOCIATION_ADMIN", Type = "SYSTEM" } : new RoleItem { Code = "STAFF", Type = "CUSTOM" }); permissions.Permissions.AddRange(CommunityPermissions.All); }
             reply = permissions;
         }
         else if (request.RequestUri.AbsolutePath.EndsWith("/GetCompanyAccess"))
@@ -68,10 +70,11 @@ public sealed class TestIamHandler : HttpMessageHandler
     }
 }
 public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy, IEventParticipantBoundary,
-    IVotingFeatureGate, IVotingEligibilityProvider, IVotingMembershipResolver, IEventBillingClient, IVenueCodeKey, INoticeAudienceDirectory, INoticeDeliveryClient
+    IVotingFeatureGate, IVotingEligibilityProvider, IVotingMembershipResolver, IEventBillingClient, IVenueCodeKey, INoticeAudienceDirectory, INoticeDeliveryClient, IEventFeeRefunds, IEventQuotaPolicy
 {
     public byte[] Key { get; } = new byte[32];
     public bool Configured => true;
+    public Task<decimal?> LimitAsync(Guid tenant, CancellationToken ct) => Task.FromResult<decimal?>(null);
     public List<NoticeOwner> Owners { get; } = [];
     public int NoticeCalls { get; private set; }
     public Task RequireAsync(Guid tenant, string code, CancellationToken ct) => Task.CompletedTask;
@@ -92,6 +95,12 @@ public sealed class TestBoundaries(TestIamHandler iam) : ICommunityPackagePolicy
         DateTimeOffset due, decimal amount, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(new(Guid.NewGuid(), "ISSUED"));
     public Task<EventInvoiceRef?> InvoiceAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult<EventInvoiceRef?>(null);
     public Task<bool> CanReceiveAsync(Guid tenant, CancellationToken ct) => Task.FromResult(true);
+    public Task<IReadOnlyList<EventFeePayment>> PaymentsAsync(Guid tenant, IReadOnlyList<Guid> registrations, CancellationToken ct) => Task.FromResult<IReadOnlyList<EventFeePayment>>([]);
+    public Task<EventFeePayment> RecordAsync(Guid tenant, Guid registration, Guid account, EventFeeRefundRequest request, CancellationToken ct) =>
+        Task.FromResult(new EventFeePayment(registration, Guid.NewGuid(), "INV-TEST", "PAID", 1000m, new(Guid.NewGuid(), 1000m, request.RefundedOn, request.Note, account, DateTimeOffset.UtcNow)));
+    public Task<EventFeePayment> RevokeAsync(Guid tenant, Guid registration, Guid account, Guid eventFeeRefundId, string reason, CancellationToken ct) =>
+        Task.FromResult(new EventFeePayment(registration, Guid.NewGuid(), "INV-TEST", "PAID", 1000m, null));
+    public Task<IReadOnlyList<EventFeeRefundHistoryEntry>> HistoryAsync(Guid tenant, Guid registration, CancellationToken ct) => Task.FromResult<IReadOnlyList<EventFeeRefundHistoryEntry>>([]);
     public Task<NoticeAudiencePage> PageAsync(AssociationNotice notice, int page, Guid? after, CancellationToken ct) => Task.FromResult(new NoticeAudiencePage(Owners.ToArray(), false));
     public Task NotifyAsync(Guid tenant, Guid notice, Guid batch, string title, string body, IReadOnlyList<Guid> accounts, CancellationToken ct)
     { NoticeCalls++; return Task.CompletedTask; }
@@ -134,6 +143,8 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
             services.RemoveAll<IVotingEligibilityProvider>(); services.AddSingleton<IVotingEligibilityProvider>(boundaries);
             services.RemoveAll<IVotingMembershipResolver>(); services.AddSingleton<IVotingMembershipResolver>(boundaries);
             services.RemoveAll<IEventBillingClient>(); services.AddSingleton<IEventBillingClient>(boundaries);
+            services.RemoveAll<IEventFeeRefunds>(); services.AddSingleton<IEventFeeRefunds>(boundaries);
+            services.RemoveAll<IEventQuotaPolicy>(); services.AddSingleton<IEventQuotaPolicy>(boundaries);
             services.RemoveAll<IVenueCodeKey>(); services.AddSingleton<IVenueCodeKey>(boundaries);
             services.RemoveAll<INoticeAudienceDirectory>(); services.AddSingleton<INoticeAudienceDirectory>(boundaries);
             services.RemoveAll<INoticeDeliveryClient>(); services.AddSingleton<INoticeDeliveryClient>(boundaries);
