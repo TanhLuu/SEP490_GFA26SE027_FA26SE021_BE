@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using BizConnect.PlatformTenant.API.Authentication;
 using BizConnect.PlatformTenant.Application.Features.IntegrationEvents;
+using BizConnect.PlatformTenant.Application.Features.Tenants;
 using BizConnect.PlatformTenant.Infrastructure.Persistence;
 using BizConnect.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -45,9 +46,16 @@ public sealed class TestTenantStorage : ITenantStorageProvisioner
     public Task<IReadOnlyList<TenantStorageServiceStatus>> StatusAsync(Guid tenantId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<TenantStorageServiceStatus>>([]);
 }
+/// <summary>Stands in for IAM when an association is created: the administrator is the signed-in test account.</summary>
+public sealed class TestAdministratorProvisioning(TestIamHandler iam) : IAdministratorProvisioning
+{
+    public Task<ProvisionedAdministrator> ProvisionAsync(Guid command, Guid tenant, Guid actor, string email, string name, CancellationToken ct) =>
+        Task.FromResult(new ProvisionedAdministrator(iam.AccountId, true));
+}
 public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) : WebApplicationFactory<Program>
 {
     private readonly RSA rsa = RSA.Create(2048);
+    private readonly DirectoryInfo files = Directory.CreateTempSubdirectory("bizconnect-tests-");
     public TestIamHandler Iam { get; } = new();
     public TestTenantStorage Storage { get; } = new();
     public string AccessToken()
@@ -67,6 +75,7 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
         builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.ConnectionString);
         builder.UseSetting("ConnectionStrings:DatabaseAdmin", fixture.Container.GetConnectionString());
         builder.UseSetting("Database:AutoMigrate", "true");
+        builder.UseSetting("PrivateFileStorage:RootPath", files.FullName);
         foreach (var key in new[] { "Redis:Cache:Enabled", "Redis:Control:Enabled", "RabbitMQ:Enabled" }) builder.UseSetting(key, "false");
         var keyValue = Convert.ToBase64String(new byte[32]);
         builder.UseSetting("PersonalData:CurrentKeyVersion", "v1"); builder.UseSetting("PersonalData:Keys:v1", keyValue);
@@ -82,13 +91,20 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
                 && x.ImplementationType != typeof(OwnedDatabaseStartup<PlatformTenantDbContext>)).ToArray()) services.Remove(descriptor);
             services.RemoveAll<IamUserClient>();
             services.AddScoped(sp => new IamUserClient(new HttpClient(Iam), sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<IOptions<JwtOptions>>()));
+            services.RemoveAll<IAdministratorProvisioning>(); services.AddSingleton<IAdministratorProvisioning>(new TestAdministratorProvisioning(Iam));
             services.RemoveAll<ITenantStorageProvisioner>(); services.AddSingleton<ITenantStorageProvisioner>(Storage);
             // The document catalog lives in Company & Membership; tests read a fixed list.
             services.RemoveAll<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog>();
             services.AddSingleton<BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog>(new StubDocumentCatalog());
         });
     }
-    protected override void Dispose(bool disposing) { base.Dispose(disposing); if (disposing) rsa.Dispose(); }
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing) return;
+        rsa.Dispose();
+        if (files.Exists) files.Delete(recursive: true);
+    }
 }
 
 public sealed class StubDocumentCatalog : BizConnect.PlatformTenant.Application.Features.AssociationVerification.IAssociationDocumentCatalog

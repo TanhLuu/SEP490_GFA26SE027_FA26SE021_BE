@@ -1,6 +1,6 @@
 # BizConnect.BillingPayment.IntegrationTests
 
-Bộ test gồm **15 ca**: 11 ca HTTP/database và 4 ca hợp đồng PayOS client không cần Docker.
+Bộ test HTTP/database và 4 ca hợp đồng PayOS client không cần Docker. Các ca thuộc đăng nhập và sáu luồng chính mang nhãn luồng; danh sách và cách chạy: [Integration test theo luồng](../../../../tests/flows/README.md).
 
 ## Môi trường và lệnh chạy
 

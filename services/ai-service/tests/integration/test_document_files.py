@@ -15,7 +15,7 @@ from tests.integration.file_pipeline import upload, stored
 from tests.documents.word_structure import define_list, listed, reference
 
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 DOC = Path(__file__).parents[1] / "fixtures/documents/membership-policy.doc"
 

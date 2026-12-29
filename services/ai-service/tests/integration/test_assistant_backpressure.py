@@ -7,7 +7,7 @@ from asyncpg import TooManyConnectionsError
 
 from app.features.assistant.service import GroundedAssistantService
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 
 
 async def test_database_saturation_is_a_safe_temporary_failure(ai_host, monkeypatch):

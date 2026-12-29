@@ -11,6 +11,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests.Features.Invoices;
 
+[Trait("Flow", "MF02")]
 public sealed class InvoiceRlsTests(PostgreSqlFixture fixture) : BillingIntegrationTestBase(fixture)
 {
     [Fact]

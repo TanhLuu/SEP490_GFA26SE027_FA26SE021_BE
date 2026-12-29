@@ -7,6 +7,7 @@ using Xunit;
 namespace BizConnect.BillingPayment.IntegrationTests.Features.PayOsWebhook;
 
 /// <summary>Provider adapter contracts; these cases require no PostgreSQL container.</summary>
+[Trait("Flow", "MF02")]
 public sealed class PayOsClientContractTests
 {
     private static readonly PayOsDestination Destination = new(TestPayOsSecretResolver.DefaultClientId, "integration-secret",

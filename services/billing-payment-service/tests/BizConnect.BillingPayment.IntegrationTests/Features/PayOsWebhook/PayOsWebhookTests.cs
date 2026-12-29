@@ -14,6 +14,7 @@ using Xunit;
 
 namespace BizConnect.BillingPayment.IntegrationTests.Features.PayOsWebhook;
 
+[Trait("Flow", "MF02")]
 public sealed class PayOsWebhookTests(PostgreSqlFixture fixture) : BillingIntegrationTestBase(fixture)
 {
     private const string Route = "/api/billing/payos/webhook";

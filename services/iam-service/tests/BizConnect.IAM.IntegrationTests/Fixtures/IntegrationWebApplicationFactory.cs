@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.Infrastructure.Security;
 using BizConnect.Persistence;
@@ -27,10 +28,16 @@ public sealed class TestSigningKeys : IRsaSigningKeys, IDisposable
     public TestSigningKeys() { PrivateKey = new(rsa) { KeyId = "integration-key" }; PublicKey = PrivateKey; }
     public void Dispose() => rsa.Dispose();
 }
+/// <summary>Stands in for Platform-Tenant: every association is active.</summary>
+public sealed class ActiveTenants : ITenantMutationGate
+{
+    public Task<string?> DenialAsync(Guid tenantId, CancellationToken ct) => Task.FromResult<string?>(null);
+}
 public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) : WebApplicationFactory<Program>
 {
     public TestClock Clock { get; } = new();
     public TestSigningKeys Keys { get; } = new();
+    public TestMessages Messages { get; } = new();
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -62,6 +69,12 @@ public sealed class IntegrationWebApplicationFactory(PostgreSqlFixture fixture) 
             services.AddSingleton<TimeProvider>(Clock);
             services.RemoveAll<IRsaSigningKeys>();
             services.AddSingleton<IRsaSigningKeys>(_ => Keys);
+            services.RemoveAll<IAccountActionMessageSender>();
+            services.AddSingleton<IAccountActionMessageSender>(Messages);
+            services.RemoveAll<IStaffWelcomeMessageSender>();
+            services.AddSingleton<IStaffWelcomeMessageSender>(Messages);
+            services.RemoveAll<ITenantMutationGate>();
+            services.AddSingleton<ITenantMutationGate, ActiveTenants>();
         });
     }
 }

@@ -1,6 +1,6 @@
 # BizConnect.CompanyMembership.IntegrationTests
 
-Bộ test gồm **11 ca** kiểm tra HTTP pipeline, dữ liệu PostgreSQL theo schema hiệp hội, quyền truy cập và quy tắc mua gói/rút đơn.
+Bộ test kiểm tra HTTP pipeline, dữ liệu PostgreSQL theo schema hiệp hội, quyền truy cập và quy tắc mua gói/rút đơn. Các ca thuộc đăng nhập và sáu luồng chính mang nhãn luồng; danh sách và cách chạy: [Integration test theo luồng](../../../../tests/flows/README.md).
 
 ## Môi trường và lệnh chạy
 

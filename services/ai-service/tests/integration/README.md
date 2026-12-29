@@ -1,6 +1,6 @@
 # AI integration tests
 
-9 ca qua FastAPI ASGITransport với lifespan thật, PostgreSQL pgvector và model HTTP giả. Cần Python 3.12, dependency của service và Docker Engine/Linux containers.
+Các ca qua FastAPI ASGITransport với lifespan thật, PostgreSQL pgvector và model HTTP giả. Cần Python 3.12, dependency của service và Docker Engine/Linux containers. Các ca thuộc đăng nhập và sáu luồng chính mang nhãn luồng; danh sách và cách chạy: [Integration test theo luồng](../../../../tests/flows/README.md).
 
 ## Chạy
 

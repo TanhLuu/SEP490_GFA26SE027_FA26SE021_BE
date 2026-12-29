@@ -13,6 +13,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.Applications;
 
+[Trait("Flow", "MF02")]
 public sealed class ApplicationWithdrawTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]

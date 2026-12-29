@@ -3,11 +3,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BizConnect.IAM.Application.Abstractions;
 using BizConnect.IAM.Application.Features.Authentication;
+using BizConnect.IAM.Application.Features.Mfa;
 using BizConnect.IAM.Domain.Entities;
 using BizConnect.IAM.Domain.Enums;
 using BizConnect.IAM.Infrastructure.Persistence;
 using BizConnect.IAM.IntegrationTests.Fixtures;
 using Microsoft.Extensions.DependencyInjection;
+using OtpNet;
 using Xunit;
 
 namespace BizConnect.IAM.IntegrationTests.Common;
@@ -18,7 +20,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     private readonly PostgreSqlFixture fixture;
     protected IntegrationWebApplicationFactory Factory { get; }
     protected HttpClient Client { get; }
-    protected const string Password = "IntegrationPass1!";
+    protected const string Password = "IntegrationP1!";
     protected IntegrationTestBase(PostgreSqlFixture fixture)
     { this.fixture = fixture; Factory = new(fixture); Client = Factory.CreateClient(); }
     public async Task InitializeAsync() => await fixture.ResetAsync();
@@ -67,6 +69,40 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     }
     protected Task<HttpResponseMessage> LoginAsync(Account account, string? password = null, string? channel = null) =>
         Client.PostAsJsonAsync("/api/auth/login", new LoginRequest { Email = account.Email, Password = password ?? Password, Channel = channel });
+    protected async Task<TokenPair> SignInAsync(Account account)
+    {
+        using var response = await LoginAsync(account);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<TokenPair>())!;
+    }
+    protected async Task<HttpResponseMessage> SendAsync(TokenPair session, HttpMethod method, string path, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, body.GetType()) };
+        request.Headers.Authorization = new("Bearer", session.AccessToken);
+        return await Client.SendAsync(request);
+    }
+    /// <summary>Signs in with the password and returns the challenge of the expected second step.</summary>
+    protected async Task<string> ChallengeAsync(Account account, string status, string? password = null)
+    {
+        using var response = await LoginAsync(account, password);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(status, body.RootElement.GetProperty("authenticationStatus").GetString());
+        return body.RootElement.GetProperty("mfaChallengeToken").GetString()!;
+    }
+    protected async Task<(MfaEnrollmentResult Enrollment, string Key)> EnrollAsync(Account account)
+    {
+        var challenge = await ChallengeAsync(account, "MFA_ENROLLMENT_REQUIRED");
+        using var setup = await Client.PostAsJsonAsync("/api/auth/mfa/enroll/totp/setup", new MfaEnrollRequest { ChallengeToken = challenge });
+        Assert.Equal(HttpStatusCode.OK, setup.StatusCode);
+        var factor = (await setup.Content.ReadFromJsonAsync<MfaSetupResult>())!;
+        using var confirm = await Client.PostAsJsonAsync("/api/auth/mfa/enroll/totp/confirm",
+            new MfaEnrollConfirmRequest { ChallengeToken = challenge, FactorId = factor.FactorId, Code = AppCode(factor.ManualKey) });
+        Assert.True(confirm.IsSuccessStatusCode, await confirm.Content.ReadAsStringAsync());
+        return ((await confirm.Content.ReadFromJsonAsync<MfaEnrollmentResult>())!, factor.ManualKey);
+    }
+    /// <summary>The code an authenticator app shows for the key at the time of the test clock.</summary>
+    protected string AppCode(string key) => new Totp(Base32Encoding.ToBytes(key)).ComputeTotp(Factory.Clock.GetUtcNow().UtcDateTime);
     protected static async Task AssertErrorAsync(HttpResponseMessage response, HttpStatusCode status, string code)
     {
         Assert.Equal(status, response.StatusCode);

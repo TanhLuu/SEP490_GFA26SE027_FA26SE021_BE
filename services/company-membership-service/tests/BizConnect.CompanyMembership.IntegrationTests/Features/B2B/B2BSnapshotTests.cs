@@ -9,6 +9,7 @@ using Xunit;
 
 namespace BizConnect.CompanyMembership.IntegrationTests.Features.B2B;
 
+[Trait("Flow", "MF03")]
 public sealed class B2BSnapshotTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]

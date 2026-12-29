@@ -12,7 +12,7 @@ namespace BizConnect.PlatformTenant.IntegrationTests.Features.AssociationDirecto
 
 public sealed class AssociationSearchTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
-    [Fact]
+    [Fact, Trait("Flow", "MF01")]
     public async Task AdminSearchFiltersBeforeCountingAndPaging()
     {
         var target = await SeedTenantAsync();
@@ -32,7 +32,7 @@ public sealed class AssociationSearchTests(PostgreSqlFixture fixture) : Integrat
         }
     }
 
-    [Fact]
+    [Fact, Trait("Flow", "MF02")]
     public async Task SignedInAccountFindsActiveAssociationWithoutAMembership()
     {
         var active = await SeedTenantAsync(subdomain: "demo-hb");

@@ -8,7 +8,7 @@ import pytest
 from tests.documents.files import docx_bytes
 from tests.integration.file_pipeline import upload
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.mf05]
 MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 SUPPORT = "Ban Hội viên là đầu mối liên hệ cho câu hỏi về quy chế hội viên."
 SUSPENSION = "Tạm ngừng tư cách hội viên và khóa tài khoản là hai việc riêng."

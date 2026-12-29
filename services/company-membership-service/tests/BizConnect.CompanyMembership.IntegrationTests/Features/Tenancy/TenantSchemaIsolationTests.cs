@@ -10,6 +10,7 @@ namespace BizConnect.CompanyMembership.IntegrationTests.Features.Tenancy;
 
 public sealed record TestMembershipItem(Guid MembershipId, Guid TenantId, Guid CompanyId, string? CompanyName);
 
+[Trait("Flow", "MF02")]
 public sealed class TenantSchemaIsolationTests(PostgreSqlFixture fixture) : CompanyMembershipTestBase(fixture)
 {
     [Fact]
