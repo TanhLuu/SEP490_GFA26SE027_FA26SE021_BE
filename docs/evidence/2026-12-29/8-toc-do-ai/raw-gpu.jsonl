@@ -1,0 +1,23 @@
+{"bai": "nap", "model": "qwen3-embedding:0.6b", "giay": 3.42, "load_s": 3.3}
+{"bai": "nap", "model": "qwen2.5:3b", "giay": 5.96, "load_s": 5.58}
+{"bai": "ps", "models": [{"name": "qwen2.5:3b", "size": 2173121330, "vram": 2173121330, "ctx": 8192}]}
+{"bai": "chat", "muc": "ngan", "lan": 1, "vao": 151, "ra": 128, "doc_tps": 2441.2, "viet_tps": 54.39, "ttft": 0.259, "tong": 2.61, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 2, "vao": 152, "ra": 128, "doc_tps": 2466.6, "viet_tps": 54.31, "ttft": 0.249, "tong": 2.61, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 3, "vao": 153, "ra": 128, "doc_tps": 2453.6, "viet_tps": 54.27, "ttft": 0.246, "tong": 2.61, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 4, "vao": 151, "ra": 128, "doc_tps": 2448.3, "viet_tps": 54.26, "ttft": 0.247, "tong": 2.61, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 5, "vao": 153, "ra": 128, "doc_tps": 2517.6, "viet_tps": 54.23, "ttft": 0.244, "tong": 2.6, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 1, "vao": 945, "ra": 128, "doc_tps": 2095.1, "viet_tps": 52.16, "ttft": 0.647, "tong": 3.1, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 2, "vao": 946, "ra": 128, "doc_tps": 2103.3, "viet_tps": 52.02, "ttft": 0.653, "tong": 3.12, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 3, "vao": 933, "ra": 128, "doc_tps": 2064.1, "viet_tps": 51.72, "ttft": 0.684, "tong": 3.16, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 4, "vao": 935, "ra": 128, "doc_tps": 2075.6, "viet_tps": 51.93, "ttft": 0.688, "tong": 3.16, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 5, "vao": 959, "ra": 128, "doc_tps": 2121.8, "viet_tps": 51.84, "ttft": 0.647, "tong": 3.12, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 1, "vao": 2680, "ra": 128, "doc_tps": 2019.0, "viet_tps": 48.6, "ttft": 1.557, "tong": 4.2, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 2, "vao": 2676, "ra": 128, "doc_tps": 2012.6, "viet_tps": 48.64, "ttft": 1.573, "tong": 4.21, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 3, "vao": 2694, "ra": 128, "doc_tps": 2017.5, "viet_tps": 48.72, "ttft": 1.584, "tong": 4.22, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 4, "vao": 2690, "ra": 128, "doc_tps": 2016.5, "viet_tps": 48.62, "ttft": 1.586, "tong": 4.22, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 5, "vao": 2688, "ra": 128, "doc_tps": 2018.1, "viet_tps": 48.67, "ttft": 1.583, "tong": 4.22, "ket": "length"}
+{"bai": "embed", "lan": 1, "doan": 8, "vao": 2061, "tong": 2.416, "tps": 853.1, "dim": 1024}
+{"bai": "embed", "lan": 2, "doan": 8, "vao": 2103, "tong": 0.715, "tps": 2942.2, "dim": 1024}
+{"bai": "embed", "lan": 3, "doan": 8, "vao": 2077, "tong": 0.589, "tps": 3527.5, "dim": 1024}
+{"bai": "embed", "lan": 4, "doan": 8, "vao": 2082, "tong": 0.617, "tps": 3373.7, "dim": 1024}
+{"bai": "embed", "lan": 5, "doan": 8, "vao": 2099, "tong": 0.709, "tps": 2960.2, "dim": 1024}

@@ -20,7 +20,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | 9 | `POST` | `/api/admin/tenants/{tenantId}/unapplied-payments/{eventId}/apply` | `ApplyPayment` | [Chi tiết](#5-các-api-vòng-đời-bổ-sung) |
 | 10 | `POST` | `/api/admin/tenants/{tenantId}/unapplied-payments/{eventId}/settle` | `SettlePayment` | [Chi tiết](#5-các-api-vòng-đời-bổ-sung) |
 
-Luồng tổng thể và sơ đồ: [Vòng đời hiệp hội](../../VONG-DOI-HIEP-HOI.md).
+Luồng tổng thể và sơ đồ: [Vòng đời hiệp hội](../../nghiep-vu/VONG-DOI-HIEP-HOI.md).
 
 ## Quy tắc chung
 

@@ -15,4 +15,4 @@ Web dùng response để hiển thị khoản phải trả trước khi bắt đ
 
 ## Đồng bộ PayOS
 
-Cả ba nguồn MEMBERSHIP_FEE, PLATFORM_SUBSCRIPTION và EVENT_FEE dùng cùng cơ chế xác minh PayOS, đóng hóa đơn chưa thu tiền và cập nhật service nguồn. Các API phiên/lịch sử thanh toán trả thêm expiresAt, providerSyncedAt và providerDetails (dữ liệu chọn lọc, không chứa credential hoặc response thô). Xem [tài liệu đồng bộ](../../docs/DONG-BO-THANH-TOAN-PAYOS.md).
+Cả ba nguồn MEMBERSHIP_FEE, PLATFORM_SUBSCRIPTION và EVENT_FEE dùng cùng cơ chế xác minh PayOS, đóng hóa đơn chưa thu tiền và cập nhật service nguồn. Các API phiên/lịch sử thanh toán trả thêm expiresAt, providerSyncedAt và providerDetails (dữ liệu chọn lọc, không chứa credential hoặc response thô). Xem [tài liệu đồng bộ](../../docs/van-hanh/DONG-BO-THANH-TOAN-PAYOS.md).

@@ -17,13 +17,13 @@ Bộ seed tạo:
 
 Mật khẩu chung cho mọi tài khoản tạo ra: **Test@12345**. Danh sách tài khoản được ghi vào `TAI_KHOAN_DEMO.md` sau khi chạy xong.
 
-> Hướng dẫn từng bước để chạy trên máy khác: [docs/CHAY-SEED-DEMO.md](../../../docs/CHAY-SEED-DEMO.md).
+> Hướng dẫn từng bước để chạy trên máy khác: [docs/cai-dat/CHAY-SEED-DEMO.md](../../../docs/cai-dat/CHAY-SEED-DEMO.md).
 
 ## Yêu cầu
 
 - Các service, Gateway, PostgreSQL và RabbitMQ đang chạy trên **DB mới** và đã chạy migration.
 - Seed nền tự nạp một lần khi khởi động service sau migration; cũng có thể nạp trước bằng `powershell -NoProfile -ExecutionPolicy Bypass -File tools/seed-system.ps1`. Demo chỉ sử dụng danh mục hệ thống, không tạo lại ngành nghề, đơn vị tính hoặc định nghĩa tính năng/hạn mức.
-- Super Admin tạo theo cách cũ: bootstrap theo [SUPER-ADMIN-BOOTSTRAP.md](../../../docs/SUPER-ADMIN-BOOTSTRAP.md) (mục 10 của tài liệu cấu hình lần đầu), rồi cài MFA. Bộ seed không tạo SA.
+- Super Admin tạo theo cách cũ: bootstrap theo [SUPER-ADMIN-BOOTSTRAP.md](../../../docs/cai-dat/SUPER-ADMIN-BOOTSTRAP.md) (mục 10 của tài liệu cấu hình lần đầu), rồi cài MFA. Bộ seed không tạo SA.
 - .NET 8 SDK, để build 2 công cụ phụ trong `tools/`:
   - `hasher`: băm mật khẩu bằng chính `AccountPasswordHasher` của IAM.
   - `rewrap`: chép khóa PayOS của tài khoản nhận tiền sang các hiệp hội khác, dùng `MerchantCipher` của Billing và user-secrets của máy.

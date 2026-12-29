@@ -14,13 +14,14 @@ docker compose up -d --build
 
 Các tài liệu liên quan:
 
+- [Mục lục toàn bộ tài liệu](docs/README.md).
 - [API Design của chín service: controller .NET, router HTTP và gRPC AI](docs/api-design/README.md).
-- [Vòng đời hiệp hội: khởi tạo, đình chỉ, đóng, mở lại và sơ đồ luồng](docs/VONG-DOI-HIEP-HOI.md).
-- [Vòng đời tin tức, thông báo, khảo sát, biểu quyết, sự kiện và sơ đồ luồng](docs/VONG-DOI-CONG-DONG.md).
-- [Cấu hình backend lần đầu và các khóa/trust](docs/CAU-HINH-BACKEND-LAN-DAU.md).
-- [Database startup và migration](docs/DATABASE-STARTUP.md).
-- [Vận hành model AI](docs/AI-MODEL-RUNTIME.md).
+- [Vòng đời hiệp hội: khởi tạo, đình chỉ, đóng, mở lại và sơ đồ luồng](docs/nghiep-vu/VONG-DOI-HIEP-HOI.md).
+- [Vòng đời tin tức, thông báo, khảo sát, biểu quyết, sự kiện và sơ đồ luồng](docs/nghiep-vu/VONG-DOI-CONG-DONG.md).
+- [Cấu hình backend lần đầu và các khóa/trust](docs/cai-dat/CAU-HINH-BACKEND-LAN-DAU.md).
+- [Database startup và migration](docs/cai-dat/DATABASE-STARTUP.md).
+- [Vận hành model AI](docs/ai/AI-MODEL-RUNTIME.md).
 - [Fixture, credentials và kết quả k6](tests/loadtests/README.md).
-- [Theo dõi VPS hằng ngày: container, autoheal, blue-green, sao lưu, tự cập nhật](docs/THEO-DOI-VPS.md).
+- [Theo dõi VPS hằng ngày: container, autoheal, blue-green, sao lưu, tự cập nhật](docs/van-hanh/THEO-DOI-VPS.md).
 
 Cấu hình Compose hiện tại dùng môi trường Development. Web/Mobile được chạy hoặc triển khai từ repository frontend riêng.

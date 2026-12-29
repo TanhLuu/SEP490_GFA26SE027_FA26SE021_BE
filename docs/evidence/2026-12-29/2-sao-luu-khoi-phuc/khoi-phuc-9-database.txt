@@ -1,0 +1,25 @@
+DIỄN TẬP KHÔI PHỤC 9 DATABASE - 2026-12-29 22:39:03 (giờ VN)
+Phiên bản collation đang ghi của từng database (hệ điều hành: 2.41):
+ai_db 2.36
+b2b_networking_db 2.36
+billing_payment_db 2.36
+community_event_db 2.36
+company_membership_db 2.36
+iam_db 2.36
+insights_audit_db 2.36
+notification_db 2.36
+platform_tenant_db 2.36
+postgres 2.36
+template0 -
+template1 2.36
+iam_db                   20261229T153713Z-86b28e9b.dump         gốc: 18 10513         khôi phục: 18 10513           2.4 giây  mã 0  KHỚP_SỐ_BẢNG
+platform_tenant_db       20261229T153714Z-75617414.dump         gốc: 32 2404          khôi phục: 32 2404            2.1 giây  mã 0  KHỚP_SỐ_BẢNG
+company_membership_db    20261229T153714Z-eabe486f.dump         gốc: 714 14116        khôi phục: 714 14116          8.6 giây  mã 0  KHỚP_SỐ_BẢNG
+community_event_db       20261229T153716Z-845b2d38.dump         gốc: 1627 17822       khôi phục: 1627 17822        10.9 giây  mã 0  KHỚP_SỐ_BẢNG
+b2b_networking_db        20261229T153718Z-dc87d278.dump         gốc: 29 10260         khôi phục: 29 10260           2.3 giây  mã 0  KHỚP_SỐ_BẢNG
+billing_payment_db       20261229T153719Z-f08a9e4d.dump         gốc: 11 8141          khôi phục: 11 8141            2.1 giây  mã 0  KHỚP_SỐ_BẢNG
+notification_db          20261229T153719Z-a8563e57.dump         gốc: 244 22878        khôi phục: 244 22878          4.0 giây  mã 0  KHỚP_SỐ_BẢNG
+insights_audit_db        20261229T153720Z-ee5d2818.dump         gốc: 10 39044         khôi phục: 10 39044           3.2 giây  mã 0  KHỚP_SỐ_BẢNG
+ai_db                    20261229T153721Z-dae21f48.dump         gốc: 877 135246       khôi phục: 877 135246        14.5 giây  mã 0  KHỚP_SỐ_BẢNG
+Khôi phục được 9/9 database. Database tạm còn lại: 0
+(gốc / khôi phục: số bảng, tổng số dòng; bản gốc vẫn đang chạy nên có thể có thêm vài dòng sau lúc sao lưu)

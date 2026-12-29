@@ -1,6 +1,6 @@
 # Tin tức Hiệp hội
 
-Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/VONG-DOI-CONG-DONG.md).
+Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/nghiep-vu/VONG-DOI-CONG-DONG.md).
 
 Gateway prefix `/community-event`. AA/Staff dùng quyền `COMMUNITY_CONTENT_READ` và `COMMUNITY_CONTENT_MANAGE`; Business đọc qua feed với tư cách hội viên được xác minh trực tiếp. Khách chỉ đọc bài PUBLIC đã xuất bản qua API public.
 
@@ -43,7 +43,7 @@ Request nội dung thêm `bodyFormat:TEXT|MARKDOWN` (mặc định TEXT), `cover
 
 Lần xuất bản đầu phát sự kiện `CommunityArticlePublished` trong cùng transaction. Worker gửi topic `ARTICLE_PUBLISHED`, objectType `ARTICLE`, objectId articleId đến Business Owner của hội viên ACTIVE tại đúng hiệp hội. Bài công khai thông báo đến hội viên hiện có, không thông báo khách. Mở lại/sửa bài không gửi lại.
 
-Hiệp hội tạm đình chỉ: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại thông báo tin mới (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, không tính lần thử); hiệp hội `CLOSED` thì bỏ thông báo, bài viết giữ nguyên, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/VONG-DOI-CONG-DONG.md) mục 8.
+Hiệp hội tạm đình chỉ: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại thông báo tin mới (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, không tính lần thử); hiệp hội `CLOSED` thì bỏ thông báo, bài viết giữ nguyên, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/nghiep-vu/VONG-DOI-CONG-DONG.md) mục 8.
 
 Worker dùng API S2S hiện có `GET /api/internal/community/tenants/{tenantId}/member-owner-accounts?page=1` → `{tenantId,accountIds,page,hasMore}`. Xác thực RSA Community, tenant trong token phải khớp. Notification dùng trust Community đã có, dedup event/page.
 

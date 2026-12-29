@@ -1,0 +1,15 @@
+DIỄN TẬP TỰ KHỞI ĐỘNG LẠI (29/12/2026, 22:36-22:37 giờ VN)
+ 3. AUTOHEAL (tự khởi động lại container bị treo)
+autoheal: Up 3 weeks (healthy)
+  AUTOHEAL_CONTAINER_LABEL=bizconnect.autoheal
+  AUTOHEAL_INTERVAL=30
+Số container được theo dõi: 20
+Lịch sử khởi động lại do autoheal (5 lần gần nhất):
+autoheal-1  | 22-12-2026 03:07:43 Container /deploy-community-event-service-1 (b1148d0ddbd4) found to be restarting - don't restart
+autoheal-1  | 22-12-2026 03:49:19 Container /deploy-community-event-service-1 (b1148d0ddbd4) found to be restarting - don't restart
+  => ĐẠT: autoheal chạy, theo dõi 20 container
+ 9. DIỄN TẬP AUTOHEAL (container tạm luôn báo unhealthy)
+Đã tạo container giả lập bị treo; chờ autoheal xử lý (tối đa 90 giây)...
+29-12-2026 15:37:07 Container /evidence-autoheal-drill (71a0eb0d8993) found to be unhealthy - Restarting container now with 30s timeout
+Đã xóa container giả lập.
+  => ĐẠT: autoheal tự khởi động lại container treo (1 lần)

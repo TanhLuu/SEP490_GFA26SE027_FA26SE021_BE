@@ -1,0 +1,74 @@
+BẮT ĐẦU 2026-12-29 22:50:43
+Hiệp hội: hoabinh (b4028978-5aa9-5815-b9ea-b247f4d583f3) | Gateway: green | Chế độ: full | RAM trống: 10363 MB | 8 vCPU
+Chạy: bài 1, bài 2 (tải thật); bài 3 tăng dần 250 500 1000 VUs, mỗi VU nghỉ 1-3 s như người dùng thật.
+Dừng tăng ở mức lỗi đầu tiên; cả lần chạy dừng khi RAM trống < 700 MB. Khoảng 3 phút + 1 phút mỗi mức.
+
+================ BÀI 1: Gateway /health (test-1-20261229-155043-26669) ================
+Đang chạy...
+Result: PASSED_CONFIGURED_CHECKS; business samples: 45. Raw metrics saved to summary JSON.
+Metrics: requests=45 rps=3.0 p95_ms=2 p99_ms=4 error_pct=0.00 vus_max=3
+--- Sau bước này: RAM trống 10391 MB
+
+================ BÀI 2: Bài viết công khai (test-2-20261229-155100-17852) ================
+Đang chạy...
+Result: PASSED_CONFIGURED_CHECKS; business samples: 14551. Raw metrics saved to summary JSON.
+Metrics: requests=14551 rps=138.4 p95_ms=24 p99_ms=29 error_pct=0.00 vus_max=100
+--- Đang chịu tải: tải CPU (1 phút) 3.53
+    141.87%	231.5MiB / 15.62GiB	deploy-rabbitmq-1
+    103.11%	115.3MiB / 15.62GiB	deploy-ai-service-1
+    66.71%	420MiB / 15.62GiB	deploy-community-event-service-1
+    45.87%	334.1MiB / 15.62GiB	deploy-platform-tenant-service-1
+    38.16%	397MiB / 15.62GiB	deploy-postgres-1
+    35.35%	415.9MiB / 15.62GiB	deploy-company-membership-service-1
+--- Sau bước này: RAM trống 10210 MB
+
+================ BÀI 3: Trang chủ + bài viết - 250 VUs, nghỉ 1-3 s (test-3-20261229-155247-727) ================
+Đang chạy...
+Result: PASSED_CONFIGURED_CHECKS; business samples: 5413. Raw metrics saved to summary JSON.
+Metrics: requests=5413 rps=95.3 p95_ms=20 p99_ms=23 error_pct=0.00 vus_max=250
+--- Đang chịu tải: tải CPU (1 phút) 3.49
+    55.62%	412.3MiB / 15.62GiB	deploy-community-event-service-1
+    40.52%	334.3MiB / 15.62GiB	deploy-platform-tenant-service-1
+    38.74%	202.5MiB / 15.62GiB	deploy-rabbitmq-1
+    26.32%	234.3MiB / 15.62GiB	deploy-gateway-green-1
+    22.12%	416.1MiB / 15.62GiB	deploy-company-membership-service-1
+    18.73%	382.1MiB / 15.62GiB	deploy-postgres-1
+--- Sau bước này: RAM trống 10314 MB
+
+================ BÀI 3: Trang chủ + bài viết - 500 VUs, nghỉ 1-3 s (test-3-20261229-155346-26865) ================
+Đang chạy...
+Result: PASSED_CONFIGURED_CHECKS; business samples: 9562. Raw metrics saved to summary JSON.
+Metrics: requests=9562 rps=166.9 p95_ms=21 p99_ms=29 error_pct=0.00 vus_max=500
+--- Đang chịu tải: tải CPU (1 phút) 3.71
+    92.38%	426MiB / 15.62GiB	deploy-community-event-service-1
+    59.61%	337.7MiB / 15.62GiB	deploy-platform-tenant-service-1
+    43.39%	238MiB / 15.62GiB	deploy-gateway-green-1
+    24.15%	169MiB / 15.62GiB	deploy-k6-run-963dfdd8bb1e
+    20.05%	379.3MiB / 15.62GiB	deploy-postgres-1
+    18.10%	416.4MiB / 15.62GiB	deploy-company-membership-service-1
+--- Sau bước này: RAM trống 10132 MB
+
+================ BÀI 3: Trang chủ + bài viết - 1000 VUs, nghỉ 1-3 s (test-3-20261229-155445-4949) ================
+Đang chạy...
+Result: PASSED_CONFIGURED_CHECKS; business samples: 17907. Raw metrics saved to summary JSON.
+Metrics: requests=17907 rps=311.9 p95_ms=25 p99_ms=33 error_pct=0.00 vus_max=1000
+--- Đang chịu tải: tải CPU (1 phút) 5.15
+    127.57%	432.4MiB / 15.62GiB	deploy-community-event-service-1
+    64.43%	251.9MiB / 15.62GiB	deploy-gateway-green-1
+    55.66%	337.9MiB / 15.62GiB	deploy-platform-tenant-service-1
+    38.02%	317MiB / 15.62GiB	deploy-k6-run-336bda3eab45
+    16.97%	384.2MiB / 15.62GiB	deploy-postgres-1
+    10.02%	348.8MiB / 15.62GiB	deploy-notification-service-1
+--- Sau bước này: RAM trống 10289 MB
+
+================ TỔNG KẾT (full) ================
+KQ    Bài                     Nghỉ s    VUs   Request    Req/s   p95 ms   p99 ms Lỗi %   RAM MB
+ĐẠT Bài 1 health            -             3        45      3.0        2        4    0.00    10392
+ĐẠT Bài 2 articles          -           100     14551    138.4       24       29    0.00    10210
+ĐẠT Bài 3 landing+articles  1-3         250      5413     95.3       20       23    0.00    10314
+ĐẠT Bài 3 landing+articles  1-3         500      9562    166.9       21       29    0.00    10132
+ĐẠT Bài 3 landing+articles  1-3        1000     17907    311.9       25       33    0.00    10289
+Bài 3 (nghỉ 1-3 s): mức cao nhất đạt 1000 VUs.
+Ngưỡng đạt: p95 < 1000 ms, p99 < 2500 ms, lỗi < 1%, 100% phản hồi hợp lệ.
+File kết quả: tests/loadtests/results/  |  Grafana: dashboard 'Verified Load Tests', chọn Test ID ở trên
+KẾT THÚC 2026-12-29 22:55:45

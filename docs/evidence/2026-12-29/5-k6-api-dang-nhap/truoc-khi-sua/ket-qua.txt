@@ -1,0 +1,77 @@
+TẢI API SAU ĐĂNG NHẬP - 29/12/2026 (giờ VN: UTC+7)
+
+Trung bình thời gian đáp của từng API (ms), cột là số người dùng ảo
+2 VU n 14 rps 0.3 loi 0.00% avg 353 med 215 p95 989 p99 1061 max 1079
+10 VU n 203 rps 2.4 loi 0.00% avg 312 med 243 p95 715 p99 930 max 1162
+20 VU n 423 rps 5.7 loi 0.00% avg 322 med 229 p95 802 p99 933 max 1217
+50 VU n 919 rps 11.2 loi 0.00% avg 889 med 743 p95 2292 p99 3128 max 4000
+100 VU n 1315 rps 16.0 loi 31.03% avg 2141 med 1335 p95 7033 p99 10846 max 13174
+BaiMuaBan               0    690    700   1699   5551
+SuKien                589    487    542   1610   2630
+BangTin               680    492    517   1528   2479
+DanhBaB2B            1010    697    611   1490   5141
+ThongBao              482    414    417   1039   2239
+HiepHoiCuaToi         227    214    223    773   1871
+LichHen               224    198    187    509   1650
+ThongBaoChuaDoc       133    153    161    364    909
+QuyenLoi               86     94     82    176    541
+HoaDon                 44     33     34     65    136
+TaiKhoan                5      8      7     16     24
+
+===== 2 NGƯỜI
+Result: FAILED; business samples: 14. Raw metrics saved to summary JSON.
+Metrics: requests=14 rps=0.3 p95_ms=989 p99_ms=1061 error_pct=0.00 vus_max=2
+time="2026-12-29T15:43:41Z" level=error msg="thresholds on metrics 'http_req_duration{name:BangTin}, http_req_duration{name:DanhBaB2B}, http_req_duration{name:SuKien}' have been crossed"
+TESTID auth-api-20261229-154251-2vus gateway green
+-rw-r--r-- 1 root root 18160 Dec 29 22:43 tests/loadtests/results/auth-api-20261229-154251-2vus.summary.json
+
+===== 10 VÀ 20 NGƯỜI
+102.77% deploy-grafana-1
+43.82% deploy-ai-service-1
+38.85% deploy-company-membership-service-1
+35.68% deploy-postgres-1
+Result: FAILED; business samples: 203. Raw metrics saved to summary JSON.
+Metrics: requests=203 rps=2.4 p95_ms=715 p99_ms=930 error_pct=0.00 vus_max=10
+time="2026-12-29T15:57:44Z" level=error msg="thresholds on metrics 'http_req_duration{name:BaiMuaBan}, http_req_duration{name:DanhBaB2B}' have been crossed"
+TESTID auth-api-20261229-155618-10vus gateway green
+-rw-r--r-- 1 root root 18740 Dec 29 22:57 tests/loadtests/results/auth-api-20261229-155618-10vus.summary.json
+--- đang chịu tải 22:58:16: tải CPU 3.24
+130.53%	417.5MiB / 15.62GiB	deploy-company-membership-service-1
+120.16%	485.7MiB / 15.62GiB	deploy-postgres-1
+61.05%	351.1MiB / 15.62GiB	deploy-notification-service-1
+40.29%	347.1MiB / 15.62GiB	deploy-iam-service-1
+13.74%	429.7MiB / 15.62GiB	deploy-community-event-service-1
+10.00%	338.4MiB / 15.62GiB	deploy-platform-tenant-service-1
+Result: FAILED; business samples: 423. Raw metrics saved to summary JSON.
+Metrics: requests=423 rps=5.7 p95_ms=802 p99_ms=933 error_pct=0.00 vus_max=20
+time="2026-12-29T15:59:01Z" level=error msg="thresholds on metrics 'http_req_duration{name:BaiMuaBan}, http_req_duration{name:BangTin}, http_req_duration{name:DanhBaB2B}, http_req_duration{name:SuKien}' have been crossed"
+TESTID auth-api-20261229-155746-20vus gateway green
+-rw-r--r-- 1 root root 18706 Dec 29 22:59 tests/loadtests/results/auth-api-20261229-155746-20vus.summary.json
+
+===== 50 NGƯỜI
+--- đang chịu tải 22:44:29: tải CPU 3.89
+210.12%	657.5MiB / 15.62GiB	deploy-postgres-1
+138.33%	401.8MiB / 15.62GiB	deploy-company-membership-service-1
+56.05%	406.9MiB / 15.62GiB	deploy-community-event-service-1
+48.15%	333.5MiB / 15.62GiB	deploy-platform-tenant-service-1
+47.26%	416.8MiB / 15.62GiB	deploy-notification-service-1
+44.94%	331.9MiB / 15.62GiB	deploy-b2b-networking-service-1
+Result: FAILED; business samples: 919. Raw metrics saved to summary JSON.
+Metrics: requests=919 rps=11.2 p95_ms=2292 p99_ms=3128 error_pct=0.00 vus_max=50
+time="2026-12-29T15:45:23Z" level=error msg="thresholds on metrics 'http_req_duration{name:BaiMuaBan}, http_req_duration{name:BangTin}, http_req_duration{name:DanhBaB2B}, http_req_duration{name:HiepHoiCuaToi}, http_req_duration{name:LichHen}, http_req_duration
+TESTID auth-api-20261229-154359-50vus gateway green
+-rw-r--r-- 1 root root 18799 Dec 29 22:45 tests/loadtests/results/auth-api-20261229-154359-50vus.summary.json
+
+===== 100 NGƯỜI
+--- đang chịu tải 22:45:56: tải CPU 10.37
+375.18%	648.1MiB / 15.62GiB	deploy-postgres-1
+148.41%	415.5MiB / 15.62GiB	deploy-company-membership-service-1
+99.60%	427.3MiB / 15.62GiB	deploy-notification-service-1
+51.60%	337.2MiB / 15.62GiB	deploy-iam-service-1
+41.83%	340MiB / 15.62GiB	deploy-b2b-networking-service-1
+37.51%	405.2MiB / 15.62GiB	deploy-community-event-service-1
+Result: FAILED; business samples: 1315. Raw metrics saved to summary JSON.
+Metrics: requests=1315 rps=16.0 p95_ms=7033 p99_ms=10846 error_pct=31.03 vus_max=100
+time="2026-12-29T15:46:50Z" level=error msg="thresholds on metrics 'business_success, checks, http_req_duration{name:BaiMuaBan}, http_req_duration{name:BangTin}, http_req_duration{name:DanhBaB2B}, http_req_duration{name:HiepHoiCuaToi}, http_req_duration{name:L
+TESTID auth-api-20261229-154526-100vus gateway green
+-rw-r--r-- 1 root root 18937 Dec 29 22:46 tests/loadtests/results/auth-api-20261229-154526-100vus.summary.json

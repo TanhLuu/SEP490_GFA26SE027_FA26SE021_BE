@@ -1,6 +1,6 @@
 # Triển khai Traefik và chuyển gateway
 
-Local mặc định chỉ mở HTTP tại `127.0.0.1:8088`; TLS/VPS chưa bật. Traefik không dùng Docker socket, không mở dashboard và không ghi access log chứa query của SignalR. Việc tạo/chạy container cần quyền của người vận hành; lượt G1 ngày 21/10 đã được người dùng cho phép và kiểm chứng, xem [báo cáo G1](../../docs/do-an/KIEM-THU-VAN-HANH-G1.md).
+Local mặc định chỉ mở HTTP tại `127.0.0.1:8088`; TLS/VPS chưa bật. Traefik không dùng Docker socket, không mở dashboard và không ghi access log chứa query của SignalR. Việc tạo/chạy container cần quyền của người vận hành. Kết quả chuyển phiên bản không gián đoạn trên VPS: [bằng chứng 29/12/2026](../../docs/evidence/2026-12-29/README.md).
 
 ## Local
 

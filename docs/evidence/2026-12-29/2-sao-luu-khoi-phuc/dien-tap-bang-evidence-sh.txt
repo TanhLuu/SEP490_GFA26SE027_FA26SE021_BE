@@ -1,0 +1,59 @@
+DIỄN TẬP SAO LƯU + KHÔI PHỤC BẰNG deploy/evidence.sh --live, SAU KHI SỬA SCRIPT - 29/12/2026 23:56-23:59
+Trích mục 6, mục 10 và tổng kết của file kết quả.
+
+ 6. SAO LƯU DATABASE TỰ ĐỘNG (02:00 giờ VN)
+==================================================================
+Lịch trong container: 0 19 * * *   (UTC; '0 19' = 02:00 giờ VN)
+Các lần sao lưu do cron ghi log:
+database-backup-1  | 2026-12-24T19:00:29.449052275Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-25T19:00:30.428234980Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-26T19:00:29.533034799Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-27T19:00:28.190382376Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+database-backup-1  | 2026-12-28T19:00:29.687701772Z Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+Bản mới nhất của từng database:
+  ai_db                    20261229T153721Z-dae21f48.dump  21M
+  b2b_networking_db        20261229T153718Z-dc87d278.dump  884K
+  billing_payment_db       20261229T153719Z-f08a9e4d.dump  800K
+  community_event_db       20261229T153716Z-845b2d38.dump  11M
+  company_membership_db    20261229T153714Z-eabe486f.dump  9.2M
+  iam_db                   20261229T153713Z-86b28e9b.dump  808K
+  insights_audit_db        20261229T153720Z-ee5d2818.dump  3.0M
+  manual                   ai_db_before_da1291c4bf82_20261223065435.dump  20M
+  notification_db          20261229T153719Z-a8563e57.dump  2.7M
+  platform_tenant_db       20261229T153714Z-75617414.dump  376K
+Tổng dung lượng sao lưu: 741M
+  => ĐẠT: cron tự sao lưu đủ 9 database
+
+ 10. DIỄN TẬP SAO LƯU + KHÔI PHỤC (database tạm, không đụng database thật)
+==================================================================
+Đã backup và kiểm tra archive cho toàn bộ DB được cấu hình; chưa thử restore.
+Khôi phục thử: /backups/iam_db/20261229T165722Z-0106030b.dump -> bizconnect_restore_evidence
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+NOTICE:  database "bizconnect_restore_evidence" does not exist, skipping
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+Đã restore vào đúng DB tạm được chỉ định.
+Số bảng khôi phục được: 18
+WARNING:  database "postgres" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+HINT:  Rebuild all objects in this database that use the default collation and run ALTER DATABASE postgres REFRESH COLLATION VERSION, or build PostgreSQL with the right library version.
+Đã xóa database tạm.
+  => ĐẠT: sao lưu và khôi phục thử thành công (18 bảng)
+
+ TỔNG KẾT
+==================================================================
+[ĐẠT] 26 container chạy, không container lỗi
+[ĐẠT] mọi container chạy lâu dài có restart: unless-stopped
+[ĐẠT] web và API trả 200
+[ĐẠT] autoheal chạy, theo dõi 20 container
+[ĐẠT] 4 slot đã ghim phiên bản, slot đang phục vụ trả lời qua Traefik
+[ĐẠT] cron bật, 431 lần cập nhật thành công
+[ĐẠT] cron tự sao lưu đủ 9 database
+[ĐẠT] notification-service chạy với FCM bật
+[ĐẠT] Prometheus và Grafana hoạt động
+[ĐẠT] autoheal tự khởi động lại container treo (1 lần)
+[ĐẠT] sao lưu và khôi phục thử thành công (18 bảng)
+[ĐẠT] k6: các bài kiểm thử đạt
