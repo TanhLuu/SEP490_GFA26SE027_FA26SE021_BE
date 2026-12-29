@@ -1,0 +1,66 @@
+TẢI API SAU ĐĂNG NHẬP, SAU KHI SỬA - 29/12/2026 23:50-23:57 (giờ VN: UTC+7)
+
+Trung bình thời gian đáp của từng API (ms), cột là số người dùng ảo: 10, 20, 50, 100
+10 VU n 255 rps 3.8 loi 0.00% avg 86 med 70 p95 168 p99 190 max 217
+20 VU n 523 rps 7.7 loi 0.00% avg 79 med 65 p95 160 p99 197 max 405
+50 VU n 1290 rps 18.8 loi 0.00% avg 86 med 70 p95 178 p99 221 max 258
+100 VU n 2512 rps 36.6 loi 0.00% avg 118 med 92 p95 284 p99 396 max 557
+SuKien                161    154    167    235
+BangTin               151    143    155    220
+BaiMuaBan             143    148    146    196
+DanhBaB2B             139    132    138    197
+QuyenLoi               73     71     80    106
+LichHen                74     70     77    105
+ThongBao               54     54     58     80
+HiepHoiCuaToi          40     37     40     59
+ThongBaoChuaDoc        33     32     36     50
+HoaDon                 33     36     31     44
+TaiKhoan                7      6      6      9
+
+PostgreSQL từ chối kết nối trong lúc đo: 0 lần
+
+===== 10 NGƯỜI
+
+Result: PASSED_CONFIGURED_CHECKS; business samples: 255. Raw metrics saved to summary JSON.
+Metrics: requests=255 rps=3.8 p95_ms=168 p99_ms=190 error_pct=0.00 vus_max=10
+TESTID auth-api-20261229-165052-10vus gateway blue
+-rw-r--r-- 1 root root 18652 Dec 29 23:52 tests/loadtests/results/auth-api-20261229-165052-10vus.summary.json
+===== 20 NGƯỜI
+--- đang chịu tải 23:52:42: tải CPU 2.11
+61.78%	387.1MiB / 15.62GiB	deploy-platform-tenant-service-1
+58.83%	404.8MiB / 15.62GiB	deploy-postgres-1
+31.96%	656.5MiB / 15.62GiB	deploy-company-membership-service-1
+26.94%	385.5MiB / 15.62GiB	deploy-iam-service-1
+26.60%	114.3MiB / 15.62GiB	deploy-ai-service-1
+18.90%	192.3MiB / 15.62GiB	deploy-billing-payment-service-1
+
+Result: PASSED_CONFIGURED_CHECKS; business samples: 523. Raw metrics saved to summary JSON.
+Metrics: requests=523 rps=7.7 p95_ms=160 p99_ms=197 error_pct=0.00 vus_max=20
+TESTID auth-api-20261229-165212-20vus gateway blue
+-rw-r--r-- 1 root root 18695 Dec 29 23:53 tests/loadtests/results/auth-api-20261229-165212-20vus.summary.json
+===== 50 NGƯỜI
+--- đang chịu tải 23:54:02: tải CPU 4.79
+55.53%	463.4MiB / 15.62GiB	deploy-postgres-1
+51.85%	463.5MiB / 15.62GiB	deploy-company-membership-service-1
+51.48%	114.6MiB / 15.62GiB	deploy-ai-service-1
+47.46%	366.2MiB / 15.62GiB	deploy-iam-service-1
+27.53%	529.6MiB / 15.62GiB	deploy-b2b-networking-service-1
+23.76%	387.9MiB / 15.62GiB	deploy-platform-tenant-service-1
+
+Result: PASSED_CONFIGURED_CHECKS; business samples: 1290. Raw metrics saved to summary JSON.
+Metrics: requests=1290 rps=18.8 p95_ms=178 p99_ms=221 error_pct=0.00 vus_max=50
+TESTID auth-api-20261229-165332-50vus gateway blue
+-rw-r--r-- 1 root root 18669 Dec 29 23:54 tests/loadtests/results/auth-api-20261229-165332-50vus.summary.json
+===== 100 NGƯỜI
+--- đang chịu tải 23:55:23: tải CPU 6.18
+139.72%	235.6MiB / 15.62GiB	deploy-rabbitmq-1
+102.65%	551.6MiB / 15.62GiB	deploy-postgres-1
+99.28%	368MiB / 15.62GiB	deploy-iam-service-1
+95.39%	464.7MiB / 15.62GiB	deploy-company-membership-service-1
+34.47%	370.6MiB / 15.62GiB	deploy-b2b-networking-service-1
+29.96%	387.9MiB / 15.62GiB	deploy-platform-tenant-service-1
+
+Result: PASSED_CONFIGURED_CHECKS; business samples: 2512. Raw metrics saved to summary JSON.
+Metrics: requests=2512 rps=36.6 p95_ms=284 p99_ms=396 error_pct=0.00 vus_max=100
+TESTID auth-api-20261229-165453-100vus gateway blue
+-rw-r--r-- 1 root root 18607 Dec 29 23:56 tests/loadtests/results/auth-api-20261229-165453-100vus.summary.json

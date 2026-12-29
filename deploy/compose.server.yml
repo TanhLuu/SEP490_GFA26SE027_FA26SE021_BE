@@ -131,7 +131,7 @@ services:
     environment:
       <<: *caller-address
       RateLimiting__Enabled: "true"   # Per caller; the numbers are in the Gateway appsettings.json.
-      # 127.0.0.1:<port> means only a Cloudflare tunnel on this server reaches Traefik (docs/TRIEN-KHAI-PRODUCTION.md).
+      # 127.0.0.1:<port> means only a Cloudflare tunnel on this server reaches Traefik (docs/van-hanh/TRIEN-KHAI-PRODUCTION.md).
       Cloudflare__EntryPort: "${BIZCONNECT_HTTP_PORT:-80}"
     command: *quiet-logs
 

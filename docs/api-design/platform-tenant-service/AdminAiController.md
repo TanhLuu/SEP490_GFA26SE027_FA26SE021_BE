@@ -2,7 +2,7 @@
 
 ## Cấu hình dùng chung (12/12/2026)
 
-SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../AI-MODEL-RUNTIME.md).
+SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../ai/AI-MODEL-RUNTIME.md).
 
 GET runtime trả configured, configuration_source, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
 
@@ -205,12 +205,12 @@ sequenceDiagram
 ## 4. DELETE /api/admin/platform/ai/providers/{code}
 
 
-Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../ai/AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 5. DELETE /api/admin/platform/ai/models/{code}
 
 
-Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../ai/AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 7. GET /api/admin/platform/ai/providers
 
@@ -384,7 +384,7 @@ sequenceDiagram
 ## 8. PUT /api/admin/platform/ai/providers/{code}
 
 
-Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../ai/AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 9. POST /api/admin/platform/ai/providers/{code}/test
 
@@ -907,7 +907,7 @@ sequenceDiagram
 ## 12. PUT /api/admin/platform/ai/models/{code}
 
 
-Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
+Super Admin được IAM xác nhận có thể gửi lệnh cấu hình qua Platform đến AI. Xem [hợp đồng vận hành hiện tại](../../ai/AI-MODEL-RUNTIME.md): chọn cặp dùng chung qua GET/PUT runtime, không chọn theo gói. Runtime yêu cầu expectedVersion; tab cũ trả 409 AI_ADMIN_CONFIGURATION_CONFLICT.
 
 ## 13. GET /api/admin/platform/ai/tenant-usage
 

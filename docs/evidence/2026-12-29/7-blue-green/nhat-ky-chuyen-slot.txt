@@ -1,0 +1,31 @@
+== 22:47:30.595 rollback web
+2026-12-29T15:47:32Z web: rolling traffic back green -> blue (slot blue keeps its current image)
+Đã chuyển web sau kiểm tra health và xác nhận qua proxy.
+2026-12-29T15:47:37Z web: rollback complete, serving from blue
+== 22:47:37.178 xong, mã 0
+gateway=green
+web=blue
+== 22:47:53.964 deploy.sh web (đưa bản mới nhất trở lại)
+2026-12-29T15:48:00Z web: updating idle slot green
+ Container deploy-web-green-1 Running 
+2026-12-29T15:48:02Z web: switching traffic blue -> green
+Đã chuyển web sau kiểm tra health và xác nhận qua proxy.
+2026-12-29T15:48:07Z web: now serving from green (previous slot blue kept running for rollback)
+== 22:48:07.863 xong
+gateway=green
+web=green
+=== ĐO TỪ VPS
+web: 1057 lần gọi, lỗi 0, mã {200: 1057}, giữa 156 ms, p95 229 ms, chậm nhất 915 ms
+api: 727 lần gọi, lỗi 0, mã {200: 727}, giữa 153 ms, p95 202 ms, chậm nhất 577 ms
+22:47:18 giao diện bản green e983705d
+22:47:36 giao diện bản blue 4dda3442
+22:48:06 giao diện bản green e983705d
+deploy-web-green-1 Up 7 hours (healthy)
+deploy-web-blue-1 Up 23 hours (healthy)
+
+=== ĐO TỪ LAPTOP QUA INTERNET
+web: 942 lần gọi, lỗi 0, mã {200: 942}, giữa 194 ms, p95 277 ms, chậm nhất 744 ms
+api: 644 lần gọi, lỗi 0, mã {200: 644}, giữa 189 ms, p95 271 ms, chậm nhất 858 ms
+22:47:17 giao diện bản green e983705d
+22:47:35 giao diện bản blue 4dda3442
+22:48:05 giao diện bản green e983705d

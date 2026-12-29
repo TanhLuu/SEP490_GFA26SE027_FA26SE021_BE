@@ -7,7 +7,7 @@ Có hai entry point ở gốc BE, cả hai đều tự import 9 file seed SQL tr
 
 Không cần Python/.NET SDK trên máy đích; cần Docker Engine 26+ với Compose plugin hỗ trợ `include`, `!override` và `volume.subpath`.
 
-Không có bundle (máy mới, cần khóa mới hoặc môi trường sạch): xem [docs/CAI-DAT-KHONG-CO-BUNDLE.md](../../docs/CAI-DAT-KHONG-CO-BUNDLE.md).
+Không có bundle (máy mới, cần khóa mới hoặc môi trường sạch): xem [docs/cai-dat/CAI-DAT-KHONG-CO-BUNDLE.md](../../docs/cai-dat/CAI-DAT-KHONG-CO-BUNDLE.md).
 
 ## Chạy trên máy mới
 

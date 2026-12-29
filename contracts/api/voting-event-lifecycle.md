@@ -1,6 +1,6 @@
 # Biểu quyết và sự kiện
 
-Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/VONG-DOI-CONG-DONG.md). Trang này là hợp đồng API ghi thêm theo ngày: mục có ngày mới hơn thay thế mục cũ.
+Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/nghiep-vu/VONG-DOI-CONG-DONG.md). Trang này là hợp đồng API ghi thêm theo ngày: mục có ngày mới hơn thay thế mục cũ.
 
 ## Biểu quyết
 
@@ -89,7 +89,7 @@ Sự kiện:
 - Nếu đối chiếu chưa xong, tiến trình nền tự thử lại. Billing giữ khoản đã thu để hiệp hội hoàn bên ngoài và ghi nhận thủ công. Sau khi Billing xác nhận, Community chuyển sang `CANCELLED`, hủy các đăng ký còn hiệu lực và ghi thông báo trong cùng giao dịch.
 - Chỉ đóng phiên biểu quyết sau khi chốt danh sách cử tri. Nếu chưa chốt, đóng thủ công trả HTTP 409 `VOTING_ELIGIBILITY_NOT_READY`. Đến hạn mà vẫn chưa chốt thì hệ thống hủy phiên, không công bố kết quả và gửi `VOTING_UPDATED` đến người tạo và quản trị hiệp hội, mỗi tài khoản một lần.
 - Hiệp hội bị tạm đình chỉ trong thời gian biểu quyết, kể cả đã khôi phục: hệ thống hủy phiên, không công bố kết quả. Trong lúc chờ hủy, đóng sớm và `voter-list` trả 409 `VOTING_INTERRUPTED`. Chưa đọc được lịch sử đình chỉ thì trả 503 và phiên giữ nguyên.
-- Từ 22/12/2026, lời mời và lời nhắc bỏ phiếu không gửi khi thời gian biểu quyết trùng một lần tạm đình chỉ, kể cả đã khôi phục mà phiên chưa kịp hủy. Kết quả biểu quyết, sự kiện mới, mở đăng ký, nhắc lịch, chờ thanh toán và đổi liên kết họp: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, riêng chờ thanh toán 1 phút, không tính lần thử); hiệp hội `CLOSED` thì bỏ, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/VONG-DOI-CONG-DONG.md) mục 8. Các tin hủy, xác nhận, đổi lịch, ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài), điểm danh luôn được gửi.
+- Từ 22/12/2026, lời mời và lời nhắc bỏ phiếu không gửi khi thời gian biểu quyết trùng một lần tạm đình chỉ, kể cả đã khôi phục mà phiên chưa kịp hủy. Kết quả biểu quyết, sự kiện mới, mở đăng ký, nhắc lịch, chờ thanh toán và đổi liên kết họp: từ 22/12/2026, khi hiệp hội không hoạt động, worker giữ lại (outbox `FAILED`, `last_error = ASSOCIATION_NOT_ACTIVE`, 5 phút xét lại, riêng chờ thanh toán 1 phút, không tính lần thử); hiệp hội `CLOSED` thì bỏ, mở lại không gửi bù (so hạn gửi của tin với `lastClosedAt` mà Platform trả về). Không đọc được trạng thái hiệp hội thì thử lại. Bảng đầy đủ: [VONG-DOI-CONG-DONG.md](../../docs/nghiep-vu/VONG-DOI-CONG-DONG.md) mục 8. Các tin hủy, xác nhận, đổi lịch, ghi nhận hoàn phí (hiệp hội tự chuyển khoản bên ngoài), điểm danh luôn được gửi.
 
 ### Sự kiện phía doanh nghiệp (14/12/2026)
 

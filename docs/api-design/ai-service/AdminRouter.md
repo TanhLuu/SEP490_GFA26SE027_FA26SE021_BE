@@ -2,7 +2,7 @@
 
 ## Cấu hình dùng chung (12/12/2026)
 
-SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../AI-MODEL-RUNTIME.md).
+SA quản lý provider/model, chọn một CHAT và một EMBEDDING dùng chung qua Platform. Gói không chọn model. Xem [vận hành và hợp đồng hiện tại](../../ai/AI-MODEL-RUNTIME.md).
 
 GET runtime trả configured, code, version, chat, embedding, default_provider_base_url (Platform chuyển camelCase). PUT runtime nhận chat/embedding gồm provider_code/model_code, expected_version và embedding_reindex_confirmed. Backend probe trước khi lưu; version cũ trả 409, model không hợp lệ hoặc không kết nối được trả 422. Đổi embedding cần xác nhận tạo vector mới trong nền. Cặp dùng chung không thể tắt/xóa/thay danh tính khi đang chọn.
 

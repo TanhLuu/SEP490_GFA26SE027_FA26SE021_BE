@@ -146,7 +146,7 @@ Trên VPS, cũng đặt các mật khẩu PostgreSQL, chín tài khoản databas
 | Khóa mã hóa SMTP và cấu hình email nội bộ | Notification và IAM khi dùng email |
 | Firebase / PayOS | Khi bật push hoặc thanh toán tương ứng |
 
-**Các khóa và kết nối này chưa có một script Ubuntu tự cấu hình toàn bộ trong Compose chính.** Cần dùng bộ runtime configuration đầy đủ của môi trường triển khai. [Hướng dẫn backend lần đầu](../docs/CAU-HINH-BACKEND-LAN-DAU.md) giải thích các nhóm khóa và trust; script `Configure-LocalDevelopment.ps1` trong tài liệu đó dành cho runtime Development trên Windows.
+**Các khóa và kết nối này chưa có một script Ubuntu tự cấu hình toàn bộ trong Compose chính.** Cần dùng bộ runtime configuration đầy đủ của môi trường triển khai. [Hướng dẫn backend lần đầu](../docs/cai-dat/CAU-HINH-BACKEND-LAN-DAU.md) giải thích các nhóm khóa và trust; script `Configure-LocalDevelopment.ps1` trong tài liệu đó dành cho runtime Development trên Windows.
 
 IAM có nhánh Development tự tạo cặp RSA khi chưa cấu hình đường dẫn khóa. Compose chính chưa mount volume riêng cho các khóa đó, nên khi triển khai bền vững cần cấp khóa/đường dẫn lưu trữ rõ ràng và chia sẻ đúng public trust.
 
@@ -243,7 +243,7 @@ docker compose exec postgres psql -U postgres -d ai_db -v ON_ERROR_STOP=1 -c 'CR
 
 Image PostgreSQL đã có thư viện pgvector, nhưng init SQL hiện tại chưa bật extension trong `ai_db`. Một số migration AI yêu cầu extension này. Lệnh trên giữ nguyên extension nếu đã có.
 
-Nếu dùng database ngoài, thực hiện bước này trên đúng database AI bằng tài khoản quản trị của database đó; đọc mục 10.3. Một lựa chọn khác là cấp `AI_DATABASE_ADMIN_URL` đúng server để initializer AI cài extension theo [DATABASE-STARTUP.md](../docs/DATABASE-STARTUP.md).
+Nếu dùng database ngoài, thực hiện bước này trên đúng database AI bằng tài khoản quản trị của database đó; đọc mục 10.3. Một lựa chọn khác là cấp `AI_DATABASE_ADMIN_URL` đúng server để initializer AI cài extension theo [DATABASE-STARTUP.md](../docs/cai-dat/DATABASE-STARTUP.md).
 
 ### 3.3 Khởi động toàn bộ backend
 
@@ -339,7 +339,7 @@ Với volume PostgreSQL hoàn toàn mới, init SQL tạo chín database ứng d
 
 PostgreSQL vẫn có các database hệ thống của nó. Gateway không có database riêng.
 
-Service áp migration đã có trong code khi khởi động theo cấu hình `Database__AutoMigrate`; seed nền của service tương ứng được nạp một lần. Cấu trúc schema hiệp hội được provision theo luồng tạo hiệp hội và nâng cấp khi đã đăng ký. Xem [database startup](../docs/DATABASE-STARTUP.md).
+Service áp migration đã có trong code khi khởi động theo cấu hình `Database__AutoMigrate`; seed nền của service tương ứng được nạp một lần. Cấu trúc schema hiệp hội được provision theo luồng tạo hiệp hội và nâng cấp khi đã đăng ký. Xem [database startup](../docs/cai-dat/DATABASE-STARTUP.md).
 
 Init SQL chỉ chạy trên volume PostgreSQL mới. Đổi password trong `deploy/.env` ở một máy đã có database không tự đổi password của các role đã tạo.
 
@@ -501,7 +501,7 @@ Job danh mục chỉ đăng ký khi danh mục AI trống:
 - Provider URL: `http://ollama:11434/v1`.
 - Hai model enabled như bảng trên.
 
-Nếu danh mục đã tồn tại, bên vận hành kiểm tra URL/code theo [AI-MODEL-RUNTIME.md](../docs/AI-MODEL-RUNTIME.md). SA chỉ xem trạng thái và kiểm tra kết nối. `localhost` trong AI container trỏ tới AI container; dùng tên `ollama` để gọi service Ollama trong cùng mạng Docker.
+Nếu danh mục đã tồn tại, bên vận hành kiểm tra URL/code theo [AI-MODEL-RUNTIME.md](../docs/ai/AI-MODEL-RUNTIME.md). SA chỉ xem trạng thái và kiểm tra kết nối. `localhost` trong AI container trỏ tới AI container; dùng tên `ollama` để gọi service Ollama trong cùng mạng Docker.
 
 Có thể thử riêng model chat:
 
@@ -531,7 +531,7 @@ Mật khẩu tạm cần 10–128 ký tự, có chữ hoa, chữ thường, ch�
 
 Operator trả thông báo tạo tài khoản hoặc tài khoản đã tồn tại. Tài khoản hiện có được giữ lại. Lần đăng nhập đầu cần đổi mật khẩu và hoàn tất MFA. Operator này cần đầy đủ cấu hình IAM như service; nếu thiếu khóa, xử lý cấu hình trước khi thử lại.
 
-Super Admin mất cả điện thoại và mã khôi phục: xem lệnh `--reset-super-admin-mfa` ở [SUPER-ADMIN-BOOTSTRAP.md](../docs/SUPER-ADMIN-BOOTSTRAP.md#7-super-admin-mất-cả-điện-thoại-và-mã-khôi-phục).
+Super Admin mất cả điện thoại và mã khôi phục: xem lệnh `--reset-super-admin-mfa` ở [SUPER-ADMIN-BOOTSTRAP.md](../docs/cai-dat/SUPER-ADMIN-BOOTSTRAP.md#7-super-admin-mất-cả-điện-thoại-và-mã-khôi-phục).
 
 ### 7.3 Hoàn tất quyền AI và kiểm tra trên giao diện
 
@@ -546,9 +546,9 @@ Sau khi Web được triển khai/chạy và trỏ đúng Gateway:
 7. Với hỏi đáp tài liệu, tải tài liệu đúng hiệp hội và chờ xử lý/indexing.
 8. Thử một yêu cầu AI bằng tài khoản đủ quyền và kiểm tra câu trả lời.
 
-SMTP, PayOS và push Firebase được cấu hình theo chức năng bạn sử dụng. Xem [backend lần đầu](../docs/CAU-HINH-BACKEND-LAN-DAU.md), [chính sách AI](../docs/AI-USAGE-POLICY.md), [FCM](../docs/CAU-HINH-FCM.md) và [demo seed](../docs/CHAY-SEED-DEMO.md).
+SMTP, PayOS và push Firebase được cấu hình theo chức năng bạn sử dụng. Xem [backend lần đầu](../docs/cai-dat/CAU-HINH-BACKEND-LAN-DAU.md), [chính sách AI](../docs/ai/AI-USAGE-POLICY.md), [FCM](../docs/van-hanh/CAU-HINH-FCM.md) và [demo seed](../docs/cai-dat/CHAY-SEED-DEMO.md).
 
-Đặt `AI_BOOTSTRAP_LOCAL_MODELS=false` nếu tự quản lý danh mục. Warmup native hiện mặc định tắt trong Compose; warmup chỉ nạp model đã tải vào RAM/VRAM. Chi tiết phần cứng/model nằm ở [AI-MODEL-RUNTIME.md](../docs/AI-MODEL-RUNTIME.md).
+Đặt `AI_BOOTSTRAP_LOCAL_MODELS=false` nếu tự quản lý danh mục. Warmup native hiện mặc định tắt trong Compose; warmup chỉ nạp model đã tải vào RAM/VRAM. Chi tiết phần cứng/model nằm ở [AI-MODEL-RUNTIME.md](../docs/ai/AI-MODEL-RUNTIME.md).
 
 ## 8. Chạy kiểm thử tải bằng k6
 
@@ -852,7 +852,7 @@ curl.exe -fsS http://127.0.0.1:5901/health/ready
 
 Cấu hình backend/runtime keys ở mục 2.2 vẫn cần có. Với máy Windows đã chạy backend native, Docker có thể gặp trùng cổng; dùng đúng cấu hình cho runtime bạn chọn.
 
-SSH tunnel ở mục 6 cũng dùng được từ PowerShell có OpenSSH. Các ví dụ `read`, hàm `dc()` và lệnh `sudo` thuộc Bash/Ubuntu; dùng công cụ nhập secret của PowerShell hoặc [hướng dẫn Windows](../docs/CAU-HINH-BACKEND-LAN-DAU.md) cho thao tác tương ứng.
+SSH tunnel ở mục 6 cũng dùng được từ PowerShell có OpenSSH. Các ví dụ `read`, hàm `dc()` và lệnh `sudo` thuộc Bash/Ubuntu; dùng công cụ nhập secret của PowerShell hoặc [hướng dẫn Windows](../docs/cai-dat/CAU-HINH-BACKEND-LAN-DAU.md) cho thao tác tương ứng.
 
 ## 13. Các lệnh cần nhớ
 

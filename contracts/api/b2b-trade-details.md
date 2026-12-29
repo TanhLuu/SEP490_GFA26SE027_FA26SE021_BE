@@ -67,7 +67,7 @@ mời. Khi danh sách đang `PENDING` hoặc chỉ có xếp hạng từ khóa, 
 Vector được lưu theo đoạn và model. Khi bài chưa được lập chỉ mục đầy đủ, API trả
 `AI_MATCHING_INDEXING_IN_PROGRESS` để worker thử lại; giao diện không diễn giải trạng thái này thành
 “không tìm thấy”. Chi tiết thuật toán, migration và giới hạn kiểm chứng ở
-`docs/GHEP-DOI-TAC-B2B.md` của BE.
+`docs/nghiep-vu/GHEP-DOI-TAC-B2B.md` của BE.
 
 ## Migration và triển khai
 

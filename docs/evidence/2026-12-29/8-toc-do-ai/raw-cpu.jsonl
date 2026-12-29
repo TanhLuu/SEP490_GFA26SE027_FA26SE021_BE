@@ -1,0 +1,15 @@
+{"bai": "nap", "model": "qwen3-embedding:0.6b", "giay": 1.76, "load_s": 1.67}
+{"bai": "nap", "model": "qwen2.5:3b", "giay": 16.97, "load_s": 14.1}
+{"bai": "ps", "models": [{"name": "qwen2.5:3b", "size": 2262292233, "vram": 0, "ctx": 8192}, {"name": "qwen3-embedding:0.6b", "size": 1073500651, "vram": 0, "ctx": 2048}]}
+{"bai": "chat", "muc": "ngan", "lan": 1, "vao": 154, "ra": 128, "doc_tps": 88.8, "viet_tps": 13.85, "ttft": 1.954, "tong": 11.19, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 2, "vao": 153, "ra": 128, "doc_tps": 85.7, "viet_tps": 14.06, "ttft": 1.996, "tong": 11.1, "ket": "length"}
+{"bai": "chat", "muc": "ngan", "lan": 3, "vao": 152, "ra": 128, "doc_tps": 86.5, "viet_tps": 14.59, "ttft": 1.93, "tong": 10.71, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 1, "vao": 951, "ra": 128, "doc_tps": 54.6, "viet_tps": 13.32, "ttft": 17.61, "tong": 27.22, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 2, "vao": 949, "ra": 128, "doc_tps": 56.0, "viet_tps": 13.26, "ttft": 17.16, "tong": 26.82, "ket": "length"}
+{"bai": "chat", "muc": "vua", "lan": 3, "vao": 950, "ra": 128, "doc_tps": 55.4, "viet_tps": 13.14, "ttft": 17.369, "tong": 27.12, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 1, "vao": 2696, "ra": 128, "doc_tps": 38.2, "viet_tps": 10.88, "ttft": 70.836, "tong": 82.61, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 2, "vao": 2671, "ra": 128, "doc_tps": 39.1, "viet_tps": 11.21, "ttft": 68.635, "tong": 80.06, "ket": "length"}
+{"bai": "chat", "muc": "dai", "lan": 3, "vao": 2666, "ra": 128, "doc_tps": 39.5, "viet_tps": 11.19, "ttft": 67.85, "tong": 79.29, "ket": "length"}
+{"bai": "embed", "lan": 1, "doan": 8, "vao": 2081, "tong": 13.687, "tps": 152.0, "dim": 1024}
+{"bai": "embed", "lan": 2, "doan": 8, "vao": 2085, "tong": 12.466, "tps": 167.3, "dim": 1024}
+{"bai": "embed", "lan": 3, "doan": 8, "vao": 2094, "tong": 12.79, "tps": 163.7, "dim": 1024}

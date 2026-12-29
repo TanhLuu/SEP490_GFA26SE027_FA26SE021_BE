@@ -74,7 +74,7 @@ Nếu archive là schema dump, bổ sung `--schema` với đúng schema trong ma
 
 ## Kiểm thử
 
-Chạy `python -m unittest discover -s deploy/backup -p test_*.py -v`. Test kiểm tra restore guard, plan-only, single transaction, integrity, retention và quyền secret runtime; không chạm DB. Ghi kết quả PostgreSQL thật trong `plans/trang-thai-song-song.md` và [báo cáo G1](../../docs/do-an/KIEM-THU-VAN-HANH-G1.md).
+Chạy `python -m unittest discover -s deploy/backup -p test_*.py -v`. Test kiểm tra restore guard, plan-only, single transaction, integrity, retention và quyền secret runtime; không chạm DB. Kết quả khôi phục thật cả 9 database: [bằng chứng 29/12/2026](../../docs/evidence/2026-12-29/README.md).
 
 G1 ngày 21/10: cron thật đã tạo archive cho 9 DB, sau diễn tập lịch được trả về `0 2 * * *` (09:00 giờ Việt Nam). Archive Community đã restore vào `bizconnect_restore_g1_full_20261021`: 28 bảng, số dòng từng bảng, định nghĩa cột/chỉ mục và 240 constraint khớp nguồn. PostgreSQL 18 viết lại cast mảng varchar sang text thành cast từng phần tử khi restore; so sánh constraint chỉ chuẩn hóa đúng dạng tương đương này. DB tạm được giữ, không restore lần hai vào DB đó. `bizconnect_restore_g1_tenant_20261021` còn trống, dành cho thử schema hiệp hội sau khi Claude hoàn thành cutover. Không tự tạo schema giả để thay cho diễn tập này.
 
