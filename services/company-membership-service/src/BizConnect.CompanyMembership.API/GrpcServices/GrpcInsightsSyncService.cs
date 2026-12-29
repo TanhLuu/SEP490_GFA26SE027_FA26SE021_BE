@@ -6,31 +6,11 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 
 using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightEvidence;
-using BizConnect.CompanyMembership.Application.Features.Insights.Queries.ReadInsightSnapshot;
 namespace BizConnect.CompanyMembership.API.GrpcServices;
 [Authorize(AuthenticationSchemes = "InsightsRead")]
 public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncService.InsightsSyncServiceBase
 {
     private static readonly string[] Channels = ["membership-history", "admin-history"];
-
-    public override async Task<GetDailySnapshotsResponse> GetDailySnapshots(GetDailySnapshotsRequest request, ServerCallContext context)
-    {
-        Guid? tenantId = InsightEvidenceRequests.ParseTenantId(request.TenantId, InsightIdParsing.Lenient);
-        InsightEvidenceRequests.RequireSnapshotScope(context, tenantId);
-        var (start, end) = InsightEvidenceRequests.ValidateDailySnapshotPeriod(request.Start, request.End);
-
-        IReadOnlyList<InsightMetric> metrics;
-        using (BizConnect.Tenancy.TenantData.ForTenant(tenantId!.Value))
-            metrics = await mediator.Send(new ReadInsightSnapshotQuery(tenantId, start, end), context.CancellationToken);
-        var response = new GetDailySnapshotsResponse();
-        foreach (var m in metrics)
-        {
-            response.Metrics.Add(InsightProto.ToMetricItem(m.Producer, m.Code, m.TenantId, m.DimensionType, m.DimensionId,
-                m.DimensionLabel, m.Value, m.PeriodStart, m.PeriodEnd, m.CapturedAt));
-        }
-
-        return response;
-    }
 
     public override async Task<GetEvidencePageResponse> GetEvidencePage(GetEvidencePageRequest request, ServerCallContext context)
     {

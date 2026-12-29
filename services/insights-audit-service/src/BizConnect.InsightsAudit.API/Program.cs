@@ -53,10 +53,8 @@ if(args.Contains("--sync-insights",StringComparer.Ordinal)){
             ReportingRules.Require(Guid.TryParse(tenantText,out var parsed)&&parsed!=Guid.Empty,"INVALID_TENANT_SCOPE");
             tenant=Guid.Parse(tenantText);
         }
-        var start=DateTimeOffset.Parse(cfg["start"]!,System.Globalization.CultureInfo.InvariantCulture);
-        var end=DateTimeOffset.Parse(cfg["end"]!,System.Globalization.CultureInfo.InvariantCulture);
-        var result=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.External.OwnerProjectionSync>().RunAsync(cfg["source"]!,tenant,start,end,cfg.GetValue("max-pages",100),CancellationToken.None);
-        Console.WriteLine($"INSIGHTS_SYNC_OK Snapshots={result.Snapshots} Evidence={result.Evidence}");
+        var evidence=await scope.ServiceProvider.GetRequiredService<BizConnect.InsightsAudit.Infrastructure.External.OwnerProjectionSync>().SyncEvidenceAsync(cfg["source"]!,tenant,cfg.GetValue("max-pages",100),CancellationToken.None);
+        Console.WriteLine($"INSIGHTS_SYNC_OK Evidence={evidence}");
     }catch(InsightsFailure error){Console.Error.WriteLine(error.Code);Environment.ExitCode=1;}
     catch{Console.Error.WriteLine("INSIGHTS_SYNC_FAILED");Environment.ExitCode=1;}
     await app.DisposeAsync();return;

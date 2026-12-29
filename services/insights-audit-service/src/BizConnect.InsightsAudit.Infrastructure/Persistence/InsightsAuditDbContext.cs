@@ -5,8 +5,6 @@ namespace BizConnect.InsightsAudit.Infrastructure.Persistence;
 public sealed class InsightsAuditDbContext(DbContextOptions<InsightsAuditDbContext> options) : DbContext(options)
 {
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
-    public DbSet<MetricDefinition> MetricDefinitions => Set<MetricDefinition>();
-    public DbSet<MetricSnapshot> MetricSnapshots => Set<MetricSnapshot>();
     public DbSet<AuditExportJob> AuditExports => Set<AuditExportJob>();
     public DbSet<InboxMessage> Inbox => Set<InboxMessage>();
     public DbSet<EngagementNarrativeJob> EngagementNarrativeJobs => Set<EngagementNarrativeJob>();

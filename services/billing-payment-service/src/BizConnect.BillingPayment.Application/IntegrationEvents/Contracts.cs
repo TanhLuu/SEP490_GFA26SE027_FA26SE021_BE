@@ -84,29 +84,3 @@ public static class DeliveryRules
         }
     }
 }
-
-public enum InboxOutcome
-{
-    Processed,
-    Duplicate,
-    Retry,
-    Rejected,
-    Conflict
-}
-
-public interface IIntegrationEventHandler
-{
-    string EventType { get; }
-
-    int PayloadVersion { get; }
-
-    string ProducerService { get; }
-
-    Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct);
-}
-
-public interface IInboxProcessor
-{
-    // Verified producer comes from an authenticated transport boundary, never the untrusted body.
-    Task<InboxOutcome> DispatchVerifiedAsync(string verifiedProducer, IntegrationEnvelope envelope, CancellationToken ct);
-}

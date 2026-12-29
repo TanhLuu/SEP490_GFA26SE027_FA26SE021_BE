@@ -1,4 +1,3 @@
-using BizConnect.B2BNetworking.Application.Features.Insights.Queries.GetInsightSnapshot;
 using BizConnect.B2BNetworking.Application.Features.Insights.Queries.GetInsightEvidence;
 using BizConnect.Contracts.Insights.V1;
 using BizConnect.Insights;
@@ -12,24 +11,6 @@ namespace BizConnect.B2BNetworking.API.GrpcServices;
 public sealed class GrpcInsightsSyncService(ISender mediator) : InsightsSyncService.InsightsSyncServiceBase
 {
     private static readonly string[] Channels = ["connection-history", "meeting-history", "admin-history"];
-
-    public override async Task<GetDailySnapshotsResponse> GetDailySnapshots(GetDailySnapshotsRequest request, ServerCallContext context)
-    {
-        Guid? tenantId = InsightEvidenceRequests.ParseTenantId(request.TenantId, InsightIdParsing.Lenient);
-        InsightEvidenceRequests.RequireSnapshotScope(context, tenantId);
-        var (start, end) = InsightEvidenceRequests.ValidateDailySnapshotPeriod(request.Start, request.End);
-
-        var metrics = await mediator.Send(new GetInsightSnapshotQuery(tenantId, start, end), context.CancellationToken);
-        var response = new GetDailySnapshotsResponse();
-
-        foreach (var m in metrics)
-        {
-            response.Metrics.Add(InsightProto.ToMetricItem(m.Producer, m.Code, m.TenantId, m.DimensionType, m.DimensionId,
-                m.DimensionLabel, m.Value, m.PeriodStart, m.PeriodEnd, m.CapturedAt));
-        }
-
-        return response;
-    }
 
     public override async Task<GetEvidencePageResponse> GetEvidencePage(GetEvidencePageRequest request, ServerCallContext context)
     {

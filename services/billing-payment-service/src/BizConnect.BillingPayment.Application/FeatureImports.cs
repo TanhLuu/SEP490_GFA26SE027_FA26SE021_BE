@@ -12,7 +12,6 @@ global using BizConnect.BillingPayment.Application.Features.FinancialLifecycle;
 global using BizConnect.BillingPayment.Application.Features.FinancialLifecycle.Queries.PaymentAttempts;
 global using BizConnect.BillingPayment.Application.Features.Insights;
 global using BizConnect.BillingPayment.Application.Features.Insights.Queries.ReadInsightEvidence;
-global using BizConnect.BillingPayment.Application.Features.Insights.Queries.ReadInsightSnapshot;
 global using BizConnect.BillingPayment.Application.Features.Insights.Queries.ReadInsights;
 global using BizConnect.BillingPayment.Application.Features.Invoices;
 global using BizConnect.BillingPayment.Application.Features.Invoices.Commands.Issue;

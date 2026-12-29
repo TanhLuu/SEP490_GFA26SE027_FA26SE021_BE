@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using BizConnect.InsightsAudit.Application.Features.Audit;
 using BizConnect.InsightsAudit.Application.Features.Exports.Commands.ProcessExports;
-using BizConnect.InsightsAudit.Application.Features.Reports;
 using BizConnect.InsightsAudit.Domain.Entities;
 using BizConnect.InsightsAudit.Domain.Enums;
 using BizConnect.InsightsAudit.Infrastructure.Persistence;
@@ -30,11 +29,6 @@ public sealed class ReportExportTests : IAsyncLifetime
     { await fixture.ResetAsync(); factory = new(fixture); factory.Iam.Permissions.Add("INSIGHTS_AUDIT_READ"); client = factory.CreateClient(); Authenticate(); }
     public async Task DisposeAsync() { client.Dispose(); await factory.DisposeAsync(); }
     private void Authenticate() => client.DefaultRequestHeaders.Authorization = new("Bearer", factory.AccessToken());
-    private async Task CaptureAsync(Guid tenant, decimal value)
-    {
-        using var scope = factory.Services.CreateScope(); await scope.ServiceProvider.GetRequiredService<IReportStore>().CaptureAsync(
-            new OwnerMetric("company-membership-service", "MEMBERSHIP_ACTIVE", tenant, "NONE", null, null, value, period.Start, period.End, period.Start.AddHours(12)), CancellationToken.None);
-    }
     private async Task WithDbAsync(Func<InsightsAuditDbContext, Task> action)
     { using var scope = factory.Services.CreateScope(); await action(scope.ServiceProvider.GetRequiredService<InsightsAuditDbContext>()); }
     private Task RecordAsync(Guid tenant, string action) => WithDbAsync(async db =>
@@ -87,23 +81,23 @@ public sealed class ReportExportTests : IAsyncLifetime
     [Fact]
     public async Task RlsConnectionScope_OnlyReadsCurrentTenantWithoutWhereClause()
     {
-        var a = factory.Iam.Tenant; var b = Guid.NewGuid(); await CaptureAsync(a, 7); await CaptureAsync(b, 999);
+        var a = factory.Iam.Tenant; var b = Guid.NewGuid(); await RecordAsync(a, "OWN_ACTION"); await RecordAsync(b, "FOREIGN_ACTION");
         await using var connection = new NpgsqlConnection(fixture.ConnectionString); await connection.OpenAsync();
         await using (var role = new NpgsqlCommand("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user", connection)) Assert.False((bool)(await role.ExecuteScalarAsync())!);
-        await using (var flags = new NpgsqlCommand("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.\"MetricSnapshot\"'::regclass", connection)) Assert.True((bool)(await flags.ExecuteScalarAsync())!);
+        await using (var flags = new NpgsqlCommand("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.\"AuditEvent\"'::regclass", connection)) Assert.True((bool)(await flags.ExecuteScalarAsync())!);
         foreach (var tenant in new[] { a, b })
         {
             await using var scope = new NpgsqlCommand("SELECT set_config('app.tenant_scope','tenant',false),set_config('app.tenant_id',@tenant,false)", connection); scope.Parameters.AddWithValue("tenant", tenant.ToString()); await scope.ExecuteNonQueryAsync();
-            await using var query = new NpgsqlCommand("SELECT tenant_id FROM \"MetricSnapshot\"", connection); await using var rows = await query.ExecuteReaderAsync(); Assert.True(await rows.ReadAsync()); Assert.Equal(tenant, rows.GetGuid(0)); Assert.False(await rows.ReadAsync());
+            await using var query = new NpgsqlCommand("SELECT tenant_id FROM \"AuditEvent\"", connection); await using var rows = await query.ExecuteReaderAsync(); Assert.True(await rows.ReadAsync()); Assert.Equal(tenant, rows.GetGuid(0)); Assert.False(await rows.ReadAsync());
         }
     }
     [Fact]
-    public async Task RlsConnectionScope_RejectsMovingSnapshotToAnotherTenant()
+    public async Task RlsConnectionScope_RejectsMovingExportToAnotherTenant()
     {
-        await CaptureAsync(factory.Iam.Tenant, 7); await using var connection = new NpgsqlConnection(fixture.ConnectionString); await connection.OpenAsync();
+        using var response = await ExportAsync(); Assert.Equal(HttpStatusCode.Accepted, response.StatusCode); await using var connection = new NpgsqlConnection(fixture.ConnectionString); await connection.OpenAsync();
         await using var scope = new NpgsqlCommand("SELECT set_config('app.tenant_scope','tenant',false),set_config('app.tenant_id',@tenant,false)", connection); scope.Parameters.AddWithValue("tenant", factory.Iam.Tenant.ToString()); await scope.ExecuteNonQueryAsync();
-        await using var update = new NpgsqlCommand("UPDATE \"MetricSnapshot\" SET tenant_id=@other", connection); update.Parameters.AddWithValue("other", Guid.NewGuid());
+        await using var update = new NpgsqlCommand("UPDATE \"AuditExportJob\" SET tenant_id=@other", connection); update.Parameters.AddWithValue("other", Guid.NewGuid());
         var error = await Assert.ThrowsAsync<PostgresException>(() => update.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
-        await WithDbAsync(async db => Assert.Equal(factory.Iam.Tenant, (await db.MetricSnapshots.SingleAsync()).TenantId));
+        await WithDbAsync(async db => Assert.Equal(factory.Iam.Tenant, (await db.AuditExports.SingleAsync()).TenantId));
     }
 }
