@@ -26,10 +26,13 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
 
     public Task<bool> IsTenantEnabledAsync(Guid tenant, CancellationToken ct) => EnabledAsync(tenant, ct);
 
-    private async Task RequireAnyAsync(IEnumerable<Guid> tenants, CancellationToken ct)
+    /// <param name="noTenant">Reason when no association is left to check: the membership is missing, not the package.</param>
+    private async Task RequireAnyAsync(IEnumerable<Guid> tenants, CancellationToken ct, string noTenant = "ACTIVE_MEMBERSHIP_REQUIRED")
     {
+        var scopes = tenants.Distinct().ToArray();
+        if (scopes.Length == 0) throw new RequestFailure(403, noTenant);
         RequestFailure? unavailable = null;
-        foreach (var tenant in tenants.Distinct())
+        foreach (var tenant in scopes)
         {
             try { if (await EnabledAsync(tenant, ct)) return; }
             catch (RequestFailure e) when (e.Status == 503) { unavailable = e; }
@@ -44,7 +47,8 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
     public async Task RequireCompanyAsync(Guid company, CancellationToken ct)
     {
         if (!await companies.RefreshAsync(company, ct)) throw new RequestFailure(403, "ACTIVE_COMPANY_REQUIRED");
-        await RequireAnyAsync(await MembershipsAsync(company, ct), ct);
+        // The scanned company, not the caller.
+        await RequireAnyAsync(await MembershipsAsync(company, ct), ct, "ELIGIBLE_TARGET_COMPANY_REQUIRED");
     }
 
     public async Task RequireConversationAsync(Guid company, Guid conversation, CancellationToken ct)
@@ -130,7 +134,7 @@ public sealed class B2BPackageAccess(B2BNetworkingDbContext db, PrivateAuthority
                 var intro = await db.BusinessIntroductions.AsNoTracking().SingleOrDefaultAsync(x => x.IntroductionId == introduction
                     && (x.FromCompanyId == own || x.ToCompanyId == own), ct) ?? throw new RequestFailure(404, "INTRODUCTION_NOT_FOUND");
                 var shared = memberships.Intersect(await MembershipsAsync(intro.FromCompanyId, ct)).Intersect(await MembershipsAsync(intro.ToCompanyId, ct));
-                await RequireAnyAsync(shared, ct); return;
+                await RequireAnyAsync(shared, ct, "SAME_TENANT_MEMBERSHIP_REQUIRED"); return;
             }
             await RequireAnyAsync(memberships, ct); return;
         }

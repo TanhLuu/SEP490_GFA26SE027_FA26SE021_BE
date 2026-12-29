@@ -107,6 +107,7 @@ Schema `BusinessCardDetails` (ví dụ):
 | 401 | `UNAUTHENTICATED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
 | 403 | `ACTIVE_COMPANY_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 403 | `B2B_PACKAGE_DISABLED` | Không thỏa điều kiện thực hiện thao tác; xem mã lỗi tương ứng. |
+| 403 | `ELIGIBLE_TARGET_COMPANY_REQUIRED` | Thiếu thông tin hoặc điều kiện bắt buộc của thao tác. |
 | 404 | `BUSINESS_CARD_QR_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 404 | `BUSINESS_CARD_QR_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
 | 404 | `BUSINESS_CARD_QR_NOT_FOUND` | Không tìm thấy dữ liệu được yêu cầu. |
