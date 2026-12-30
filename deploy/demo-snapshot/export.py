@@ -158,7 +158,10 @@ def verify_references(container,db,storage,inventory_rows,allow_missing=False):
     pairs=json.loads(query(container,db,'SELECT coalesce(json_agg(x),\'[]\') FROM ('+' UNION ALL '.join(selects)+') x')) if selects else []
     missing=[]
     for pair in pairs:
-        file=pair['key']+'.bin' if db=='b2b_networking_db' else pair['key']
+        # A company logo reference carries its checksum: "{file}#{sha256}".
+        key,_,embedded=pair['key'].partition('#')
+        file=key+'.bin' if db=='b2b_networking_db' else key
+        pair['checksum']=pair['checksum'] or embedded
         if file not in inventory_rows:
             missing.append(file)
             if not allow_missing: raise RuntimeError('Missing referenced asset in '+db+' (object key suppressed)')
