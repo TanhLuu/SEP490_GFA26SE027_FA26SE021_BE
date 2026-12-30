@@ -29,7 +29,7 @@ Giữ chỉ mục và sourceVersion đã có để không thay citation lịch s
 |---|---|
 | Tài liệu lưu mỗi hiệp hội, tính mọi trạng thái | 5 |
 | Trang quy đổi mỗi tệp | 25 |
-| Dung lượng mỗi tệp | 5 MB |
+| Dung lượng mỗi tệp | 10 MB |
 | Ký tự trích xuất tối đa | 75.000 |
 | Định dạng tài liệu hiệp hội | TXT, DOC, DOCX |
 

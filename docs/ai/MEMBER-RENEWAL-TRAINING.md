@@ -40,7 +40,7 @@ Muốn quay lại bản cũ thì hoàn tác file mô hình trong git và triển
 - Chia doanh nghiệp 70/15/15 cho học, chọn ngưỡng và kiểm tra; một doanh nghiệp chỉ nằm ở một tập.
   Với OBSERVED còn chia theo thời gian: học trên quan sát cũ, kiểm tra trên quan sát mới nhất.
 - Thử ngưỡng 5–95%, bước 1%. Mục tiêu mặc định: cảnh báo đúng từ 60%, phát hiện từ 50%, gắn cờ tối đa 40%.
-  Trong các ngưỡng đạt mục tiêu, ưu tiên phát hiện rồi đến cảnh báo đúng.
+  Trong các ngưỡng đạt mục tiêu, chọn ngưỡng có F1 cao nhất; nếu bằng nhau thì ưu tiên cảnh báo đúng rồi đến phát hiện.
 - Mỗi tập chọn ngưỡng và kiểm tra cần ít nhất 30 dòng, 20 doanh nghiệp và 10 mẫu cho mỗi kết quả.
 - Điều kiện ghi mô hình: ít nhất 3 lượt kiểm định chéo hợp lệ, AUC trung bình và AUC chọn ngưỡng đều trên 0,5,
   đạt các mục tiêu và qua kiểm tra độ ổn định. Tập kiểm tra chỉ để báo cáo.
