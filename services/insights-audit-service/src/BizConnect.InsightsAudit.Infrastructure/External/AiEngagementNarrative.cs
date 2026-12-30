@@ -19,9 +19,7 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
 
     public async Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct)
     {
-        var body = new { tenant_id = tenant, retrieval_query = "association company membership",
-            external_source_ids = new[] { company.ToString("D"), tenant.ToString("D") },
-            source_types = new[] { "ASSOCIATION_PROFILE", "COMPANY_PUBLIC_PROFILE" }, top_k = 5,
+        var body = new { tenant_id = tenant,
             subject_type = "MEMBERSHIP_ASSESSMENT", external_subject_id = company.ToString("D"),
             subject_version = preparation.SubjectVersion,
             interaction_summary = preparation.InteractionSummaryJson };
@@ -68,7 +66,7 @@ public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync o
     // Only public codes cross the boundary; never forward provider messages or bodies.
     private static InsightsFailure DependencyFailure(string? code) => code switch
     {
-        "AI_CONTEXT_NOT_FOUND" or "AI_ANALYSIS_LIMIT_REACHED" => new(InsightsFailureKind.Unprocessable, code),
+        "AI_ANALYSIS_LIMIT_REACHED" => new(InsightsFailureKind.Unprocessable, code),
         "AI_ENTITLEMENT_DENIED" => new(InsightsFailureKind.Forbidden, code),
         "AI_PROVIDER_TIMEOUT" => new(InsightsFailureKind.Timeout, code),
         "AI_PROVIDER_INVALID_RESPONSE" or "AI_ENGAGEMENT_INVALID_RESPONSE" => new(InsightsFailureKind.BadDependency, code),

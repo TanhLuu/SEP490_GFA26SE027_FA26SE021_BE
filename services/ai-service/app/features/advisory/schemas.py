@@ -45,6 +45,8 @@ class AssistantRequest(GroundedAdvisoryRequest):
 
 
 class EngagementRequest(GroundedAdvisoryRequest):
+    # Unused by MEMBERSHIP_ASSESSMENT, which is written from the member's own figures.
+    retrieval_query: str | None = Field(default=None, min_length=1, max_length=2048, repr=False)
     external_source_ids: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=32)
     subject_type: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     external_subject_id: str = Field(min_length=1, max_length=128)

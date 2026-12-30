@@ -42,6 +42,23 @@ public sealed class VenueCheckInCommandHandlerTests
 
     [Trait("Type", "N")]
     [Fact]
+    public async Task ChecksInAPublicEventSeatTakenBeforeTheMembershipEnded()
+    {
+        var e = events.SeedEvent(EventStatus.OPEN);
+        Assert.Equal(ContentVisibility.PUBLIC, e.Visibility);
+        events.SeedRegistration(e);
+        requests.Returns(new EventParticipantContext(TestData.Tenant, TestData.Account, TestData.Company, true, TestData.Membership, false));
+        clock.Now = e.StartsAt;
+        var code = VenueCodes.Issue(key.Key!, TestData.Tenant, e.EventId, clock.Now);
+
+        var result = await Execute(new(TestData.Tenant, e.EventId, new(code.Code)));
+
+        Assert.True(result.Accepted);
+        Assert.Single(requests.Calls.OfType<RecordAttendanceCommand>());
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
     public async Task ChecksOwnRegistrationWithValidVenueCode()
     {
         var e = events.SeedEvent(EventStatus.OPEN);

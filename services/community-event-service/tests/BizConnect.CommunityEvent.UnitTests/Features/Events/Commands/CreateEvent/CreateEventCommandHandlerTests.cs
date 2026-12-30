@@ -2,6 +2,7 @@ using BizConnect.CommunityEvent.Application.Common;
 using BizConnect.CommunityEvent.Application.Features.Events.Commands.CreateEvent;
 using BizConnect.CommunityEvent.Application.Features.Events;
 using BizConnect.CommunityEvent.Domain.Enums;
+using BizConnect.CommunityEvent.Domain.Exceptions;
 using BizConnect.CommunityEvent.UnitTests.Common;
 using Xunit;
 
@@ -50,5 +51,18 @@ public sealed class CreateEventCommandHandlerTests
         var result = await Create(new(TestData.Tenant, draft));
         Assert.Equal(EventFormat.ONLINE, result.EventFormat);
         Assert.Null(result.OnlineUrl);
+    }
+
+    [Trait("Type", "A")]
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public async Task RejectsAnEventWithoutSeats(int? capacity)
+    {
+        var error = await Assert.ThrowsAsync<InputValidationException>(() =>
+            Create(new(TestData.Tenant, TestData.EventConfig() with { Capacity = capacity })));
+
+        Assert.Equal("EVENT_CAPACITY_INVALID", error.Code);
+        Assert.Empty(store.Events);
     }
 }

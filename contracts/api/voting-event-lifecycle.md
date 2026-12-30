@@ -21,7 +21,7 @@ Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/ngh
 ## Sự kiện
 
 - AA/nhân sự có quyền quản lý tạo sự kiện bằng form thủ công; lưu thành bản nháp rồi công bố. Không có luồng trợ lý lập kế hoạch hay xác nhận đề xuất AI. Các sự kiện và lịch trình đã tồn tại được giữ nguyên.
-- `capacity` tính theo người: một tài khoản đăng ký một người/một chỗ. Không có đăng ký nhóm.
+- `capacity` tính theo người: một tài khoản đăng ký một người/một chỗ. Không có đăng ký nhóm. Từ 30/12/2026 bắt buộc là số nguyên dương khi lưu và khi công bố (`EVENT_CAPACITY_INVALID`), kể cả sự kiện miễn phí và trực tuyến; không còn sự kiện không giới hạn chỗ.
 - `CONFIRMED`, `PENDING_PAYMENT` chiếm chỗ. `WAITLISTED`, `CANCELLED` không chiếm chỗ. Danh sách chờ được đôn theo `registered_at`, sau đó registration ID để phân xử đồng thời.
 - Đăng ký có phí giữ chỗ tối đa 15 phút, không vượt thời điểm đóng đăng ký/bắt đầu sự kiện. DTO bổ sung `holdExpiresAt`.
 - Hết hạn giữ chỗ hoặc hủy: Community giữ khóa sự kiện; Billing kiểm tra khoản thu và trạng thái PayOS, đóng liên kết thanh toán, sau đó mới hủy hóa đơn chưa thu tiền và trả chỗ. Lỗi mạng/kết quả chưa rõ không được coi là chưa thanh toán.
@@ -31,7 +31,7 @@ Luồng tổng thể và sơ đồ: [Vòng đời cộng đồng](../../docs/ngh
 - Worker tự đóng đăng ký ở hạn chót/thời điểm bắt đầu, và từ 13/12/2026 tự hoàn tất sự kiện (CLOSED → COMPLETED) ngay khi đến giờ kết thúc, không có thời gian chờ; CLOSED khác COMPLETED. Chỉ hoàn tất sau giờ kết thúc và sau khi xử lý hết đăng ký còn chờ thanh toán (khoản đang xử lý thì chờ lượt chạy sau). Từ 20/12/2026 không còn thao tác hoàn tất thủ công: worker là đường duy nhất.
 - AA xem tên người đăng ký, doanh nghiệp, trạng thái đăng ký và điểm danh. API danh sách đăng ký/điểm danh bổ sung `companyName`, `accountName`; thiếu tên hiển thị thông báo phù hợp, không dùng ID làm tên.
 - Hội viên dùng camera Mobile quét QR của sự kiện; Web hiển thị hướng dẫn và kết quả. Không phát QR cá nhân cho người tham dự. Giữ điểm danh thủ công/ngoại tuyến cho nhân sự có quyền. Người tham dự phải có đăng ký CONFIRMED; kiểm tra thời gian, đúng sự kiện và chống trùng.
-- Phạm vi chỉ còn `MEMBERS_ONLY`, `PUBLIC`. Trạng thái đăng ký chỉ còn `PENDING_PAYMENT`, `CONFIRMED`, `WAITLISTED`, `CANCELLED`. `REJECTED` của thao tác đồng bộ điểm danh ngoại tuyến vẫn là một kết quả hợp lệ riêng, không phải trạng thái đăng ký.
+- Phạm vi hiển thị chỉ còn `MEMBERS_ONLY`, `PUBLIC`. `PUBLIC` hiện thêm trên trang giới thiệu của hiệp hội; từ 30/12/2026, đăng ký sự kiện nào cũng cần là hội viên đang hoạt động (`EVENT_MEMBERS_ONLY`). Trạng thái đăng ký chỉ còn `PENDING_PAYMENT`, `CONFIRMED`, `WAITLISTED`, `CANCELLED`. `REJECTED` của thao tác đồng bộ điểm danh ngoại tuyến vẫn là một kết quả hợp lệ riêng, không phải trạng thái đăng ký.
 
 ## Cập nhật vòng đời (13/12/2026)
 

@@ -13,6 +13,10 @@ public static class EventRules
         return required ? amount : null;
     }
 
+    /// <summary>Every event states its number of seats; an unlimited one could take more people, and fees, than it can hold.</summary>
+    private static void EnsureCapacity(int? capacity) =>
+        InputValidation.Require(capacity is > 0, "EVENT_CAPACITY_INVALID", "capacity");
+
     public static Event Create(Guid tenant, Guid actor, EventConfiguration config, DateTimeOffset now)
     {
         if (tenant == Guid.Empty || actor == Guid.Empty)
@@ -117,8 +121,7 @@ public static class EventRules
         var onlineUrl = InputValidation.Text(c.OnlineUrl, 1000, "onlineUrl");
         if (c.StartsAt >= c.EndsAt || (c.RegistrationOpensAt is not null && c.RegistrationClosesAt is not null && c.RegistrationOpensAt >= c.RegistrationClosesAt) || c.RegistrationClosesAt > c.StartsAt || c.RegistrationOpensAt >= c.StartsAt)
             throw new InputValidationException("EVENT_TIME_INVALID", "endsAt");
-        if (c.Capacity is <= 0)
-            throw new InputValidationException("EVENT_CAPACITY_INVALID", "capacity");
+        EnsureCapacity(c.Capacity);
         if (c.Visibility is not (ContentVisibility.MEMBERS_ONLY or ContentVisibility.PUBLIC))
             throw new InputValidationException("EVENT_VISIBILITY_INVALID", "visibility");
         ValidateLocation(c.EventFormat, venue, address, onlineUrl, entity.Status != EventStatus.DRAFT);
@@ -150,6 +153,7 @@ public static class EventRules
         if (entity.Status == EventStatus.DRAFT && operation == "publish")
         {
             Fee(entity.PaymentRequired, entity.FeeAmount);
+            EnsureCapacity(entity.Capacity);
             InputValidation.Require(entity.StartsAt > now, "EVENT_TIME_INVALID", "startsAt");
             InputValidation.Require(entity.RegistrationClosesAt is null || entity.RegistrationClosesAt > now, "EVENT_REGISTRATION_EXPIRED", "registrationClosesAt");
             ValidateLocation(entity.EventFormat, entity.VenueName, entity.AddressText, entity.OnlineUrl, required: true);
