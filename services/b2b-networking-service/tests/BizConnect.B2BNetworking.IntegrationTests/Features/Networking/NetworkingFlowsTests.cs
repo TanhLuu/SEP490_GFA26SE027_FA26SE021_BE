@@ -78,6 +78,31 @@ public sealed class NetworkingFlowsTests : IAsyncLifetime
         var body = await response.Content.ReadAsStringAsync(); Assert.True(response.StatusCode == status, body);
         using var json = JsonDocument.Parse(body); Assert.Equal(code, json.RootElement.GetProperty("code").GetString());
     }
+    [Theory]
+    [InlineData("ACTIVE_COMPANY_REQUIRED")]
+    [InlineData("MEMBERSHIP_NOT_ACTIVE")]
+    [InlineData("TENANT_NOT_ACTIVE")]
+    public async Task OneRefusedCompanyDoesNotStopCountingTheOpenPostsOfTheOthers(string refusal)
+    {
+        var tenant = Guid.NewGuid();
+        // The worker reads companies in id order, so the refused one comes first.
+        var refused = Guid.Parse("00000000-0000-4000-8000-000000000001");
+        var other = Guid.Parse("ffffffff-ffff-4fff-bfff-ffffffffffff");
+        await SeedCompanyAsync(refused, tenant);
+        await SeedCompanyAsync(other, tenant);
+        await SeedNeedAsync(refused, tenant, NeedType.SELL, "Refused");
+        var counted = await SeedNeedAsync(other, tenant, NeedType.SELL, "Counted");
+        factory.External.RefusedCompanies[refused] = refusal;
+
+        using var worker = ActivatorUtilities.CreateInstance<MemberBenefitBaselineWorker>(factory.Services);
+        await worker.StartAsync(default);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!factory.External.Registered.ContainsKey(other) && DateTime.UtcNow < deadline) await Task.Delay(50);
+        await worker.StopAsync(default);
+
+        Assert.False(factory.External.Registered.ContainsKey(refused));
+        Assert.Equal([counted.BusinessNeedId.ToString("N")], factory.External.Registered[other]);
+    }
     [Fact]
     public async Task UnblockingRequiresBothCompaniesToWait()
     {

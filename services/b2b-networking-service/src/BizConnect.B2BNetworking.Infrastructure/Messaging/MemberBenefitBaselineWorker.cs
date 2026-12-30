@@ -44,8 +44,9 @@ public sealed class MemberBenefitBaselineWorker(IServiceScopeFactory scopes, ICo
                             await boundary.RegisterExistingAsync(pair.TenantId, pair.CompanyId, "B2B_ACTIVE_BUSINESS_NEED",
                                 ids.Select(x => x.ToString("N")).ToArray(), stoppingToken);
                         }
-                        catch (RequestFailure error) when (error.Status == 403 && error.Code == "MEMBERSHIP_NOT_ACTIVE")
+                        catch (RequestFailure error) when (error.Code is "MEMBERSHIP_NOT_ACTIVE" or "ACTIVE_COMPANY_REQUIRED" or "TENANT_NOT_ACTIVE")
                         {
+                            // The refusal concerns this company or association only: the others in the batch must still be counted.
                             // Membership can change without a B2B request refreshing its projection.
                             // Repair the snapshot so later polls exclude cancelled/suspended memberships.
                             await scope.ServiceProvider.GetRequiredService<ICompanyAuthority>().RefreshAsync(pair.CompanyId, stoppingToken);
