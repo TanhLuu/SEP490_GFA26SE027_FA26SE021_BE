@@ -63,6 +63,8 @@ public abstract class MembershipJourneyTestBase(PostgreSqlFixture fixture) : Com
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CompanyMembershipDbContext>();
         var now = DateTimeOffset.UtcNow;
+        // Approval stamps the company as verified, the same as the real registration flow.
+        (await db.Companies.FindAsync(company))!.VerifiedAt = now;
         db.Set<BusinessRegistration>().Add(new()
         {
             RegistrationId = Guid.NewGuid(), CompanyId = company, ApplicantAccountId = Guid.NewGuid(),
