@@ -240,7 +240,7 @@ Body `request` — `EventConfiguration`:
   "endsAt": "2026-11-22T09:00:00+07:00",
   "visibility": "PUBLIC",
   "paymentRequired": false,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "description": null,
@@ -267,7 +267,7 @@ Body `request` — `EventConfiguration`:
 | `endsAt` | Trường `EndsAt` của `EventConfiguration` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `visibility` | Trường `Visibility` của `EventConfiguration` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PUBLIC`, `MEMBERS_ONLY` | `"PUBLIC"` |
 | `paymentRequired` | Trường `PaymentRequired` của `EventConfiguration` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `capacity` | Trường `Capacity` của `EventConfiguration` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventConfiguration` | `integer` | Bắt buộc | Số nguyên dương | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventConfiguration` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventConfiguration` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `description` | Mô tả | `string` | Cho phép null | Xem Validation | `null` |
@@ -296,7 +296,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -331,7 +331,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -525,7 +525,7 @@ Schema `PageResult` (ví dụ):
       "venueName": null,
       "addressText": null,
       "registrationStatus": null,
-      "capacity": null,
+      "capacity": 100,
       "registeredCount": 1,
       "feeAmount": null,
       "waitlistedCount": 1
@@ -550,7 +550,7 @@ Schema `PageResult` (ví dụ):
 | `items[].venueName` | Trường `VenueName` của `PageResult` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].addressText` | Trường `AddressText` của `PageResult` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].registrationStatus` | Trường `RegistrationStatus` của `PageResult` | `enum (string)` | Cho phép null | Giá trị: `PENDING_PAYMENT`, `CONFIRMED`, `CANCELLED`, `WAITLISTED` | `null` |
-| `items[].capacity` | Trường `Capacity` của `PageResult` | `integer` | Cho phép null | Xem Validation | `null` |
+| `items[].capacity` | Trường `Capacity` của `PageResult` | `integer` | Cho phép null | Xem Validation | `100` |
 | `items[].registeredCount` | Trường `RegisteredCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].feeAmount` | Trường `FeeAmount` của `PageResult` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `items[].waitlistedCount` | Trường `WaitlistedCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -705,7 +705,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -740,7 +740,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -883,7 +883,7 @@ Action: `Update`.
 
 Cập nhật thao tác `Update` của `EventsController`. Luồng được xử lý bởi `UpdateEventCommand`.
 
-Bản nháp sửa được mọi cấu hình. Sau khi công bố (`PUBLISHED`, `OPEN`, `CLOSED`), sự kiện vẫn sửa được nội dung, địa điểm, lịch trình và sức chứa (không thấp hơn số chỗ đã có người giữ) cho đến khi kết thúc; thời gian chỉ sửa được trước giờ bắt đầu; phí và đối tượng tham gia giữ như đã công bố. Khi đổi thời gian hoặc địa điểm, mọi doanh nghiệp đang giữ chỗ hoặc trong danh sách chờ nhận thông báo `EVENT_REGISTRATION_UPDATED`.
+Bản nháp sửa được mọi cấu hình. Sau khi công bố (`PUBLISHED`, `OPEN`, `CLOSED`), sự kiện vẫn sửa được nội dung, địa điểm, lịch trình và sức chứa (không thấp hơn số chỗ đã có người giữ) cho đến khi kết thúc; thời gian chỉ sửa được trước giờ bắt đầu; phí và đối tượng hiển thị giữ như đã công bố. Khi đổi thời gian hoặc địa điểm, mọi doanh nghiệp đang giữ chỗ hoặc trong danh sách chờ nhận thông báo `EVENT_REGISTRATION_UPDATED`.
 
 Sự kiện `PUBLISHED` đã hẹn giờ mở đăng ký: xóa giờ mở (khi còn trước giờ bắt đầu và hạn đăng ký) sẽ mở đăng ký ngay. Sự kiện `PUBLISHED` cũ chưa từng hẹn giờ mở không tự mở; người quản lý chọn giờ mở đăng ký để worker mở.
 
@@ -930,7 +930,7 @@ Body `request` — `EventUpdateRequest`:
     "endsAt": "2026-11-22T09:00:00+07:00",
     "visibility": "PUBLIC",
     "paymentRequired": false,
-    "capacity": null,
+    "capacity": 100,
     "registrationOpensAt": null,
     "registrationClosesAt": null,
     "description": null,
@@ -960,7 +960,7 @@ Body `request` — `EventUpdateRequest`:
 | `configuration.endsAt` | Trường `EndsAt` của `EventUpdateRequest` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
 | `configuration.visibility` | Trường `Visibility` của `EventUpdateRequest` | `enum (string)` | Không nullable theo kiểu | Giá trị: `PUBLIC`, `MEMBERS_ONLY` | `"PUBLIC"` |
 | `configuration.paymentRequired` | Trường `PaymentRequired` của `EventUpdateRequest` | `boolean` | Không nullable theo kiểu | Xem Validation | `false` |
-| `configuration.capacity` | Trường `Capacity` của `EventUpdateRequest` | `integer` | Cho phép null | Xem Validation | `null` |
+| `configuration.capacity` | Trường `Capacity` của `EventUpdateRequest` | `integer` | Bắt buộc | Số nguyên dương | `100` |
 | `configuration.registrationOpensAt` | Trường `RegistrationOpensAt` của `EventUpdateRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `configuration.registrationClosesAt` | Trường `RegistrationClosesAt` của `EventUpdateRequest` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `configuration.description` | Mô tả | `string` | Cho phép null | Xem Validation | `null` |
@@ -989,7 +989,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -1024,7 +1024,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -1048,7 +1048,7 @@ Schema `EventDto` (ví dụ):
 | Status code | Code / loại | Description |
 | --- | --- | --- |
 | 400 | Model binding / DataAnnotations | Payload, kiểu dữ liệu hoặc ràng buộc model không hợp lệ |
-| 409 | `EVENT_PUBLISHED_TERMS_LOCKED` | Sự kiện đã công bố: không đổi phí hoặc đối tượng tham gia. |
+| 409 | `EVENT_PUBLISHED_TERMS_LOCKED` | Sự kiện đã công bố: không đổi phí hoặc đối tượng hiển thị. |
 | 409 | `EVENT_STARTED_TIMES_LOCKED` | Sự kiện đã bắt đầu: không đổi thời gian. |
 | 409 | `EVENT_REGISTRATION_TIMES_LOCKED` | Đăng ký đã đóng (`CLOSED`): không đổi giờ mở/đóng đăng ký; các thông tin khác vẫn sửa được. |
 | 400 | `EVENT_CAPACITY_BELOW_TAKEN` | Sức chứa thấp hơn số chỗ đã có người giữ. |
@@ -1224,7 +1224,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -1259,7 +1259,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -1452,7 +1452,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -1487,7 +1487,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -1679,7 +1679,7 @@ Schema `EventDto` (ví dụ):
   "venueName": null,
   "addressText": null,
   "onlineUrl": null,
-  "capacity": null,
+  "capacity": 100,
   "registrationOpensAt": null,
   "registrationClosesAt": null,
   "startsAt": "2026-11-22T09:00:00+07:00",
@@ -1715,7 +1715,7 @@ Schema `EventDto` (ví dụ):
 | `venueName` | Trường `VenueName` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `addressText` | Trường `AddressText` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
 | `onlineUrl` | Trường `OnlineUrl` của `EventDto` | `string` | Cho phép null | Xem Validation | `null` |
-| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `null` |
+| `capacity` | Trường `Capacity` của `EventDto` | `integer` | Cho phép null | Xem Validation | `100` |
 | `registrationOpensAt` | Trường `RegistrationOpensAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `registrationClosesAt` | Trường `RegistrationClosesAt` của `EventDto` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
 | `startsAt` | Trường `StartsAt` của `EventDto` | `string (ISO-8601)` | Không nullable theo kiểu | Xem Validation | `"2026-11-22T09:00:00+07:00"` |
@@ -1913,7 +1913,7 @@ Schema `PageResult` (ví dụ):
       "venueName": null,
       "addressText": null,
       "registrationStatus": null,
-      "capacity": null,
+      "capacity": 100,
       "registeredCount": 1,
       "feeAmount": null,
       "waitlistedCount": 1,
@@ -1942,7 +1942,7 @@ Schema `PageResult` (ví dụ):
 | `items[].venueName` | Trường `VenueName` của `PageResult` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].addressText` | Trường `AddressText` của `PageResult` | `string` | Cho phép null | Xem Validation | `null` |
 | `items[].registrationStatus` | Trường `RegistrationStatus` của `PageResult` | `enum (string)` | Cho phép null | Giá trị: `PENDING_PAYMENT`, `CONFIRMED`, `CANCELLED`, `WAITLISTED` | `null` |
-| `items[].capacity` | Trường `Capacity` của `PageResult` | `integer` | Cho phép null | Xem Validation | `null` |
+| `items[].capacity` | Trường `Capacity` của `PageResult` | `integer` | Cho phép null | Xem Validation | `100` |
 | `items[].registeredCount` | Trường `RegisteredCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
 | `items[].feeAmount` | Trường `FeeAmount` của `PageResult` | `number (decimal)` | Cho phép null | Xem Validation | `null` |
 | `items[].waitlistedCount` | Trường `WaitlistedCount` của `PageResult` | `integer` | Không nullable theo kiểu | Xem Validation | `1` |
@@ -2071,6 +2071,8 @@ Action: `Register`.
 ### Overview
 
 Thực hiện thao tác `Register` của `EventsController`. Luồng được xử lý bởi `RegisterForEventCommand`.
+
+Chỉ hội viên đang hoạt động mới đăng ký được, kể cả với sự kiện `PUBLIC`: `visibility` chỉ quyết định ai nhìn thấy sự kiện. Chỗ đã đăng ký trước khi hội viên hết hiệu lực vẫn được giữ.
 
 Doanh nghiệp bị từ chối nhận 403 có `code`: `EVENT_ROLE_NOT_ALLOWED` (không phải chủ doanh nghiệp), `EVENT_COMPANY_UNAVAILABLE` (doanh nghiệp không còn hoạt động), `EVENT_MEMBERS_ONLY` (sự kiện dành cho hội viên). Sai hiệp hội trả 403 không mã.
 

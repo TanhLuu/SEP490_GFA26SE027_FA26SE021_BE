@@ -28,6 +28,18 @@ public sealed class PublishEventCommandHandlerTests
         Assert.Empty(_w.Unit.Messages);
     }
 
+    [Trait("Type", "A")]
+    [Fact]
+    public async Task RejectsADraftSavedWithoutSeats()
+    {
+        var e = _w.Store.SeedEvent();
+        e.Capacity = null;
+        var error = await Assert.ThrowsAsync<InputValidationException>(() => Publish(new(TestData.Tenant, e.EventId, new(1))));
+        Assert.Equal("EVENT_CAPACITY_INVALID", error.Code);
+        Assert.Equal(EventStatus.DRAFT, e.Status);
+        Assert.Empty(_w.Unit.Messages);
+    }
+
     [Trait("Type", "N")]
     [Theory]
     [InlineData(false, EventStatus.OPEN)]

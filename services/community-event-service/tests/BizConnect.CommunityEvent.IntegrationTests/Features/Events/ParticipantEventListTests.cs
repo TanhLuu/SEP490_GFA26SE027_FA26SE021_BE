@@ -124,7 +124,7 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         var db = scope.ServiceProvider.GetRequiredService<CommunityEventDbContext>();
         var now = Factory.Clock.GetUtcNow();
         var draft = Domain.Rules.EventRules.Create(tenant, Guid.NewGuid(),
-            new("Online draft", now.AddDays(1), now.AddDays(2), EventFormat: EventFormat.ONLINE), now);
+            new("Online draft", now.AddDays(1), now.AddDays(2), Capacity: 20, EventFormat: EventFormat.ONLINE), now);
         db.Events.Add(draft);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
@@ -143,7 +143,7 @@ public sealed class ParticipantEventListTests(PostgreSqlFixture fixture) : Integ
         var now = Factory.Clock.GetUtcNow();
         const string link = "https://meet.example.org/private";
         var meeting = Domain.Rules.EventRules.Create(tenant, Guid.NewGuid(),
-            new("Online meeting", now.AddHours(1), now.AddHours(2), EventFormat: EventFormat.ONLINE, OnlineUrl: link), now);
+            new("Online meeting", now.AddHours(1), now.AddHours(2), Capacity: 20, EventFormat: EventFormat.ONLINE, OnlineUrl: link), now);
         Domain.Rules.EventRules.Transition(meeting, "publish", now);
         using var data = TenantData.ForTenant(tenant);
         using var scope = Factory.Services.CreateScope();

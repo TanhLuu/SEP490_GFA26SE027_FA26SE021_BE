@@ -8,7 +8,7 @@ using Xunit;
 
 namespace BizConnect.CommunityEvent.UnitTests.Features.Events.Commands.RegisterForEvent;
 
-/// <summary>Registration respects capacity, payment terms and duplicate prevention.</summary>
+/// <summary>Only active members can register, within capacity, payment and duplicate rules.</summary>
 [Trait("Scope", "Core")]
 public sealed class RegisterForEventCommandHandlerTests
 {
@@ -84,6 +84,29 @@ public sealed class RegisterForEventCommandHandlerTests
     [Trait("Type", "A")]
     [Fact]
     public Task ClosedEventCannotReserveOrCharge() => ClosedRegistrationCannotReserveASeatOrCharge(EventStatus.CLOSED);
+
+    [Trait("Type", "A")]
+    [Fact]
+    public Task CompanyOutsideTheAssociationCannotRegisterForAPublicEvent() => PublicEventRefuses(membership: null);
+
+    [Trait("Type", "A")]
+    [Fact]
+    public Task InactiveMemberCannotRegisterForAPublicEvent() => PublicEventRefuses(TestData.Membership);
+
+    /// <summary>A public event is shown to everyone, but only an active member takes a seat or is charged.</summary>
+    private async Task PublicEventRefuses(Guid? membership)
+    {
+        var e = _w.Store.SeedEvent(EventStatus.OPEN, paid: true);
+        Assert.Equal(ContentVisibility.PUBLIC, e.Visibility);
+        _w.Requests.Returns(_w.Boundary.Participant with { MembershipId = membership, MembershipActive = false });
+
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => Register(new(TestData.Tenant, e.EventId)));
+
+        Assert.Equal("EVENT_MEMBERS_ONLY", error.Code);
+        Assert.Empty(_w.Store.Registrations);
+        Assert.Empty(_w.Boundary.Provisions);
+        Assert.Equal(0, _w.Store.Flushes);
+    }
 
     private async Task ClosedRegistrationCannotReserveASeatOrCharge(EventStatus status)
     {
