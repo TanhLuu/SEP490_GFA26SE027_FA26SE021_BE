@@ -48,7 +48,10 @@ public static class DependencyInjection
         services.AddPrivateFileStorage();
         services.AddOwnedDatabase<PlatformTenantDbContext>(options => new PlatformTenantDbContext(options));
         services.AddHostedService<PlatformTenantSeedStartup>();
-        services.AddIntegrationRetention<PlatformTenantDbContext>(configuration);
+        // Activation asks for the prepared administrator, and a paid plan change for its original purchase, weeks later.
+        services.AddIntegrationRetention<PlatformTenantDbContext>(configuration, keepTypes:
+            [BizConnect.PlatformTenant.Application.Features.IntegrationEvents.IntegrationEventTypes.AssociationAdminAccessPreparationRequested,
+             BizConnect.PlatformTenant.Application.Features.IntegrationEvents.SubscriptionInvoiceRequest.EventType]);
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.
         services.AddSingleton(BizConnect.Protection.PersonalData.Configure(configuration));

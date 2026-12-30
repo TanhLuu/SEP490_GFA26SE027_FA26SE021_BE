@@ -22,10 +22,11 @@ public sealed record IntegrationRetentionOptions(bool Enabled, int OutboxDays = 
 
 // Some completed inbox rows remain permanent business evidence (e.g. Insights audit provenance).
 // SystemTables: the service keeps integration messages in public too; false when they live only in association schemas.
-public sealed record IntegrationRetentionPolicy(bool KeepInbox = false, bool SystemTables = true);
+// KeepTypes: event types whose completed rows are still read as evidence later (e.g. a prepared administrator), however old.
+public sealed record IntegrationRetentionPolicy(bool KeepInbox = false, bool SystemTables = true, params string[] KeepTypes);
 public sealed record IntegrationRetentionResult(int Outbox, int Inbox);
 
-/// <summary>Only terminal, timestamped integration messages expire. Pending/failed messages never do.</summary>
+/// <summary>Only terminal, timestamped integration messages expire. Pending/failed messages and the kept types never do.</summary>
 public sealed class IntegrationRetentionService<TDb>(TDb db, IntegrationRetentionOptions options,
     IntegrationRetentionPolicy policy, TimeProvider clock) where TDb : DbContext
 {
@@ -40,19 +41,21 @@ public sealed class IntegrationRetentionService<TDb>(TDb db, IntegrationRetentio
             if (isInbox && policy.KeepInbox) continue;
             var timestamp = entity.FindProperty(isInbox ? "ProcessedAt" : "PublishedAt");
             var status = entity.FindProperty("Status");
-            if (timestamp is null || status is null || entity.GetTableName() is not { } table) continue;
+            var type = entity.FindProperty("EventType");
+            if (timestamp is null || status is null || type is null || entity.GetTableName() is not { } table) continue;
             var store = StoreObjectIdentifier.Table(table, entity.GetSchema());
             using var quotes = new NpgsqlCommandBuilder();
             string Quote(string name) => quotes.QuoteIdentifier(name);
             var target = entity.GetSchema() is { } schema ? Quote(schema) + "." + Quote(table) : Quote(table);
             var stateColumn = Quote(status.GetColumnName(store)!); var timeColumn = Quote(timestamp.GetColumnName(store)!);
+            var typeColumn = Quote(type.GetColumnName(store)!);
             var terminal = isInbox ? "PROCESSED" : "PUBLISHED";
             var cutoff = now.AddDays(-(isInbox ? options.InboxDays : options.OutboxDays));
             // Identifiers come only from the EF model. Values are bound, never interpolated into SQL.
             // SKIP LOCKED avoids active deliveries; the predicate is repeated on DELETE as a final fence.
             var sql = $$"""
                 WITH expired AS (
-                  SELECT ctid FROM {{target}} WHERE {{stateColumn}} = {0} AND {{timeColumn}} < {1}
+                  SELECT ctid FROM {{target}} WHERE {{stateColumn}} = {0} AND {{timeColumn}} < {1} AND {{typeColumn}} <> ALL({3})
                   ORDER BY {{timeColumn}}, ctid LIMIT {2} FOR UPDATE SKIP LOCKED
                 )
                 DELETE FROM {{target}} AS message USING expired
@@ -60,7 +63,7 @@ public sealed class IntegrationRetentionService<TDb>(TDb db, IntegrationRetentio
                 """;
             for (var batch = 0; batch < options.MaxBatchesPerRun; batch++)
             {
-                var removed = await db.Database.ExecuteSqlRawAsync(sql, new object[] { terminal, cutoff, options.BatchSize }, ct);
+                var removed = await db.Database.ExecuteSqlRawAsync(sql, new object[] { terminal, cutoff, options.BatchSize, policy.KeepTypes }, ct);
                 if (isInbox) inbox += removed; else outbox += removed;
                 if (removed < options.BatchSize) break;
             }
@@ -109,13 +112,13 @@ public sealed class IntegrationRetentionWorker<TDb>(IServiceScopeFactory scopes,
 public static class IntegrationRetentionRegistration
 {
     public static IServiceCollection AddIntegrationRetention<TDb>(this IServiceCollection services, IConfiguration configuration,
-        bool keepInbox = false, bool systemTables = true) where TDb : DbContext
+        bool keepInbox = false, bool systemTables = true, params string[] keepTypes) where TDb : DbContext
     {
         var section = configuration.GetSection("IntegrationRetention");
         var options = new IntegrationRetentionOptions(section.GetValue("Enabled", false), section.GetValue("OutboxDays", 7),
             section.GetValue("InboxDays", 30), section.GetValue("BatchSize", 500), section.GetValue("MaxBatchesPerRun", 10), section.GetValue("IntervalMinutes", 60));
         options.Validate();
-        services.AddSingleton(options); services.AddSingleton(new IntegrationRetentionPolicy(keepInbox, systemTables));
+        services.AddSingleton(options); services.AddSingleton(new IntegrationRetentionPolicy(keepInbox, systemTables, keepTypes));
         services.AddScoped(sp => new IntegrationRetentionService<TDb>(sp.GetRequiredService<TDb>(), options,
             sp.GetRequiredService<IntegrationRetentionPolicy>(), sp.GetService<TimeProvider>() ?? TimeProvider.System));
         services.AddHostedService<IntegrationRetentionWorker<TDb>>();

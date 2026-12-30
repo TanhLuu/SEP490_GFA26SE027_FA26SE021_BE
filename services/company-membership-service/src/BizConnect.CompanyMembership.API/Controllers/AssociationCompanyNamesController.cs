@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BizConnect.CompanyMembership.API.Controllers;
-/// <summary>Payer names for an association's invoice list; also open to staff who may read the invoices.</summary>
+/// <summary>Company names for an association's invoice list and received support requests; also open to staff who may read either list.</summary>
 [ApiController, Authorize, Route("api/association/tenants/{tenantId:guid}/company-names"), RequestSizeLimit(65536)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AssociationCompanyNamesController(IMediator mediator) : ControllerBase
