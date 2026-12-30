@@ -18,7 +18,7 @@ from app.features.execution.feature_scope import ANALYSIS, scoped_feature
 def request_identity(request, summary, prompt, settings):
     return dict(tenant=str(request.tenant_id), subject_type=request.subject_type,
         subject_id=request.external_subject_id, subject_version=request.subject_version,
-        summary=hash_json(summary), retrieval_query=request.retrieval_query.strip(),
+        summary=hash_json(summary), retrieval_query=(request.retrieval_query or '').strip(),
         top_k=request.top_k or settings.rag_default_top_k,
         source_types=sorted(set(request.source_types or ())),
         external_source_ids=sorted(set(request.external_source_ids or ())),
@@ -74,8 +74,10 @@ class EngagementResultCache:
                 if models is None:
                     return None
                 # Engagement has no approved uploaded-document allowlist, just like its real retriever.
-                context = await context_manifest(session, request.tenant_id, request.source_types,
-                    request.external_source_ids, excluded_source_type=self.settings.association_document_source_type)
+                # Without a query nothing is looked up: the figures in the request are all the result depends on.
+                context = [] if request.retrieval_query is None else await context_manifest(session, request.tenant_id,
+                    request.source_types, request.external_source_ids,
+                    excluded_source_type=self.settings.association_document_source_type)
                 if context is None:
                     return None
                 return hash_json(dict(request=request_identity(request, summary, prompt, self.settings),

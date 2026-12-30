@@ -1771,7 +1771,7 @@ Content-Type: application/json
 | Field | Description | Data type | Null/required | Ràng buộc | Example |
 | --- | --- | --- | --- | --- | --- |
 | `tenant_id` | ID hiệp hội; đối chiếu tenant đã xác thực | `string (uuid)` | Bắt buộc | Xem Validation | `"11111111-1111-4111-8111-111111111111"` |
-| `retrieval_query` | Câu truy vấn tài liệu | `string` | Bắt buộc | Ký tự ≥ 1; Ký tự ≤ 2048 | `"Quy trình đăng ký tham dự sự kiện"` |
+| `retrieval_query` | Câu truy vấn tài liệu; MEMBERSHIP_ASSESSMENT không dùng, các loại khác bắt buộc | `string / null` | Có thể bỏ qua; nhận null | Ký tự ≥ 1; Ký tự ≤ 2048 | `"Quy trình đăng ký tham dự sự kiện"` |
 | `top_k` | Số kết quả tối đa | `integer / null` | Có thể bỏ qua; nhận null | ≥ 1; ≤ 100 | `5` |
 | `source_types` | Giới hạn loại nguồn khi truy xuất | `array<string> / null` | Có thể bỏ qua; nhận null | Phần tử ≥ 1; Phần tử ≤ 32 | `null` |
 | `external_source_ids` | Các nguồn được phép truy xuất | `array<string> / null` | Có thể bỏ qua; nhận null | Phần tử ≥ 1; Phần tử ≤ 32 | `null` |
@@ -1782,7 +1782,7 @@ Content-Type: application/json
 
 ### Response sample
 
-Với MEMBERSHIP_ASSESSMENT, engagement_level=UNKNOWN; assessment chứa observations (1–6 câu) và suggested_actions (1–3 câu); prompt_key=engagement.analysis, prompt_version=support-v2. Phân tích thông thường trả assessment=null.
+Với MEMBERSHIP_ASSESSMENT, AI chỉ viết từ số liệu trong interaction_summary, không tra cứu hồ sơ hay tài liệu nên bỏ qua bốn trường truy xuất và retrieved_chunk_count=0. engagement_level=UNKNOWN; assessment chứa observations (1–6 câu) và suggested_actions (1–3 câu); prompt_key=engagement.analysis, prompt_version=support-v2. Phân tích thông thường trả assessment=null.
 
 ```json
 {
@@ -1825,10 +1825,6 @@ Ví dụ request cho MEMBERSHIP_ASSESSMENT (interaction_summary là chuỗi JSON
 ```json
 {
   "tenant_id": "11111111-1111-4111-8111-111111111111",
-  "retrieval_query": "Quy trình đăng ký tham dự sự kiện",
-  "top_k": 5,
-  "source_types": null,
-  "external_source_ids": null,
   "subject_type": "MEMBERSHIP_ASSESSMENT",
   "external_subject_id": "22222222-2222-4222-8222-222222222222",
   "subject_version": "1",
@@ -1851,7 +1847,7 @@ Các nhánh lỗi thường gặp; những lỗi chọn model/quyền dùng chun
 | 401 | `AI_AUTH_REQUIRED` | Thiếu Bearer token service. |
 | 403 | `AI_AUTH_CALLER_FORBIDDEN` | Service, khóa ký, scope hoặc tenant không được phép thực hiện thao tác. |
 | 403 | `AI_ENTITLEMENT_DENIED` | Hiệp hội chưa có quyền sử dụng AI còn hiệu lực. |
-| 404 | `AI_CONTEXT_NOT_FOUND` | Chưa tìm thấy tài liệu hoặc bằng chứng phù hợp. |
+| 404 | `AI_CONTEXT_NOT_FOUND` | Chưa tìm thấy tài liệu hoặc bằng chứng phù hợp (không xảy ra với MEMBERSHIP_ASSESSMENT). |
 | 409 | `AI_ENGAGEMENT_IDEMPOTENCY_CONFLICT` | Khóa phân tích được dùng cho nội dung hoặc ngữ cảnh khác. |
 | 413 | `AI_REQUEST_TOO_LARGE` | Body HTTP vượt giới hạn byte của endpoint. |
 | 415 | `AI_JSON_REQUIRED` | Phải gửi Content-Type application/json, kể cả thao tác không có body. |

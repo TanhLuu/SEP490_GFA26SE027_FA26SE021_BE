@@ -75,7 +75,14 @@ public sealed class TestBoundaries : ICompanyAuthority, IB2BPackageAccess, IMemb
         return Task.FromResult(new MemberBenefitResult(true, null, 0, null, null));
     }
     public Task ReleaseAsync(MemberBenefitRequest request, CancellationToken ct) { Releases++; return Task.CompletedTask; }
-    public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct) => Task.CompletedTask;
+    public System.Collections.Concurrent.ConcurrentDictionary<Guid, string> RefusedCompanies { get; } = new();
+    public System.Collections.Concurrent.ConcurrentDictionary<Guid, IReadOnlyList<string>> Registered { get; } = new();
+    public Task RegisterExistingAsync(Guid tenant, Guid company, string code, IReadOnlyList<string> references, CancellationToken ct)
+    {
+        if (RefusedCompanies.TryGetValue(company, out var refusal)) throw new RequestFailure(403, refusal);
+        Registered[company] = references;
+        return Task.CompletedTask;
+    }
     public Task<AiMatchingResult> RecommendCompaniesForNeedAsync(MatchingContext context, CancellationToken ct)
     { AiCalls++; throw new RequestFailure(503, "AI_MATCHING_UNAVAILABLE"); }
 }

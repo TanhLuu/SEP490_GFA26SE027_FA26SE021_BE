@@ -10,7 +10,7 @@ from app.models import AiEngagementAnalysis
 from app.prompts.registry import PROMPTS
 from app.features.advisory.schemas import EngagementRequest, EngagementResult
 from app.features.knowledge.schemas import GroundedExecutionRequest, RetrievalRequest
-from app.features.execution.schemas import Message
+from app.features.execution.schemas import ExecutionRequest, Message
 from app.features.execution.advisory_support import data_block, find_result, normalized_text, scoped_execution_key, sha, validate_request
 from app.core.errors import ErrorCode, ExecutionError
 from app.features.engagement.engagement_cache import EngagementResultCache, request_identity
@@ -55,25 +55,25 @@ class EngagementAnalysisService:
         from app.features.engagement.member_assessment import assessment_facts, MemberAssessmentOutputValidator, RESPONSE_SCHEMA
         facts = assessment_facts(summary) if assessment_mode else None
         prompt = PROMPTS["member.assessment"] if assessment_mode else PROMPTS["engagement.analysis"]
+        # A member's support summary is written from its own figures only, so it looks up no profile or document:
+        # one that was missing or just expired must not stop the analysis.
+        retrieval = None if assessment_mode else self.retrieval(request)
+        request = request.model_copy(update=dict(retrieval_query=retrieval.query, source_types=retrieval.source_types,
+            external_source_ids=retrieval.external_source_ids) if retrieval else
+            dict(retrieval_query=None, top_k=None, source_types=None, external_source_ids=None))
+        execution_fields = dict(tenant_id=request.tenant_id, correlation_id=request.correlation_id, capability=prompt.key,
+            idempotency_key=scoped_execution_key([request.subject_type, request.external_subject_id], request.idempotency_key),
+            requested_max_output_tokens=self.settings.engagement_max_output_tokens)
         try:
-            command = GroundedExecutionRequest(**request.model_dump(exclude={"subject_type", "external_subject_id", "subject_version", "interaction_summary", "idempotency_key"}),
-                capability=prompt.key, idempotency_key=scoped_execution_key([request.subject_type, request.external_subject_id], request.idempotency_key),
-                requested_max_output_tokens=self.settings.engagement_max_output_tokens,
-                messages=(Message(role="user", content=data_block("INTERACTION", facts if assessment_mode else {
-                    "subject_type": request.subject_type, "external_subject_id": request.external_subject_id,
-                    "subject_version": request.subject_version, "summary": summary})),))
+            question = Message(role="user", content=data_block("INTERACTION", facts if assessment_mode else {
+                "subject_type": request.subject_type, "external_subject_id": request.external_subject_id,
+                "subject_version": request.subject_version, "summary": summary}))
+            command = (ExecutionRequest(**execution_fields, messages=(Message(role="system", content=prompt.instruction), question))
+                if assessment_mode else GroundedExecutionRequest(**execution_fields, messages=(question,),
+                    retrieval_query=request.retrieval_query, top_k=request.top_k, source_types=request.source_types,
+                    external_source_ids=request.external_source_ids))
         except ValidationError:
             raise ExecutionError(ErrorCode.ENGAGEMENT_INVALID_INPUT) from None
-        try:
-            # Run retrieval validation even when an earlier result can be reused.
-            retrieval = RetrievalRequest(tenant_id=request.tenant_id, query=request.retrieval_query,
-                top_k=request.top_k, source_types=request.source_types, external_source_ids=request.external_source_ids)
-        except ValidationError:
-            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT) from None
-        if (retrieval.top_k or self.settings.rag_default_top_k) > self.settings.rag_max_top_k:
-            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
-        request = request.model_copy(update=dict(retrieval_query=retrieval.query,
-            source_types=retrieval.source_types, external_source_ids=retrieval.external_source_ids))
         request_hash = hash_json(request_identity(request, summary, prompt, self.settings))
         replay = await self.cache.replay(request, request_hash)
         if replay is not None:
@@ -93,14 +93,16 @@ class EngagementAnalysisService:
             await lock_tenant(session, request.tenant_id)
             entitlement = await require_entitlement(session, request.tenant_id)
             await require_analysis_capacity(session, request.tenant_id, entitlement)
-        augmented, grounding = await self.grounded.prepare(command, prompt=prompt)
+        augmented, grounding = (command, None) if assessment_mode else await self.grounded.prepare(command, prompt=prompt)
+        # The evidence of a support summary is the member's figures themselves.
+        context_fingerprint = grounding.context_fingerprint if grounding else hash_json(facts)
         if cache_hash is not None and cache_hash != await self.cache.fingerprint(request, summary, prompt):
             cache_hash = None  # Context/policy changed during retrieval; do not publish a reusable cache entry.
         fingerprint = hash_json({"tenant_id": str(request.tenant_id), "subject_type": request.subject_type,
             "external_subject_id": request.external_subject_id, "subject_version": request.subject_version,
-            "summary_sha256": sha(summary), "retrieval_query": grounding.retrieval_query,
-            "top_k": grounding.top_k, "source_types": grounding.source_types,
-            "context_fingerprint": grounding.context_fingerprint, "prompt_key": prompt.key, "prompt_version": prompt.version})
+            "summary_sha256": sha(summary), "retrieval_query": request.retrieval_query,
+            "top_k": grounding.top_k if grounding else None, "source_types": request.source_types,
+            "context_fingerprint": context_fingerprint, "prompt_key": prompt.key, "prompt_version": prompt.version})
         model = AiEngagementAnalysis
         filters = [model.tenant_id == request.tenant_id, model.subject_type == request.subject_type,
                    model.external_subject_id == request.external_subject_id, model.idempotency_key == request.idempotency_key]
@@ -118,7 +120,7 @@ class EngagementAnalysisService:
                 execution_id=execution_id, idempotency_key=request.idempotency_key, input_fingerprint=fingerprint,
                 request_fingerprint=request_hash, cache_fingerprint=cache_hash,
                 cache_expires_at=utc_now() + timedelta(seconds=self.settings.engagement_cache_seconds) if cache_hash else None,
-                context_fingerprint=grounding.context_fingerprint, retrieved_chunk_count=grounding.retrieved_chunk_count,
+                context_fingerprint=context_fingerprint, retrieved_chunk_count=grounding.retrieved_chunk_count if grounding else 0,
                 prompt_key=prompt.key, prompt_version=prompt.version, engagement_level="UNKNOWN" if assessment_mode else value["engagement_level"],
                 rationale_text=rationale, rationale_sha256=sha(rationale),
                 assessment_json=value if assessment_mode else None))
@@ -138,6 +140,17 @@ class EngagementAnalysisService:
             execution_id=execution.execution_id, timeout=self.settings.provider_timeout_seconds + 2,
             caller_fingerprint=request_hash)
         return self.response(row, execution.duplicate)
+
+    def retrieval(self, request: EngagementRequest) -> RetrievalRequest:
+        try:
+            # Checked even when an earlier result can be reused.
+            retrieval = RetrievalRequest(tenant_id=request.tenant_id, query=request.retrieval_query,
+                top_k=request.top_k, source_types=request.source_types, external_source_ids=request.external_source_ids)
+        except ValidationError:
+            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT) from None
+        if (retrieval.top_k or self.settings.rag_default_top_k) > self.settings.rag_max_top_k:
+            raise ExecutionError(ErrorCode.CONTEXT_INVALID_INPUT)
+        return retrieval
 
     @staticmethod
     def response(row, duplicate):

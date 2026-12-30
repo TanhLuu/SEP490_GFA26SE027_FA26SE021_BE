@@ -22,7 +22,7 @@ public sealed class RegisterForEventCommandHandler(IEventRegistrationStore regis
         Guid? invoiceRequestId = null;
         var registration = await WithEventLockAsync(tenant, id, async e =>
         {
-            EventAccessRules.EnsureEligible(e, context);
+            EventAccessRules.EnsureCanRegister(e, context);
             EventRules.EnsureRegistrationOpen(e, clock.GetUtcNow());
             if (await registrationStore.RegistrationAsync(id, context.AccountId, ct)is { Status: not EventRegistrationStatus.CANCELLED })
                 throw new ConflictException();
