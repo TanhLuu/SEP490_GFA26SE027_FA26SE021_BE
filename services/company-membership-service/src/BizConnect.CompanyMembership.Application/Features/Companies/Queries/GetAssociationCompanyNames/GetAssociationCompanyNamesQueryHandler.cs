@@ -9,7 +9,7 @@ public sealed class GetAssociationCompanyNamesQueryHandler(IBusinessActor actor,
 {
     public async Task<IReadOnlyList<CompanyName>> Handle(GetAssociationCompanyNamesQuery request, CancellationToken ct)
     {
-        await actor.InvoiceReaderAsync(request.TenantId, ct);
+        await actor.CompanyNameReaderAsync(request.TenantId, ct);
         Rules.Require(request.CompanyIds is { Count: > 0 and <= 100 } && request.CompanyIds.All(id => id != Guid.Empty),
             400, "INVALID_COMPANY_IDS");
         var ids = request.CompanyIds!.Distinct().ToArray();

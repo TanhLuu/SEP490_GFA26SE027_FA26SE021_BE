@@ -13,7 +13,7 @@ namespace BizConnect.IAM.Application.Features.Authorization.Commands.CompanyOwne
 public sealed class CompanyOwnerAccessCommandHandler(IProvisioningLedger ledger, IProvisioningLookups lookups,
     ISystemRoleAssignmentService roles, TimeProvider clock) : IRequestHandler<CompanyOwnerAccessCommand, CompanyOwnerAccessResult>
 {
-    private const string EventType = "company.owner-access.v1";
+    public const string EventType = "company.owner-access.v1";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public Task<CompanyOwnerAccessResult> Handle(CompanyOwnerAccessCommand command, CancellationToken ct)

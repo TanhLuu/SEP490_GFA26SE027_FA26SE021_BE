@@ -27,7 +27,11 @@ public static class DependencyInjection
     {
         services.AddOwnedDatabase<IAMDbContext>(options => new IAMDbContext(options));
         services.AddHostedService<AuthorizationSeedStartup>();
-        services.AddIntegrationRetention<IAMDbContext>(configuration);
+        // These commands are the record of who administers an association or owns a company (IProvisioningLedger).
+        services.AddIntegrationRetention<IAMDbContext>(configuration, keepTypes:
+            [BizConnect.IAM.Application.Features.Administration.Commands.ProvisionAdministrator.ProvisionAdministratorCommandHandler.EventType,
+             BizConnect.IAM.Application.Features.Authorization.Commands.PlatformTenantAccess.PlatformTenantAccessCommandHandler.EventType,
+             BizConnect.IAM.Application.Features.Authorization.Commands.CompanyOwnerAccess.CompanyOwnerAccessCommandHandler.EventType]);
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
         // Encryption keys of personal data (phone, contact e-mail); Production refuses to start without them.
