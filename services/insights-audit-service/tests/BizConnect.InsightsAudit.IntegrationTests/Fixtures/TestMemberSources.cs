@@ -16,7 +16,7 @@ internal sealed class TestClock : TimeProvider
 
 /// <summary>Members, their activity, the trained classifier and the alert, answered without the other services.</summary>
 internal sealed class TestSources(Guid tenant, TestClock clock)
-    : IEngagementTenantMembers, IEngagementAssessmentFacts, IEngagementClassifier, IEngagementAlerts
+    : IEngagementTenantMembers, IEngagementAssessmentFacts, IEngagementClassifier, IEngagementAlerts, IMemberOpenActivities
 {
     private readonly Dictionary<Guid, (EngagementMember Member, int? Current, int Previous, bool Renewed)> members = [];
     public HashSet<Guid> Unavailable { get; } = [];
@@ -58,6 +58,10 @@ internal sealed class TestSources(Guid tenant, TestClock clock)
         return Task.FromResult(new ClassificationBatch(model, rows.ToArray()));
     }
 
+    public List<OpenActivity> Open { get; } = [];
+    public Task<IReadOnlyList<OpenActivity>> ReadAsync(Guid tenantId, Guid company, Guid membership, Guid correlation, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<OpenActivity>>(Open);
+
     public Task NotifyAsync(Guid tenantId, DateOnly period, IReadOnlyList<string> companyNames, int count, CancellationToken ct)
     {
         AlertsSent += count;
@@ -78,6 +82,8 @@ internal sealed class TestSources(Guid tenant, TestClock clock)
             services.AddSingleton<IEngagementClassifier>(this);
             services.RemoveAll<IEngagementAlerts>();
             services.AddSingleton<IEngagementAlerts>(this);
+            services.RemoveAll<IMemberOpenActivities>();
+            services.AddSingleton<IMemberOpenActivities>(this);
             more?.Invoke(services);
         }));
 }

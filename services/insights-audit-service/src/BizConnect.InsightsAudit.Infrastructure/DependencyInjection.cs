@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddDbContext<InsightsAuditDbContext>((sp, options) => options.UseNpgsql(connection).WithRedisInvalidation(sp).UseTenantSession(sp));
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<EngagementMemberRefresh>();
+        services.AddScoped<IMemberOpenActivities, MemberOpenActivities>();
+        services.AddScoped<MemberCareReader>();
         services.AddSingleton<IExportFiles>(_=>new LocalExportFiles(config["Exports:Root"]??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BizConnect","InsightsExports")));
         services.AddScoped<IAuditStore, AuditStore>();
         services.AddScoped<IAuditActorNames, BizConnect.InsightsAudit.Infrastructure.External.AuditActorNameClient>();

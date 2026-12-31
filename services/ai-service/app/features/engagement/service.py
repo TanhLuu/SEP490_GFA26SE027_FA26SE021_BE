@@ -52,7 +52,7 @@ class EngagementAnalysisService:
         request = validate_request(request, EngagementRequest, ErrorCode.ENGAGEMENT_INVALID_INPUT)
         summary = normalized_text(request.interaction_summary, self.settings.engagement_max_input_chars, self.settings, ErrorCode.ENGAGEMENT_INVALID_INPUT)
         assessment_mode = request.subject_type == "MEMBERSHIP_ASSESSMENT"
-        from app.features.engagement.member_assessment import assessment_facts, MemberAssessmentOutputValidator, RESPONSE_SCHEMA
+        from app.features.engagement.member_assessment import assessment_facts, care_points, MemberAssessmentOutputValidator, response_schema
         facts = assessment_facts(summary) if assessment_mode else None
         prompt = PROMPTS["member.assessment"] if assessment_mode else PROMPTS["engagement.analysis"]
         # A member's support summary is written from its own figures only, so it looks up no profile or document:
@@ -65,7 +65,7 @@ class EngagementAnalysisService:
             idempotency_key=scoped_execution_key([request.subject_type, request.external_subject_id], request.idempotency_key),
             requested_max_output_tokens=self.settings.engagement_max_output_tokens)
         try:
-            question = Message(role="user", content=data_block("INTERACTION", facts if assessment_mode else {
+            question = Message(role="user", content=data_block("INTERACTION", care_points(facts) if assessment_mode else {
                 "subject_type": request.subject_type, "external_subject_id": request.external_subject_id,
                 "subject_version": request.subject_version, "summary": summary}))
             command = (ExecutionRequest(**execution_fields, messages=(Message(role="system", content=prompt.instruction), question))
@@ -129,7 +129,7 @@ class EngagementAnalysisService:
             execution = await self.grounded.execution.execute(augmented, grounding=grounding, prompt=prompt,
                 validator=(MemberAssessmentOutputValidator(facts, self.settings.engagement_max_rationale_chars) if assessment_mode else
                     EngagementAnalysisOutputValidator(self.settings.engagement_max_rationale_chars, vietnamese=True)), success_writer=persist,
-                **({'response_schema': RESPONSE_SCHEMA} if assessment_mode else {}),
+                **({'response_schema': response_schema(facts)} if assessment_mode else {}),
                 request_identity=request_hash)
         except ExecutionError as failure:
             if failure.code == ErrorCode.IDEMPOTENCY_CONFLICT:

@@ -1782,7 +1782,7 @@ Content-Type: application/json
 
 ### Response sample
 
-Với MEMBERSHIP_ASSESSMENT, AI chỉ viết từ số liệu trong interaction_summary, không tra cứu hồ sơ hay tài liệu nên bỏ qua bốn trường truy xuất và retrieved_chunk_count=0. engagement_level=UNKNOWN; assessment chứa observations (1–6 câu) và suggested_actions (1–3 câu); prompt_key=engagement.analysis, prompt_version=support-v2. Phân tích thông thường trả assessment=null.
+Với MEMBERSHIP_ASSESSMENT, AI chỉ viết lại các ý trong care của interaction_summary (bắt buộc có), không tra cứu hồ sơ hay tài liệu nên bỏ qua bốn trường truy xuất và retrieved_chunk_count=0. engagement_level=UNKNOWN; assessment chứa observations (mỗi câu ứng với một ý trong care.insights) và suggested_actions (mỗi câu ứng với một mục trong care.focus), tối đa 3 câu mỗi loại; prompt_key=engagement.analysis, prompt_version=support-v3. Phân tích thông thường trả assessment=null.
 
 ```json
 {
