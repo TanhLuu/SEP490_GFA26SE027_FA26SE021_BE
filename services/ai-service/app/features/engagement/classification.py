@@ -6,6 +6,8 @@ from app.features.engagement.renewal_features import ACTIVITY_FEATURES, FEATURE_
 from app.features.engagement.renewal_model import probability
 
 MAX_REASONS = 3
+# These inputs correct the score but tell an association nothing it can act on. The term end is shown on its own.
+NEVER_A_REASON = ("months_to_term_end", "applicable_channels", "posts_available", "connections_available")
 
 
 def classify_member(model, signals) -> ClassifiedMember:
@@ -27,8 +29,7 @@ def classify_member(model, signals) -> ClassifiedMember:
     # An activity the member was never offered is not a reason, whatever its (zero) input pushed.
     pushes = [(name, weight) for name, weight in zip(FEATURE_NAMES, effects)
               if (weight > 0) == attention and abs(weight) >= 0.05
-              and name not in ("applicable_channels", "posts_available", "connections_available")
-              and not (name == "months_to_term_end" and observation.days_to_term_end is None)
+              and name not in NEVER_A_REASON
               and not (name == "long_change" and observation.older_total is None)
               and not (name == "event_rate" and (not observation.event_opportunities or observation.events_attended is None))
               and not (name == "community_rate" and (not observation.community_opportunities or observation.community_participations is None))

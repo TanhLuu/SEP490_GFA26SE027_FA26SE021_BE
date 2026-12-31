@@ -16,7 +16,7 @@ class TrainingParameters:
     """The defaults are the values of the shipped model."""
     seed: int = 20261108
     lr_c: float = 1.0
-    target_precision: float = 0.6
+    target_precision: float = 0.65
     minimum_recall: float = 0.5
     maximum_flagged_share: float = 0.4
 
@@ -103,8 +103,14 @@ def choose_threshold(curve, parameters):
 
 def _export(model):
     scaler, estimator = model.named_steps["scale"], model.named_steps["model"]
-    body = {"coefficients": estimator.coef_[0].tolist(), "intercept": float(estimator.intercept_[0]),
-            "mean": scaler.mean_.tolist(), "scale": scaler.scale_.tolist()}
+    coefficients, mean, scale = estimator.coef_[0].tolist(), scaler.mean_.tolist(), scaler.scale_.tolist()
+    intercept = float(estimator.intercept_[0])
+    # The same probabilities, but the direction is measured from "unchanged" instead of from the average member.
+    # Otherwise a slightly falling activity could be shown as a reason that lowers the risk.
+    direction = FEATURE_NAMES.index("long_change")
+    intercept -= coefficients[direction] * mean[direction] / scale[direction]
+    mean[direction] = 0.0
+    body = {"coefficients": coefficients, "intercept": intercept, "mean": mean, "scale": scale}
     return validate_artifact({"format": FORMAT, "feature_version": FEATURE_VERSION,
                               "feature_names": list(FEATURE_NAMES), "model": body})
 
@@ -115,6 +121,9 @@ CHANNEL_MASKS = tuple(mask for mask in range(1, 15) if mask != 8)
 
 def _mask_channels(o, mask):
     changes = {code: None for i, code in enumerate(ACTIVITY_FEATURES) if not mask & (1 << i)}
+    if changes:
+        # The earlier totals still count the hidden channels. Comparing them with the rest would look like a decline.
+        changes["older_total"] = None
     if not mask & 1:
         changes["event_opportunities"] = None
     if not mask & 2:
@@ -153,23 +162,31 @@ def _stress_validation(model, observations, labels):
             x, y = zip(*pairs)
             scenarios[mode] = (np.asarray(y), model.predict_proba(x)[:, 1])
 
-    # Compare like for like, holding the number of available events fixed.
-    pairs = []
-    for o in observations:
-        if o.events_attended is None:
-            continue
-        n = o.events_attended
-        if o.event_opportunities is not None and n >= o.event_opportunities:
-            if not n:
-                continue
-            n -= 1
-        if n < 1_000_000:
-            pairs.append([vector(replace(o, events_attended=k)) for k in (n, n + 1)])
-    increases = 0
+    # Compare like for like, holding everything else fixed. In every pair the second member is the better one.
+    pairs = [pair for o in observations for pair in _better_members(o)]
+    faults = 0
     if pairs:
-        p = model.predict_proba(np.asarray(pairs).reshape(-1, len(FEATURE_NAMES)))[:, 1].reshape(-1, 2)
-        increases = int((p[:, 1] > p[:, 0] + 1e-9).sum())
-    return scenarios, increases
+        x = [vector(member) for pair in pairs for member in pair]
+        p = model.predict_proba(np.asarray(x))[:, 1].reshape(-1, 2)
+        faults = int((p[:, 1] > p[:, 0] + 1e-9).sum())
+    return scenarios, faults
+
+
+LIMITS = {"events_attended": "event_opportunities", "community_participations": "community_opportunities"}
+
+
+def _better_members(o):
+    """The same member taking part once more in one channel, or having done less before (rising instead of falling)."""
+    for name in ACTIVITY_FEATURES:
+        count, offered = o.activity(name), getattr(o, LIMITS[name]) if name in LIMITS else None
+        if count is None or (offered is not None and count >= offered):
+            if not count:
+                continue
+            count -= 1
+        yield replace(o, **{name: count}), replace(o, **{name: count + 1})
+    if o.older_total is not None:
+        yield replace(o, previous_total=o.previous_total + 1), o
+        yield replace(o, older_total=o.older_total + 1), o
 
 
 def _stress_metrics(scenarios, threshold):
@@ -241,7 +258,7 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
     model.fit(X[train_i], y[train_i])
     validation_p = model.predict_proba(X[validation_i])[:, 1]
     curve = _curve(y[validation_i], validation_p)
-    scenarios, increases = _stress_validation(model, [samples[i][4] for i in validation_i], y[validation_i])
+    scenarios, faults = _stress_validation(model, [samples[i][4] for i in validation_i], y[validation_i])
     # Avoid near-total misses and excessive false alarms in supported subgroups.
     robust = []
     # Stress-test the false alarm cost at 10% non-renewal. This is a
@@ -286,7 +303,7 @@ def train(rows: list[LabeledObservation], *, synthetic: bool, seed: int | None =
         "false_positive_rate": fpr,
         **({"precision_at_10pct": recall / expected_flags} if expected_flags else {}),
         "protocol": 3, "temporal_split": int(temporal), "targets_met": int(targets_met),
-        "stress_passed": int(point in robust and increases == 0), "attendance_increases": increases,
+        "stress_passed": int(point in robust and faults == 0), "direction_faults": faults,
         **_stress_metrics(scenarios, threshold),
     }}
     metrics["data"] = {name: {"rows": len(index), "companies": len({samples[i][0] for i in index}),
