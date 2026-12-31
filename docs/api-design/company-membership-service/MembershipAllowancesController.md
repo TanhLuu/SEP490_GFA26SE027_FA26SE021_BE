@@ -246,7 +246,7 @@ Schema `MembershipAllowancesView` (ví dụ):
 | `allowances[].used` | Trường `Used` của `MembershipAllowancesView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `allowances[].remaining` | Trường `Remaining` của `MembershipAllowancesView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `allowances[].periodEnd` | Trường `PeriodEnd` của `MembershipAllowancesView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `maxQuestionChars` | Trường `MaxQuestionChars` của `MembershipAllowancesView` | `integer` | Cho phép null | Xem Validation | `null` |
+| `maxQuestionChars` | Số ký tự tối đa của một câu hỏi AI; `null` khi gói không có AI hoặc dịch vụ AI chưa phản hồi, các quyền lợi vẫn được trả về | `integer` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
@@ -462,7 +462,7 @@ Schema `MembershipAllowancesView` (ví dụ):
 | `allowances[].used` | Trường `Used` của `MembershipAllowancesView` | `integer (int64)` | Không nullable theo kiểu | Xem Validation | `1` |
 | `allowances[].remaining` | Trường `Remaining` của `MembershipAllowancesView` | `integer (int64)` | Cho phép null | Xem Validation | `null` |
 | `allowances[].periodEnd` | Trường `PeriodEnd` của `MembershipAllowancesView` | `string (ISO-8601)` | Cho phép null | Xem Validation | `null` |
-| `maxQuestionChars` | Trường `MaxQuestionChars` của `MembershipAllowancesView` | `integer` | Cho phép null | Xem Validation | `null` |
+| `maxQuestionChars` | Số ký tự tối đa của một câu hỏi AI; `null` khi gói không có AI hoặc dịch vụ AI chưa phản hồi, các quyền lợi vẫn được trả về | `integer` | Cho phép null | Xem Validation | `null` |
 
 ### Validation
 
