@@ -124,6 +124,13 @@ public sealed class FakeFlagStore : IEngagementFlagStore
     public Task<IReadOnlyList<Guid>> KnownTenantsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Guid>>([TestData.Tenant]);
 }
 
+/// <summary>What the member can still join, as Community-Event would answer.</summary>
+public sealed class FakeOpenActivities(params OpenActivity[] items) : IMemberOpenActivities
+{
+    public Task<IReadOnlyList<OpenActivity>> ReadAsync(Guid tenant, Guid company, Guid membership, Guid correlation, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<OpenActivity>>(items);
+}
+
 public sealed class FakeAlerts : IEngagementAlerts
 {
     public List<(int Count, IReadOnlyList<string> Names)> Sent { get; } = [];

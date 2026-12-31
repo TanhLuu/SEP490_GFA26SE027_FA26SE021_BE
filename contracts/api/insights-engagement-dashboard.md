@@ -37,8 +37,8 @@ Nguồn lỗi không đổi thành số 0. Billing là ngữ cảnh tùy quyền
 
 Chỉ POST `/api/insights/tenants/{tenantId}/engagement/{companyId}/ai-analysis` với `{clientRequestId}` tạo job.
 GET `/api/insights/tenants/{tenantId}/engagement/ai-analysis/jobs/{jobId}` chỉ đọc của đúng người gửi/tenant; kiểm lại quyền tài chính và quyền gói.
-Khi xếp hàng, đóng băng raw facts và subjectVersion có phiên bản hợp đồng; expectedLevel=UNKNOWN. Worker gọi LLM qua quota/idempotency/cache hiện có. Prompt `support-v1` yêu cầu hai danh sách nhận xét/gợi ý, không chấm điểm, không dự đoán ý định, không bịa số liệu.
-BE kiểm schema, số lượng/độ dài câu, tiếng Việt và số liệu phải có trong facts. Model lỗi → FAILED, không dùng điểm công thức hoặc câu cố định để báo thành công.
+Khi xếp hàng, đóng băng raw facts và subjectVersion có phiên bản hợp đồng; expectedLevel=UNKNOWN. Worker gọi LLM qua quota/idempotency/cache hiện có. Nội dung do máy chủ chọn, AI diễn đạt (từ 31/12/2026, xem **Ý chăm sóc** bên dưới).
+Model lỗi hoặc trả sai cấu trúc → FAILED, không dùng câu cố định để báo thành công.
 Kết quả và facts lưu cùng nhau trong job `assessment_json`, version `member-support-v2`. Trang chỉ đọc kết quả cùng phiên bản, membership và phạm vi tài chính. Kết quả chấm điểm cũ không hiển thị hoặc dùng lại cho trang mới; không tự chạy lại hàng loạt.
 Mở trang, phân trang và Tải lại chỉ đọc dữ liệu. Chỉ AI phân tích tạo yêu cầu; idempotency chống trừ hai lần. Cache/replay hợp lệ không tạo lời gọi model hoặc tính lượt mới.
 
@@ -79,7 +79,14 @@ Mục "Không có điểm tổng/... nhãn/thống kê/bộ lọc nguy cơ" ở 
 
 **Bổ sung cùng ngày.**
 - Người nhận cảnh báo (IAM `tenant-administrators`): quản trị hiệp hội **và** tài khoản có vai trò tùy chỉnh của chính hiệp hội đang cấp `INSIGHTS_REPORT_READ` (gán còn hiệu lực, vai trò ACTIVE, tài khoản ACTIVE).
-- "AI phân tích" gửi thêm `model_classification {result, reasons, evaluated_at}` lấy từ cờ mới nhất của đúng membership (không gửi xác suất). Prompt `support-v2`: LLM không tự phân loại; khi `NEEDS_ATTENTION` thì nêu nhóm và lý do chính, gợi ý ưu tiên đúng lý do. ai-service từ chối `model_classification` sai dạng (`AI_ENGAGEMENT_INVALID_INPUT`). Bộ kiểm tra số liệu giữ nguyên: số trong câu trả lời phải có trong dữ liệu (kể cả số trong lý do), không nêu phần trăm.
+- "AI phân tích" gửi thêm `model_classification {result, reasons, evaluated_at}` lấy từ cờ mới nhất của đúng membership (không gửi xác suất). LLM không nhận và không tự phân loại. ai-service từ chối `model_classification` sai dạng (`AI_ENGAGEMENT_INVALID_INPUT`).
+
+**Ý chăm sóc (31/12/2026).** Facts có thêm `care {insights[1..3], focus[1..3] {topic, situation, action, occasion}}`, do `MemberCareRules` (Insights) chọn:
+- `insights`: nhận định chung, so 30 ngày qua với tháng trước (số tháng trước lấy từ cờ phân loại mới nhất của đúng membership). Không có số tháng trước thì không so sánh.
+- `focus`, theo thứ tự ưu tiên: sắp hết kỳ chưa gia hạn (≤ 30 ngày); hóa đơn quá hạn (chỉ khi có quyền tài chính); hội viên mới (< 30 ngày); hoạt động đã dừng; có cơ hội mà chưa tham gia; hoạt động giảm; chưa có kết nối hoặc bài giao thương. Không có điểm nào thì cảm ơn/giữ liên lạc.
+- `occasion`: sự kiện, khảo sát hoặc biểu quyết thật mà hội viên còn tham gia được, đọc từ Community-Event `GET /api/internal/insights/open-activities/{companyId}`. Nguồn lỗi thì gợi ý không nêu tên hoạt động.
+
+Prompt `support-v3` chỉ nhận các câu của `care` (không nhận số liệu thô) và viết lại từng ý. ai-service kiểm từng câu: không có số, ngày, hoạt động, chiều tăng/giảm hay phủ định khác với ý gốc, không nêu phần trăm, không thêm quá 25% từ mới, giữ đủ tên và ngày của hoạt động. Câu không đạt được thay bằng chính ý gốc, nên người xem không thấy nội dung AI tự thêm. Thiếu `care` → `AI_ENGAGEMENT_INVALID_INPUT`.
 
 **Quản trị trên giao diện (Super Admin, sửa 24/12/2026).** Trang *Quản trị AI → Phân loại hội viên* (`/admin/ai/engagement-models`), thay cho phần huấn luyện, kích hoạt và chia sẻ dữ liệu trước đây.
 - Mô hình là file đi kèm ai-service (`renewal_model.json`), huấn luyện ngoài hệ thống từ CSV cố định ([hướng dẫn](../../docs/ai/MEMBER-RENEWAL-TRAINING.md)). Chỉ xem: Platform `GET /api/admin/platform/ai/engagement-model` → ai-service `GET /internal/ai/admin/engagement-model`. Bảng `ai_engagement_models` đã bỏ.

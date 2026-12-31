@@ -6,7 +6,7 @@ using MediatR;
 namespace BizConnect.InsightsAudit.Application.Features.MemberEngagement.Commands.QueueEngagementNarrative;
 
 public sealed class QueueEngagementNarrativeCommandHandler(ICurrentActor actor, IEngagementNarrativeJobs jobs, IInsightsPackagePolicy policy,
-    EngagementNarrativeWakeup? wakeup = null, IEngagementAssessmentFacts? facts = null, IEngagementFlagStore? flags = null,
+    MemberCareReader care, EngagementNarrativeWakeup? wakeup = null, IEngagementAssessmentFacts? facts = null, IEngagementFlagStore? flags = null,
     EngagementMemberRefresh? refresh = null)
     : IRequestHandler<QueueEngagementNarrativeCommand, EngagementNarrativeJobView>
 {
@@ -25,8 +25,8 @@ public sealed class QueueEngagementNarrativeCommandHandler(ICurrentActor actor, 
         }
         if (snapshot is null && facts is not null)
             snapshot = await facts.ReadAsync(request.TenantId, request.CompanyId, financial, request.ClientRequestId, ct);
-        if (snapshot is not null && flags is not null)
-            snapshot = MemberAssessmentContract.WithClassification(snapshot, await flags.LatestForAsync(request.TenantId, request.CompanyId, ct));
+        if (snapshot is not null)
+            snapshot = await care.WithCareAsync(snapshot, flags is null ? null : await flags.LatestForAsync(request.TenantId, request.CompanyId, ct), request.ClientRequestId, ct);
         var preparation = snapshot is null ? null : MemberAssessmentContract.Prepare(snapshot);
         var job = await jobs.QueueAsync(request.TenantId, request.CompanyId, account, request.ClientRequestId, ct, preparation);
         if (job.Status == EngagementJobStatus.QUEUED) wakeup?.Notify();
