@@ -53,10 +53,10 @@ class TestClassifyCommandHandler:
 
     async def test_A_unknown_expiry_is_never_a_reason(self, monkeypatch, trained):
         use_model(monkeypatch, trained, model_artifact={"model": {
-            "intercept": 0, "coefficients": [0, 0, 0, 0, 0, 1], "mean": [0] * 6, "scale": [1] * 6,
+            "intercept": 0, "coefficients": [0, 0, 0, 0, 1], "mean": [0] * 5, "scale": [1] * 5,
         }})
-        assert not (await classify(member(days_to_term_end=None))).members[0].reasons
-        assert (await classify(member(days_to_term_end=360))).members[0].reasons[0].feature == "months_to_term_end"
+        for days in (None, 0, 360):
+            assert not (await classify(member(days_to_term_end=days))).members[0].reasons
 
     async def test_N_the_models_own_threshold_decides(self, monkeypatch, trained):
         signals = member(previous_total=8, days_to_term_end=10)

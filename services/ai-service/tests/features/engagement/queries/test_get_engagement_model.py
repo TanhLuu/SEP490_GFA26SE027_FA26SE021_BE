@@ -21,7 +21,7 @@ class TestGetEngagementModelQueryHandler:
         view = await read()
 
         assert view.source == "SYNTHETIC" and view.synthetic
-        assert view.parameters["input_rows"] == 10_000 and view.training_rows <= 10_000
+        assert view.parameters["input_rows"] == 20_000 and view.training_rows <= 20_000
         assert any(point["threshold"] == view.threshold for point in trained_model.current().threshold_curve)
         assert not {"model_artifact", "threshold_curve"} & view.model_dump().keys()
 
