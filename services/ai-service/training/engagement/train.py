@@ -1,6 +1,7 @@
 """Train the member non-renewal classifier offline and write the model file the service ships with.
 
     cd services/ai-service
+    python -m training.engagement.simulate           # write the simulated CSV again (simulate.py holds its rules)
     python -m training.engagement.train              # train on the CSV as it is
     python -m training.engagement.train --csv my.csv # train on another file with the same columns
 

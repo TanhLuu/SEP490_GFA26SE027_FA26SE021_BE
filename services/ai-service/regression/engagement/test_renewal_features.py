@@ -9,16 +9,16 @@ from training.engagement.train import eligible
 def test_participation_rate_distinguishes_equal_counts():
     member = MemberObservation(2, 0, 0, 0, 1, 10, 2, 4, 5)
     other = replace(member, event_opportunities=20)
-    assert vector(member)[6:9] == (1, 0, 4)
-    assert vector(other)[6] == 0.1
-    assert vector(member)[9] < 0
-    assert vector(member)[:6] == vector(other)[:6]
+    assert vector(member)[5:8] == (1, 0, 4)
+    assert vector(other)[5] == 0.1
+    assert vector(member)[8] < 0
+    assert vector(member)[:5] == vector(other)[:5]
     assert len(vector(member)) == len(FEATURE_NAMES)
 
 
 def test_unknown_exposure_differs_from_no_participation():
     member = MemberObservation(None, 0, None, None, 0, None, 0, 2)
-    assert vector(member)[6:] == (-1, 0, 1, 0, 0, 0)
+    assert vector(member)[5:] == (-1, 0, 1, 0, 0, 0)
     with pytest.raises(ValueError):
         vector(replace(member, community_participations=3))
 
@@ -46,9 +46,9 @@ def test_small_holdout_is_not_shipped(part, small):
 
 def test_unknown_denominator_is_neutral_only_for_an_applicable_activity():
     member = MemberObservation(0, 0, None, None, 0, 20)
-    assert vector(member)[6] == 0.5
-    assert vector(replace(member, event_opportunities=2))[6] == 0
-    assert vector(replace(member, events_attended=None, event_opportunities=0))[6] == -1
+    assert vector(member)[5] == 0.5
+    assert vector(replace(member, event_opportunities=2))[5] == 0
+    assert vector(replace(member, events_attended=None, event_opportunities=0))[5] == -1
 
 
 @pytest.mark.parametrize("value", [0, None])
@@ -60,11 +60,11 @@ def test_nothing_is_shipped_without_stress_validation(value):
 
 def test_features_distinguish_posting_rights():
     member = MemberObservation(0, 1, None, 0, 0, 2)
-    assert vector(member)[10:] == (0, 1)
-    assert vector(replace(member, b2b_posts_published=0))[10:] == (1, 1)
+    assert vector(member)[9:] == (0, 1)
+    assert vector(replace(member, b2b_posts_published=0))[9:] == (1, 1)
 
 
-def test_scenario_validation_checks_increasing_attendance():
+def test_scenario_validation_counts_members_judged_the_wrong_way_round():
     import numpy as np
     from training.engagement.renewal_training import _stress_validation, _stress_metrics
 
@@ -74,8 +74,8 @@ def test_scenario_validation_checks_increasing_attendance():
             return np.column_stack([1 - p, p])
 
     observations = [MemberObservation(1, 0, 0, 0, 0, 10, 3, 1)] * 20
-    scenarios, increases = _stress_validation(Reversed(), observations, np.array([0, 1] * 10))
-    assert increases == 20
+    scenarios, faults = _stress_validation(Reversed(), observations, np.array([0, 1] * 10))
+    assert faults == 20
     assert _stress_metrics(scenarios, 0.5)["community_recall"] == 0
 
 
@@ -104,3 +104,26 @@ def test_training_excludes_unscorable_rows_from_all_partitions():
     assert abs(checks["precision_at_10pct"] - recall / (recall + 9 * checks["false_positive_rate"])) < 0.001
     assert result.training_rows == sum(row.observation.can_score for row in rows)
     assert sum(part["rows"] for part in result.metrics["data"].values()) == result.training_rows
+
+
+def test_direction_compares_with_both_earlier_windows_and_stays_neutral_for_new_companies():
+    direction = FEATURE_NAMES.index("long_change")
+    member = MemberObservation(1, 1, 1, 0, 3, 100, 3, 3, 3)
+    assert vector(member)[direction] == 0
+    assert vector(replace(member, previous_total=8))[direction] < 0 < vector(replace(member, older_total=0))[direction]
+    # Joined less than ninety days ago: nothing is known about a direction.
+    assert vector(replace(member, previous_total=8, older_total=None))[direction] == 0
+
+
+def test_shipped_model_judges_activity_the_right_way_round():
+    """More activity, or a rise instead of a fall, never raises the risk; the reasons say the same."""
+    from app.features.engagement import trained_model
+    from app.features.engagement.renewal_model import contributions
+    model = trained_model.current()
+    weights = dict(zip(FEATURE_NAMES, model.model_artifact["model"]["coefficients"]))
+    assert all(weights[name] < 0 for name in (*FEATURE_NAMES[:4], "event_rate", "community_rate", "long_change"))
+    assert model.metrics["quality"]["validation"]["direction_faults"] == 0
+    steady = MemberObservation(1, 1, 1, 0, 3, 100, 3, 3, 3)
+    direction = FEATURE_NAMES.index("long_change")
+    push = lambda **changes: contributions(model.model_artifact, vector(replace(steady, **changes)))[direction]
+    assert push(previous_total=9, older_total=9) > 0 == push() > push(previous_total=0, older_total=0)

@@ -1978,7 +1978,7 @@ Content-Type: application/json
       "probability": 0.71,
       "reasons": [
         {
-          "feature": "months_to_term_end",
+          "feature": "events_attended",
           "effect": "RAISES",
           "weight": 0.34
         }
@@ -2001,8 +2001,8 @@ Content-Type: application/json
 | `members[].subject_id` | ID hội viên cần phân loại | `string (uuid)` | Bắt buộc | Xem Validation | `"22222222-2222-4222-8222-222222222222"` |
 | `members[].classification` | Nhóm phân loại | `string` | Bắt buộc | NEEDS_ATTENTION, NORMAL, INSUFFICIENT_DATA | `"NEEDS_ATTENTION"` |
 | `members[].probability` | Xác suất không gia hạn do model huấn luyện ước tính | `number / null` | Bắt buộc; nhận null | Xem Validation | `0.71` |
-| `members[].reasons` | Các yếu tố đóng góp cho phân loại | `array<object>` | Bắt buộc | Xem Validation | `[{"feature": "months_to_term_end", "effect": "RAISES", "weight": 0.34}]` |
-| `members[].reasons[].feature` | Tên đặc trưng | `string` | Bắt buộc | Xem Validation | `"months_to_term_end"` |
+| `members[].reasons` | Các yếu tố đóng góp cho phân loại | `array<object>` | Bắt buộc | Xem Validation | `[{"feature": "events_attended", "effect": "RAISES", "weight": 0.34}]` |
+| `members[].reasons[].feature` | Tên đặc trưng | `string` | Bắt buộc | Xem Validation | `"events_attended"` |
 | `members[].reasons[].effect` | Tăng hoặc giảm khả năng cần quan tâm | `string` | Bắt buộc | RAISES, LOWERS | `"RAISES"` |
 | `members[].reasons[].weight` | Mức đóng góp của đặc trưng | `number` | Bắt buộc | Xem Validation | `0.34` |
 

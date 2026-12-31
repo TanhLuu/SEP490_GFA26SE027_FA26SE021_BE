@@ -6,15 +6,17 @@ rồi đi kèm mã nguồn ai-service. Hệ thống đang chạy không huấn l
 | Thành phần | Vị trí |
 | --- | --- |
 | Dữ liệu | `services/ai-service/training/engagement/member_engagement.csv` |
+| Lệnh tạo dữ liệu mô phỏng | `services/ai-service/training/engagement/simulate.py` |
 | Lệnh huấn luyện | `services/ai-service/training/engagement/train.py` |
 | Mô hình đang dùng | `services/ai-service/app/features/engagement/renewal_model.json` |
 
 ## Dữ liệu
 
-CSV có 10.000 dòng: 2.000 doanh nghiệp mô phỏng, mỗi doanh nghiệp 5 kỳ hội viên. Cột `source` là `SYNTHETIC`.
+CSV có 20.000 dòng: 9.478 doanh nghiệp mô phỏng, mỗi doanh nghiệp từ 1 đến 5 kỳ hội viên, kỳ cuối kết thúc không muộn hơn 30/11/2026. Cột `source` là `SYNTHETIC`.
 Chỉ số đo trên file này cho biết mô hình học được dữ liệu mô phỏng đến đâu, **không** phải độ chính xác với hội viên thật.
 
-Bộ CSV cố định được mô phỏng theo cơ hội tham gia từng kênh, mức độ gắn kết, lợi ích cảm nhận và áp lực ngân sách.
+Bộ CSV được mô phỏng theo cơ hội tham gia từng kênh, mức độ gắn kết, xu hướng hoạt động (giảm dần, tăng dần, giữ đều),
+lợi ích cảm nhận và áp lực ngân sách. Chạy lại `simulate.py` với seed mặc định cho ra đúng file này.
 Các kỳ sau khi không gia hạn có khoảng gián đoạn. Huấn luyện chỉ đọc CSV. Seed cố định dùng để tái lập
 cách chia tập, thử nghiệm thiếu kênh hoạt động và quá trình học.
 
@@ -26,6 +28,7 @@ Khi có dữ liệu thật, dùng CSV cùng các cột với `source=OBSERVED` (
 ```powershell
 cd services/ai-service
 uv sync                                                   # cài scikit-learn (nhóm dev)
+uv run python -m training.engagement.simulate             # tạo lại CSV mô phỏng (chỉ khi đổi cách mô phỏng)
 uv run python -m training.engagement.train                # huấn luyện từ CSV có sẵn
 uv run python -m training.engagement.train --csv <file>   # dùng CSV khác
 ```
@@ -36,12 +39,18 @@ Muốn quay lại bản cũ thì hoàn tác file mô hình trong git và triển
 ## Cách chọn mô hình và ngưỡng
 
 - Đề tài nêu Random Forest / Logistic Regression; nhóm chọn Logistic Regression (LR). So trên CSV mô phỏng này, 10 lần chia doanh nghiệp:
-  AUC trung bình LR 0,806, RF 0,803, gần như ngang nhau; LR gọn và giải thích được lý do gắn cờ. Dữ liệu mô phỏng sinh theo công thức logistic nên có lợi cho LR.
+  AUC trung bình LR 0,832, RF 0,833, gần như ngang nhau; LR gọn và giải thích được lý do gắn cờ. Dữ liệu mô phỏng sinh theo công thức logistic nên có lợi cho LR.
 - Chia doanh nghiệp 70/15/15 cho học, chọn ngưỡng và kiểm tra; một doanh nghiệp chỉ nằm ở một tập.
   Với OBSERVED còn chia theo thời gian: học trên quan sát cũ, kiểm tra trên quan sát mới nhất.
-- Thử ngưỡng 5–95%, bước 1%. Mục tiêu mặc định: cảnh báo đúng từ 60%, phát hiện từ 50%, gắn cờ tối đa 40%.
+- Thử ngưỡng 5–95%, bước 1%. Mục tiêu mặc định: cảnh báo đúng từ 65%, phát hiện từ 50%, gắn cờ tối đa 40%.
   Trong các ngưỡng đạt mục tiêu, chọn ngưỡng có F1 cao nhất; nếu bằng nhau thì ưu tiên cảnh báo đúng rồi đến phát hiện.
 - Mỗi tập chọn ngưỡng và kiểm tra cần ít nhất 30 dòng, 20 doanh nghiệp và 10 mẫu cho mỗi kết quả.
+- Bản đang dùng có ngưỡng 50%; trên tập kiểm tra: AUC 0,830, cảnh báo đúng 67,7%, phát hiện 66,5%.
+- Mô hình có 11 đầu vào. `long_change` so 30 ngày qua với trung bình hai kỳ 30 ngày trước đó; doanh nghiệp chưa đủ dữ liệu
+  hai kỳ trước thì coi là không đổi.
+- Kiểm tra chiều: tăng hoạt động ở bất kỳ kênh nào, hoặc cùng mức hiện tại mà trước đó hoạt động ít hơn, thì xác suất
+  không gia hạn không được tăng. Sai một trường hợp là không ghi mô hình.
+- Ngày hết kỳ vẫn là đầu vào nhưng không hiện trong phần lý do; giao diện có ô riêng cho ngày này.
 - Điều kiện ghi mô hình: ít nhất 3 lượt kiểm định chéo hợp lệ, AUC trung bình và AUC chọn ngưỡng đều trên 0,5,
   đạt các mục tiêu và qua kiểm tra độ ổn định. Tập kiểm tra chỉ để báo cáo.
 - `metrics` gồm `validation`, `test`, `cross_validation`, `quality`, `baseline` và `data` (số dòng từng tập).

@@ -4,7 +4,7 @@ from itertools import groupby
 import pytest
 
 from app.features.engagement.renewal_features import ACTIVITY_FEATURES, vector
-from training.engagement import dataset
+from training.engagement import dataset, simulate
 from training.engagement.renewal_training import _split
 from training.engagement.train import CSV_FILE
 
@@ -16,17 +16,43 @@ def rows():
     return records
 
 
-def test_bundled_csv_has_five_distinct_terms_per_company(rows):
+def test_bundled_csv_is_exactly_what_the_simulation_writes(tmp_path):
+    path = tmp_path / "rows.csv"
+    simulate.write(path, simulate.simulate())
+    assert path.read_text(encoding="utf-8") == CSV_FILE.read_text(encoding="utf-8")
+
+
+def test_bundled_csv_only_has_terms_that_already_ended(rows):
     terms = {}
     for row in rows:
-        terms.setdefault(row.company_key, set()).add(row.observed_on)
-    assert len(rows) == 10_000
-    assert len(terms) == 2_000
-    assert all(len(dates) == 5 for dates in terms.values())
+        terms.setdefault(row.company_key, []).append(row)
+        assert simulate.FIRST_DAY < row.observed_on
+        assert row.observed_on + timedelta(days=row.observation.days_to_term_end) <= simulate.LAST_DAY
+    assert len(rows) == simulate.ROWS == 20_000
+    assert all(len({row.observed_on for row in records}) == len(records) <= simulate.MAX_TERMS for records in terms.values())
+    # Most companies that leave never come back.
+    left = [records[i + 1:] for records in terms.values() for i, row in enumerate(records) if row.non_renewal]
+    assert sum(not later for later in left) / len(left) > 0.7
+
+
+def test_bundled_csv_covers_every_kind_of_member(rows):
+    def share(chosen):
+        return sum(chosen(row.observation) for row in rows) / len(rows)
+
+    def total(o):
+        return sum(o.activity(name) or 0 for name in ACTIVITY_FEATURES)
+
+    assert 0.3 < sum(row.non_renewal for row in rows) / len(rows) < 0.4
+    assert share(lambda o: o.days_to_term_end > 90) > 0.25
+    assert share(lambda o: o.previous_total >= 4 and total(o) <= o.previous_total / 2) > 0.12
+    assert share(lambda o: total(o) >= 4 and total(o) >= 2 * o.previous_total) > 0.12
+    assert share(lambda o: sum(o.activity(name) is not None for name in ACTIVITY_FEATURES) <= 2) > 0.08
+    assert share(lambda o: total(o) == 0) > 0.08
+    assert share(lambda o: o.older_total is None) > 0.2
 
 
 @pytest.mark.parametrize("change", [("0,SYNTHETIC", "2,SYNTHETIC"), ("0,SYNTHETIC", "0,CSV"), ("0,SYNTHETIC", "0,OBSERVED"),
-                                    ("2024-", "x-"), (",previous_total", ",older")])
+                                    ("synthetic-00000,20", "synthetic-00000,x"), (",previous_total", ",older")])
 def test_malformed_or_mixed_files_stop_the_training(tmp_path, change):
     path = tmp_path / "rows.csv"
     text = "\n".join(CSV_FILE.read_text(encoding="utf-8").splitlines()[:6])
