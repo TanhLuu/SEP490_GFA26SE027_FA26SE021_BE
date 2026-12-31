@@ -18,6 +18,7 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
     private readonly ITargetTenantValidation tenants = tenants;
     private readonly IPlatformMembershipQuota? platformQuota = platformQuota;
     private readonly IAiAssistantClient? assistant = assistant;
+    private static readonly TimeSpan QuestionLimitWait = TimeSpan.FromSeconds(3);
     private Task<bool> AssistantEnabledAsync(Guid tenant, CancellationToken ct) => platformQuota is not null ? platformQuota.AiAssistantEnabledAsync(tenant, ct) : throw new BusinessException(503, "PLATFORM_QUOTA_UNAVAILABLE");
 
     public async Task<(Membership Member, MembershipPackageSubscription Term)> ActiveAsync(Guid tenant, Guid company, CancellationToken ct)
@@ -57,7 +58,27 @@ public sealed class MembershipAllowanceActions(ICompanyDataStore store, IBusines
                 : MonthlyAllowanceUsage.Count(matching.ToArray(), period.Start, period.End!.Value);
             return new MembershipAllowanceView(rule.FieldName, rule.Name, rule.Unit, limit, used, limit is { } maximum ? Math.Max(0, maximum - used) : null, period.End);
         }).ToArray();
-        return new(tenant, company, member.MembershipId, term.SubscriptionId, views, assistant is not null && assistantEnabled && version.AiQuestionsPerMonth is not 0 ? await assistant.MaxQuestionCharsAsync(tenant, ct) : null);
+        return new(tenant, company, member.MembershipId, term.SubscriptionId, views, assistant is not null && assistantEnabled && version.AiQuestionsPerMonth is not 0 ? await QuestionLimitAsync(assistant, tenant, ct) : null);
+    }
+
+    /// <summary>The benefits are this service's own data; only the question length belongs to AI. While AI is down or slow the
+    /// length stays unknown (null) and the benefits are still shown. Asking a question checks the length again.</summary>
+    private static async Task<int?> QuestionLimitAsync(IAiAssistantClient assistant, Guid tenant, CancellationToken ct)
+    {
+        using var limited = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limited.CancelAfter(QuestionLimitWait);
+        try
+        {
+            return await assistant.MaxQuestionCharsAsync(tenant, limited.Token);
+        }
+        catch (BusinessException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     /// <summary>Formerly the internal request AllowanceConsumeCommand.</summary>
