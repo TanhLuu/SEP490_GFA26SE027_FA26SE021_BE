@@ -23,3 +23,12 @@ public interface IEngagementSignalStore
 }
 
 public sealed record EngagementSignalData(DateTimeOffset CapturedAt, int Attended, int Surveys, int Votes, int EventOpportunities, int SurveyOpportunities, int VotingOpportunities);
+
+/// <summary>Something the association already offers that this member can still take part in.
+/// <paramref name="At"/> is the start of an event, or the close of a survey or vote.</summary>
+public sealed record OpenActivity(string Kind, string Title, DateTimeOffset? At);
+public sealed record OpenActivities(Guid TenantId, Guid CompanyId, IReadOnlyList<OpenActivity> Items);
+public interface IOpenActivityStore
+{
+    Task<IReadOnlyList<OpenActivity>> ReadAsync(Queries.ReadOpenActivities.ReadOpenActivitiesQuery request, CancellationToken ct);
+}

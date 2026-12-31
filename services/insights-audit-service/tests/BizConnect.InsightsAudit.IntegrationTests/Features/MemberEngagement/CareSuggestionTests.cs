@@ -47,6 +47,7 @@ public sealed class CareSuggestionTests(PostgreSqlFixture fixture) : IAsyncLifet
     public async Task Suggestions_AreWrittenFromTheMembersOwnNumbersAndResult()
     {
         var quiet = sources.Add(0, previous: 5);
+        sources.Open.Add(new("EVENT", "Gặp mặt đầu xuân", clock.Now.AddDays(4)));
         using (var evaluated = await client.PostAsync(Route + "/evaluations", null))
             Assert.True(evaluated.IsSuccessStatusCode, await evaluated.Content.ReadAsStringAsync());
         var request = Guid.NewGuid();
@@ -62,6 +63,10 @@ public sealed class CareSuggestionTests(PostgreSqlFixture fixture) : IAsyncLifet
         Assert.Equal(quiet, facts.CompanyId);
         Assert.Equal(nameof(EngagementClassification.NEEDS_ATTENTION), facts.ModelClassification!.Result);
         Assert.Equal(0, facts.Activities.Single(activity => activity.Code == "EVENTS_ATTENDED").Count);
+        // The term ends in ten days, then the events the member stopped attending, with one to invite them to.
+        Assert.Equal(["MEMBERSHIP_ENDING", "EVENTS"], facts.Care!.Focus.Select(focus => focus.Topic));
+        Assert.Equal("tháng trước dự 5 sự kiện nhưng 30 ngày qua không dự sự kiện nào", facts.Care.Focus[1].Situation);
+        Assert.Equal("Gặp mặt đầu xuân", facts.Care.Focus[1].Occasion);
     }
 
     [Fact]

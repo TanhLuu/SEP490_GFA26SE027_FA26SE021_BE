@@ -9,7 +9,8 @@ public sealed record MemberAssessmentFacts(Guid TenantId, Guid CompanyId, Guid M
     IReadOnlyList<string> Industries, DateTimeOffset WindowStart, DateTimeOffset WindowEnd,
     DateTimeOffset? MembershipEndsAt, bool AlreadyRenewed, int? ActiveSellPosts, bool FinancialRead,
     int? OverdueInvoices, DateTimeOffset? OldestDueAt, IReadOnlyList<MemberActivity> Activities,
-    MemberClassificationFact? ModelClassification = null, [property: System.Text.Json.Serialization.JsonIgnore] DateTimeOffset? JoinedAt = null);
+    MemberClassificationFact? ModelClassification = null, [property: System.Text.Json.Serialization.JsonIgnore] DateTimeOffset? JoinedAt = null,
+    MemberCare? Care = null);
 /// <summary>The trained classifier's latest result for this membership, so suggestions address its reasons.</summary>
 public sealed record MemberClassificationFact(string Result, IReadOnlyList<string> Reasons, DateTimeOffset EvaluatedAt);
 public sealed record MemberAssessment(IReadOnlyList<string> Observations, IReadOnlyList<string> SuggestedActions);
@@ -29,6 +30,7 @@ public static class MemberAssessmentContract
     public static EngagementNarrativePreparation Prepare(MemberAssessmentFacts facts)
     {
         ReportingRules.Require(facts.TenantId!=Guid.Empty && facts.CompanyId!=Guid.Empty && facts.MembershipId!=Guid.Empty
+            && facts.Care is {Insights.Count: >0 and <=3, Focus.Count: >0 and <=MemberCareRules.MaxFocus}
             && facts.Activities is {Count:4} && facts.Activities.Select(a=>a.Code).Order().SequenceEqual(Codes.Order())
             && (facts.FinancialRead || facts.OverdueInvoices is null && facts.OldestDueAt is null)
             && (facts.ModelClassification is null || Enum.TryParse<Domain.Enums.EngagementClassification>(facts.ModelClassification.Result, out _)

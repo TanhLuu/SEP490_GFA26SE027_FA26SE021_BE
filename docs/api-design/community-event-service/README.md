@@ -1,6 +1,6 @@
 # Community-Event — nội dung và sự kiện
 
-15 controller; 85 endpoint.
+15 controller; 86 endpoint.
 
 URL service trong Compose Development: `http://localhost:5401`. Prefix Gateway: `/community-event`.
 
@@ -12,7 +12,7 @@ URL service trong Compose Development: `http://localhost:5401`. Prefix Gateway: 
 | `CheckInController` | 7 | [Markdown](CheckInController.md) |
 | `ContentFeedController` | 2 | [Markdown](ContentFeedController.md) |
 | `EventsController` | 17 | [Markdown](EventsController.md) |
-| `InsightsReadController` | 1 | [Markdown](InsightsReadController.md) |
+| `InsightsReadController` | 2 | [Markdown](InsightsReadController.md) |
 | `MyNoticesController` | 3 | [Markdown](MyNoticesController.md) |
 | `NoticesController` | 5 | [Markdown](NoticesController.md) |
 | `PublicArticleController` | 2 | [Markdown](PublicArticleController.md) |

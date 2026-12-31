@@ -1,4 +1,5 @@
 using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadEngagementSignals;
+using BizConnect.CommunityEvent.Application.Features.Insights.Queries.ReadOpenActivities;
 using BizConnect.CommunityEvent.Application.Features.Insights;
 using BizConnect.Insights;
 using MediatR;
@@ -35,6 +36,16 @@ public sealed class InsightsReadController(ISender mediator) : ControllerBase
         if (periods.Length > 64 || periods.Any(p => p is null || p.PackageId == Guid.Empty || p.Start.Offset != TimeSpan.Zero || p.End.Offset != TimeSpan.Zero || p.Start < start || p.End > end || p.Start >= p.End))
             return BadRequest();
         return Ok(await mediator.Send(new ReadEngagementSignalsQuery(tenantId, companyId, start, end, membershipId, periods), ct));
+    }
+
+    [HttpGet("open-activities/{companyId:guid}")]
+    public async Task<IActionResult> OpenActivities(Guid companyId, Guid tenantId, Guid membershipId, CancellationToken ct)
+    {
+        if (!Scope(tenantId))
+            return Forbid("InsightsRead");
+        if (tenantId == Guid.Empty || companyId == Guid.Empty || membershipId == Guid.Empty)
+            return BadRequest();
+        return Ok(await mediator.Send(new ReadOpenActivitiesQuery(tenantId, companyId, membershipId), ct));
     }
 
     // Any policy window up to a year, in UTC, ending no later than now.

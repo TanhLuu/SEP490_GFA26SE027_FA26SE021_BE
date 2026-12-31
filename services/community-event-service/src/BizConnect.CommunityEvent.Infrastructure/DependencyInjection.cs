@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<BizConnect.CommunityEvent.Application.Features.Insights.IInsightsStore, Persistence.Stores.InsightsStore>();
         services.AddScoped<BizConnect.CommunityEvent.Application.Common.IAdminActivityLog, Persistence.Stores.AdminActivityLog>();
         services.AddScoped<BizConnect.CommunityEvent.Application.Features.Insights.IEngagementSignalStore, Persistence.Stores.EngagementSignalStore>();
+        services.AddScoped<BizConnect.CommunityEvent.Application.Features.Insights.IOpenActivityStore, Persistence.Stores.OpenActivityStore>();
         services.AddScoped<BizConnect.CommunityEvent.Application.Features.PublicLanding.IPublicLandingStore, Persistence.Stores.PublicLandingStore>();
         return services.AddCommunityIntegrations();
     }

@@ -7,14 +7,14 @@ using BizConnect.InsightsAudit.Domain.Rules;
 namespace BizConnect.InsightsAudit.Infrastructure.External;
 
 public sealed class AiEngagementNarrative(HttpClient http, OwnerProjectionSync owners, IEngagementAssessmentFacts facts,
-    IEngagementFlagStore? flags = null) : IEngagementNarrative
+    MemberCareReader care, IEngagementFlagStore? flags = null) : IEngagementNarrative
 {
     private static readonly JsonSerializerOptions Json = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues:false) }, PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     public async Task<EngagementNarrativePreparation> PrepareAsync(Guid tenant, Guid company, Guid requestId, CancellationToken ct)
     {
         var snapshot = await facts.ReadAsync(tenant, company, false, requestId, ct);
-        if (flags is not null) snapshot = MemberAssessmentContract.WithClassification(snapshot, await flags.LatestForAsync(tenant, company, ct));
-        return MemberAssessmentContract.Prepare(snapshot);
+        return MemberAssessmentContract.Prepare(await care.WithCareAsync(snapshot,
+            flags is null ? null : await flags.LatestForAsync(tenant, company, ct), requestId, ct));
     }
 
     public async Task<EngagementNarrativeView> AnalyzePreparedAsync(Guid tenant, Guid company, Guid requestId, EngagementNarrativePreparation preparation, CancellationToken ct)

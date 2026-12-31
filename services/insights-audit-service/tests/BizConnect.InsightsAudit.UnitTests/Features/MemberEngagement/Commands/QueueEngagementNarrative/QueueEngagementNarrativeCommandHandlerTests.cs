@@ -19,7 +19,8 @@ public sealed class QueueEngagementNarrativeCommandHandlerTests
     private readonly EngagementNarrativeWakeup _wakeup = new();
 
     private Task<EngagementNarrativeJobView> Queue(Guid company, TestActor? actor = null, bool refresh = true, Guid? requestId = null) =>
-        new QueueEngagementNarrativeCommandHandler(actor ?? new TestActor(), _jobs, _world.Policy, _wakeup, _world.Facts, _world.Store,
+        new QueueEngagementNarrativeCommandHandler(actor ?? new TestActor(), _jobs, _world.Policy,
+                new MemberCareReader(new FakeOpenActivities(new OpenActivity("EVENT", "Gặp mặt đầu xuân", TestData.T0.AddDays(5))), new FixedClock(TestData.T0)), _wakeup, _world.Facts, _world.Store,
                 refresh ? _world.Refresher() : null)
             .Handle(new QueueEngagementNarrativeCommand(TestData.Tenant, company, requestId ?? Guid.NewGuid()), default);
 
@@ -42,6 +43,18 @@ public sealed class QueueEngagementNarrativeCommandHandlerTests
         Assert.Equal("NEEDS_ATTENTION", PreparedFacts().ModelClassification!.Result);
         // The AI text is written from the facts the refresh just read: three windows, no fourth read.
         Assert.Equal(3, _world.Facts.Reads);
+    }
+
+    [Trait("Type", "N")]
+    [Fact]
+    public async Task TheAnalysisIsGivenThisMembersOwnPointsAndARealActivity()
+    {
+        await Queue(_world.Quiet);
+
+        var care = PreparedFacts().Care!;
+        Assert.NotEmpty(care.Insights);
+        Assert.InRange(care.Focus.Count, 1, MemberCareRules.MaxFocus);
+        Assert.Contains(care.Focus, f => f.Occasion is null || f.Action.Contains(f.Occasion));
     }
 
     [Trait("Type", "N")]

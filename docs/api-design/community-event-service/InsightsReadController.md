@@ -10,6 +10,7 @@ Các JSON dưới đây dùng dữ liệu minh họa. Thay ID/token bằng dữ 
 | # | Method | Route | Action | Tài liệu |
 | --- | --- | --- | --- | --- |
 | 1 | `GET` | `/api/internal/insights/engagement-signals/{companyId}` | `EngagementSignals` | [Chi tiết](#1-get-apiinternalinsightsengagement-signalscompanyid) |
+| 2 | `GET` | `/api/internal/insights/open-activities/{companyId}` | `OpenActivities` | [Chi tiết](#2-get-apiinternalinsightsopen-activitiescompanyid) |
 
 ## 1. GET /api/internal/insights/engagement-signals/{companyId}
 
@@ -163,3 +164,62 @@ sequenceDiagram
 ```
 
 </details>
+
+## 2. GET /api/internal/insights/open-activities/{companyId}
+
+Action: `OpenActivities`.
+
+### Overview
+
+Đọc các sự kiện, khảo sát và biểu quyết mà một hội viên còn tham gia được, để gợi ý chăm sóc nêu đúng hoạt động có thật. Luồng được xử lý bởi `ReadOpenActivitiesQuery`.
+
+### API Specification
+
+| Thuộc tính | Giá trị |
+| --- | --- |
+| HTTP method | `GET` |
+| Route tại service | `/api/internal/insights/open-activities/{companyId:guid}` |
+| URL service (Compose Development) | `http://localhost:5401/api/internal/insights/open-activities/{companyId}` |
+| URL Gateway | Không qua public Gateway; dùng địa chỉ service nội bộ |
+| Xác thực / permission | Yêu cầu xác thực; scheme: `InsightsRead` |
+| Content-Type request | Không có body JSON |
+| HTTP thành công | 200 |
+| Response | JSON / DTO |
+
+### Request sample
+
+```http
+GET /api/internal/insights/open-activities/11111111-1111-4111-8111-111111111111?tenantId=11111111-1111-4111-8111-111111111111&membershipId=11111111-1111-4111-8111-111111111111 HTTP/1.1
+Host: localhost:5401
+Accept: application/json
+Authorization: Bearer EXAMPLE_ACCESS_OR_SERVICE_TOKEN
+```
+
+| Field | Vị trí | Data type | Default/null | Ràng buộc |
+| --- | --- | --- | --- | --- |
+| `companyId` | route | `string (GUID)` | Bắt buộc | Khác GUID rỗng |
+| `tenantId` | query | `string (GUID)` | Bắt buộc | Khớp hiệp hội trong token |
+| `membershipId` | query | `string (GUID)` | Bắt buộc | Khác GUID rỗng |
+
+### Response sample
+
+```json
+{
+  "tenantId": "11111111-1111-4111-8111-111111111111",
+  "companyId": "11111111-1111-4111-8111-111111111111",
+  "items": [
+    { "kind": "EVENT", "title": "Gặp mặt đầu xuân", "at": "2027-02-26T14:00:00+07:00" },
+    { "kind": "SURVEY", "title": "Nhu cầu đào tạo", "at": null }
+  ]
+}
+```
+
+`kind` là `EVENT`, `SURVEY` hoặc `VOTE`, tối đa 3 mục mỗi loại, gần nhất trước. `at` là giờ bắt đầu của sự kiện, hoặc hạn trả lời của khảo sát/biểu quyết. Chỉ gồm sự kiện đang mở, còn chỗ, còn hạn và hội viên chưa đăng ký; khảo sát gửi cho mọi hội viên mà doanh nghiệp chưa trả lời; biểu quyết mà hội viên có quyền và chưa bỏ phiếu. Khảo sát ẩn danh không được trả về.
+
+### Error codes
+
+| HTTP | Trường hợp |
+| --- | --- |
+| 400 | Thiếu ID hoặc ID là GUID rỗng |
+| 401 | Thiếu token hoặc token không hợp lệ |
+| 403 | Token của hiệp hội khác |

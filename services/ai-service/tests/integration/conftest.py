@@ -106,9 +106,9 @@ class ModelHttp:
         elif set(properties) in ({"notes"}, {"label"}, {"labels"}, {"about"}, {"items"}):
             content = summary_output(properties, body["messages"][-1]["content"])
         elif set(properties) == {"observations", "suggested_actions"}:
-            content = self.care_outputs.pop(0) if self.care_outputs else {
-                "observations": ["Hội viên chưa tham gia sự kiện nào trong kỳ này."],
-                "suggested_actions": ["Gọi điện hỏi thăm và mời hội viên tham gia sự kiện gần nhất."]}
+            # By default the model repeats the points it was given.
+            content = self.care_outputs.pop(0) if self.care_outputs else json.loads(
+                body["messages"][-1]["content"].split("\n")[1].replace("\\u005b", "[").replace("\\u005d", "]"))
         elif "operation" in properties:
             content = self.operation_outputs.pop(0) if self.operation_outputs else {"operation": "ANSWER"}
         elif set(properties) == {"query"}:
