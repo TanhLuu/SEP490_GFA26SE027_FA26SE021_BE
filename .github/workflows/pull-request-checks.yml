@@ -1,0 +1,64 @@
+name: Pull Request Checks
+# Tests the services a pull request changes before it is merged; never publishes or deploys.
+# "Build Images" tests them again on main before publishing. develop -> main is skipped: it
+# brings only changes already checked on their way into develop.
+#   Run workflow : checks the chosen branch against main.
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "gateway/**"
+      - "services/**"
+      - "building-blocks/**"
+      - "contracts/**"
+      - "Directory.Build.props"
+      - "Directory.Build.targets"
+      - ".dockerignore"
+      - "deploy/ci/select_images.py"
+      - ".github/workflows/build-images.yml"
+      - ".github/workflows/service-ci.yml"
+      - ".github/workflows/pull-request-checks.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pull-request-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  select:
+    name: Select services
+    if: github.head_ref != 'develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_images: ${{ steps.select.outputs.has_images }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select services
+        id: select
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: python3 deploy/ci/select_images.py --base "$BASE_REF" --head "$GITHUB_SHA"
+  check:
+    name: ${{ matrix.service }}
+    needs: select
+    if: needs.select.outputs.has_images == 'true'
+    # The shared workflow also holds the publishing job, which needs this to be accepted;
+    # publish: false keeps that job from running.
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service: ${{ matrix.service }}
+      solution: ${{ matrix.solution }}
+      publish: false

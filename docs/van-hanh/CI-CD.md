@@ -11,20 +11,31 @@ bấm tay   ──┘ (chọn service / all / no_cache)     (cache chung tag bui
                                                                      cron 10 phút trên VPS = dự phòng
 ```
 
+## Kiểm tra trước khi gộp (cả ba repo)
+PR vào `develop` hoặc `main` tự chạy test, không đẩy image, không deploy. BE chỉ test service bị sửa
+(workflow **Pull Request Checks**); Web và Mobile chạy lại đúng phần kiểm tra của mình. PR từ `develop`
+sang `main` được bỏ qua vì code đã được kiểm tra lúc vào `develop`; push `main` vẫn test lại trước khi
+đẩy image. Chỉ sửa file `.md` thì không workflow nào chạy.
+
+Trên `main`, lượt đang chạy không bị hủy khi có push mới, vì có thể nó đang cập nhật VPS. Các push đến
+sau xếp hàng và chỉ lượt mới nhất chạy. Build Images so với lần push gần nhất đã xuất bản thành công,
+nên service của lượt bị lỗi hoặc bị thay thế vẫn được build ở lượt sau.
+
 ## Repo Backend
 
 | Workflow | Tự chạy | Chạy tay (Actions > Run workflow) |
 |---|---|---|
 | **Build Images** | push `main` có sửa code service, `building-blocks`, `contracts`, `Directory.Build.*`, `.dockerignore` hoặc CI | `services`: `changed` / `all` / `iam,gateway,ai`; `no_cache`: build lại từ đầu |
+| **Pull Request Checks** | PR vào `develop`, `main` có sửa code service | kiểm tra nhánh đang chọn so với `main` |
 | **Deploy VPS** | sau khi Build Images hoặc Backup Image đạt trên `main` | `action`: `update` / `restart` (kèm `services`, ví dụ `iam-service,notification-service`) / `status` |
-| Deployment CI | push sửa `deploy/**`, `compose*.yml`, workflow | có |
+| Deployment CI | push hoặc PR sửa `deploy/**`, `compose*.yml`, workflow | có |
 | Backup Image | push sửa `deploy/backup/**` | có |
 | Demo Data Image | push sửa compose/demo-snapshot | có (`force`) |
 | Backend Tests | không | toàn bộ unit + integration test |
 | Deploy FCM to VPS | không | bật Firebase trên VPS |
 | Cleanup Images | 14:00 Chủ nhật (giờ VN) | có (mặc định chỉ liệt kê) |
 
-Mỗi service .NET trong Build Images: build Release → unit test → mọi project `*IntegrationTests.csproj`
+Build Images chạy tối đa 6 service cùng lúc. Mỗi service .NET trong Build Images: build Release → unit test → mọi project `*IntegrationTests.csproj`
 của service → đẩy image (`latest`, `branch-main`, `sha-…`). Hiện có integration test ở cả tám service
 .NET. Gateway chỉ chạy các project test thực sự có trong thư mục của nó. AI chạy `ruff`, unit và
 integration `pytest` với PostgreSQL Testcontainers. Test model Ollama thật vẫn opt-in, không phụ thuộc
@@ -35,9 +46,15 @@ lint → typecheck → test → build → image (chỉ khi các bước trước
 Chạy tay: `no_cache`, `deploy`.
 
 ## Repo Mobile — Mobile CI
-định dạng → phân tích → test → APK đã ký → image trang tải APK → GitHub Release → triển khai lên VPS.
+```
+checks: định dạng → phân tích → test ─┐
+                                      ├─► publish: gắn latest → GitHub Release → triển khai lên VPS
+apk: APK đã ký → image sha-<commit> ──┘
+```
 
-Mobile giữ toàn bộ các bước trong cùng job để APK không phải truyền qua Actions artifact. CI đặt
+Test và build APK chạy song song. APK được chuyển giữa các job bằng chính image trang tải (tag
+`sha-…`), không qua Actions artifact; chỉ khi cả hai đạt thì image đó mới được gắn `latest`. Số APK là
+số thứ tự lượt chạy của workflow, lượt kiểm tra PR cũng được đếm, nên số APK có thể cách quãng. CI đặt
 Gradle heap 2 GB và hai worker trong user Gradle properties của máy GitHub, không sửa cấu hình local.
 Runner GitHub đã có Android SDK; Flutter 3.44.0 và Java 17 được cài tường minh trong workflow.
 

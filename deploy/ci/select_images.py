@@ -59,6 +59,7 @@ def row(service):
 
 def select(paths, *, root=ROOT):
     """Services whose Docker build inputs (or the shared CI definition) changed."""
+    paths = [path for path in paths if not path.endswith(".md")]  # Documentation never changes an image.
     selected = []
     for service in SERVICES:
         # The whole service directory (tests included, as the old per-service workflows did),

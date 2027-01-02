@@ -64,6 +64,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(names([]), set())
         self.assertEqual(names(['deploy/compose.server.yml', 'docs/readme.md']), set())
 
+    def test_documentation_changes_select_no_services(self):
+        self.assertEqual(names(['services/iam-service/tests/README.md', 'contracts/api/account-lock.md',
+                                'services/ai-service/docs/assistant-understanding.md']), set())
+        self.assertEqual(names(['services/iam-service/README.md', 'services/ai-service/app/main.py']), {'ai'})
+
     def test_explicit_baseline_and_renames_are_compared_safely(self):
         result = subprocess.CompletedProcess([], 0, b'gateway/old.cs\0services/iam-service/src/new.cs\0')
         with patch('select_images.subprocess.run', return_value=result) as run:
