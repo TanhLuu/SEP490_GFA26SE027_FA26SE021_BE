@@ -10,7 +10,7 @@ RUNNER = "ubuntu-24.04"
 EXPECTED = {
     "build-images.yml", "service-ci.yml", "deploy-vps.yml", "deployment-ci.yml",
     "backup-image.yml", "demo-data-image.yml", "backend-tests.yml", "fcm-deploy.yml",
-    "cleanup-images.yml",
+    "cleanup-images.yml", "pull-request-checks.yml",
 }
 
 
@@ -81,6 +81,25 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(job["strategy"]["matrix"], "${{ fromJSON(needs.select.outputs.matrix) }}")
         self.assertEqual(job["uses"], "./.github/workflows/service-ci.yml")
         self.assertEqual(steps(self.build, "select")[0]["with"]["fetch-depth"], "0")
+
+    def test_an_unpublished_push_is_built_by_the_next_run(self):
+        self.assertEqual(self.build["concurrency"]["cancel-in-progress"], "false")
+        base = step(self.build, "select", "Find the last fully published push")
+        self.assertIn("--status success", base["run"])
+        self.assertIn("git merge-base --is-ancestor", base["run"])
+        self.assertIn("steps.base.outputs.ref", step(self.build, "select", "Select services")["env"]["BASE_REF"])
+
+    def test_pull_requests_are_checked_but_never_published(self):
+        checks = self.all["pull-request-checks.yml"]
+        self.assertEqual(checks["on"]["pull_request"]["branches"], ["develop", "main"])
+        for path in self.build["on"]["push"]["paths"]:
+            self.assertIn(path, checks["on"]["pull_request"]["paths"])
+        job = checks["jobs"]["check"]
+        self.assertEqual(job["uses"], "./.github/workflows/service-ci.yml")
+        self.assertEqual(job["with"]["publish"], "false")
+        self.assertTrue(self.shared["jobs"]["image"]["if"].startswith("inputs.publish && "))
+        self.assertNotIn("pull_request", self.build["on"])
+        self.assertNotIn(checks["name"], self.deploy["on"]["workflow_run"]["workflows"])
 
     def test_validation_gates_publishing(self):
         self.assertEqual(set(self.shared["on"]), {"workflow_call"})

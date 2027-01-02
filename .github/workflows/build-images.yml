@@ -1,7 +1,8 @@
 name: Build Images
 # Builds, tests and publishes backend service images (replaces the 10 *-ci.yml workflows and
 # publish-images.yml). Runs on GitHub-hosted Ubuntu runners.
-#   push to main : services whose code, shared Docker inputs or CI definition changed
+#   push to main : services whose code, shared Docker inputs or CI definition changed since the
+#                  last push whose images were all published (documentation is ignored)
 #   Run workflow : changed | all | comma-separated names (gateway,iam,platform-tenant,
 #                  company-membership,community-event,b2b-networking,billing-payment,
 #                  notification,insights-audit,ai); tick no_cache to rebuild every layer.
@@ -21,6 +22,7 @@ on:
       - "deploy/ci/select_images.py"
       - ".github/workflows/build-images.yml"
       - ".github/workflows/service-ci.yml"
+      - "!**/*.md"
   workflow_dispatch:
     inputs:
       services:
@@ -40,12 +42,16 @@ permissions:
   packages: write
 concurrency:
   group: build-images-${{ github.ref }}
-  cancel-in-progress: true
+  # A running release finishes first; of the pushes that wait, only the newest runs.
+  cancel-in-progress: false
 jobs:
   select:
     name: Select services
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read   # find the last successful run
+      contents: read
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
       has_images: ${{ steps.select.outputs.has_images }}
@@ -54,10 +60,26 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Find the last fully published push
+        # A failed or replaced run leaves its services unpublished: compare with the last success,
+        # not with the previous push, so the next run still builds them.
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-images.yml --branch main \
+            --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""') || base=""
+          if [ -z "$base" ] || [ "$base" = "$GITHUB_SHA" ] || ! git merge-base --is-ancestor "$base" "$GITHUB_SHA"; then
+            base=$BEFORE
+          fi
+          echo "Comparing with $base"
+          echo "ref=$base" >> "$GITHUB_OUTPUT"
       - name: Select services
         id: select
         env:
-          BASE_REF: ${{ github.event_name == 'push' && github.event.before || inputs.base_ref }}
+          BASE_REF: ${{ github.event_name == 'push' && steps.base.outputs.ref || inputs.base_ref }}
           HEAD_REF: ${{ github.sha }}
           SERVICES: ${{ inputs.services || 'changed' }}
         run: |
@@ -75,7 +97,7 @@ jobs:
     if: needs.select.outputs.has_images == 'true'
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 6
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     uses: ./.github/workflows/service-ci.yml
     with:
